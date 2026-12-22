@@ -14,7 +14,7 @@ export type AvatarFrameConfig = {
   layer: "front" | "back";
   css: string;
 };
-export type AvatarFramePreset = { id: string; name: string; frame: AvatarFrameConfig };
+export type AvatarFramePreset = { id: string; name: string; side?: "user" | "char" | "npc-default" | "npc"; frame: AvatarFrameConfig };
 export type AvatarFrameStore = {
   version: 1;
   user: AvatarFrameConfig;
@@ -71,6 +71,7 @@ export function readAvatarFrameStore(): AvatarFrameStore {
       presets: Array.isArray(value.presets) ? value.presets.slice(0, 100).map((p) => ({
         id: String(p.id || ""),
         name: String(p.name || "未命名方案").slice(0, 40),
+        side: p.side === "user" || p.side === "char" || p.side === "npc" || p.side === "npc-default" ? p.side : undefined,
         frame: normalizeFrame(p.frame),
       })).filter(p => p.id) : [],
     };
