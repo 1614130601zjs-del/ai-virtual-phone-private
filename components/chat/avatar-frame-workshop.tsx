@@ -343,7 +343,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         const originalGif = dataUrl === cropSource && cropIsGif && blob.type === "image/gif";
         const extension = originalGif ? "gif" : "png";
         const mime = originalGif ? "image/gif" : "image/png";
-        const baseName = (cropOriginalFile?.name || "avatar-frame").replace(/\\.[^.]+$/, "");
+        const baseName = (cropOriginalFile?.name || "avatar-frame").split(".").slice(0, -1).join(".") || "avatar-frame";
         file = new File([blob], baseName + "." + extension, { type: mime });
       }
       const id = await saveChatImageToIndexedDB(file);
