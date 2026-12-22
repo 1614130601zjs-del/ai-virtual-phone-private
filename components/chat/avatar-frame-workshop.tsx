@@ -119,6 +119,96 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
   });
 }
 
+
+function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
+  source: string; isGif: boolean; onCancel: () => void; onConfirm: (value: string) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const dragRef = useRef<{ x: number; y: number } | null>(null);
+  const [ready, setReady] = useState(false);
+  const [scale, setScale] = useState(1);
+  const [baseScale, setBaseScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [circle, setCircle] = useState(false);
+  const stageSize = 256;
+  useEffect(() => {
+    let alive = true;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (!alive) return;
+      imageRef.current = img;
+      const contain = Math.min(stageSize / img.naturalWidth, stageSize / img.naturalHeight);
+      setBaseScale(contain);
+      setScale(contain);
+      setOffset({ x: 0, y: 0 });
+      setReady(true);
+    };
+    img.onerror = () => { if (alive) setReady(false); };
+    img.src = source;
+    return () => { alive = false; img.onload = null; img.onerror = null; };
+  }, [source]);
+  useEffect(() => {
+    const canvas = canvasRef.current, img = imageRef.current;
+    if (!canvas || !img || !ready) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, stageSize, stageSize);
+    const width = img.naturalWidth * scale, height = img.naturalHeight * scale;
+    ctx.drawImage(img, (stageSize-width)/2+offset.x, (stageSize-height)/2+offset.y, width, height);
+  }, [ready, scale, offset]);
+  const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!dragRef.current) return;
+    const dx = event.clientX - dragRef.current.x, dy = event.clientY - dragRef.current.y;
+    dragRef.current = { x: event.clientX, y: event.clientY };
+    setOffset(value => ({ x: value.x + dx, y: value.y + dy }));
+  };
+  const confirm = () => {
+    if (!ready || !canvasRef.current) return;
+    try {
+      const output = document.createElement("canvas");
+      output.width = 360; output.height = 360;
+      const ctx = output.getContext("2d");
+      const img = imageRef.current;
+      if (!ctx || !img) return;
+      const ratio = 360 / stageSize;
+      const width = img.naturalWidth * scale * ratio, height = img.naturalHeight * scale * ratio;
+      ctx.drawImage(img, (360-width)/2+offset.x*ratio, (360-height)/2+offset.y*ratio, width, height);
+      onConfirm(output.toDataURL("image/png"));
+    } catch {
+      onConfirm(source);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/70 p-3" onClick={onCancel}>
+      <section className="w-full max-w-sm rounded-2xl bg-[var(--c-card)] p-4 text-[var(--c-text)] space-y-3" onClick={event => event.stopPropagation()}>
+        <div className="flex items-center justify-between"><strong className="text-sm">裁剪头像框图片</strong><button type="button" onClick={onCancel} aria-label="关闭"><X size={19}/></button></div>
+        <div className="flex justify-center">
+          <div className="relative h-64 w-64 overflow-hidden rounded-xl bg-[var(--c-input)]" style={{ touchAction: "none" }}>
+            <canvas ref={canvasRef} width={256} height={256} className="h-64 w-64 cursor-move" onPointerDown={event => { dragRef.current = { x:event.clientX, y:event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onWheel={event => { event.preventDefault(); setScale(value => Math.max(baseScale*0.4,Math.min(baseScale*4.5,value*(event.deltaY<0?1.08:0.92)))); }}/>
+            <div className={"pointer-events-none absolute inset-0 border border-white/80 " + (circle ? "rounded-full" : "rounded-none")}/>
+            {!ready && <div className="absolute inset-0 grid place-items-center text-xs opacity-60">正在载入图片…</div>}
+          </div>
+        </div>
+        <div className="flex items-center justify-between text-xs"><span>缩放</span><span>{baseScale ? Math.round(scale/baseScale*100) : 100}%</span></div>
+        <input aria-label="图片缩放" type="range" min={baseScale*0.4} max={baseScale*4.5} step={Math.max(baseScale/200,0.001)} value={scale} onChange={event => setScale(Number(event.target.value))} className="w-full" disabled={!ready}/>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => {setScale(baseScale);setOffset({x:0,y:0});}}>居中复位</button>
+          <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => {const img=imageRef.current;if(img){const contain=Math.min(256/img.naturalWidth,256/img.naturalHeight);setScale(contain);setBaseScale(contain);setOffset({x:0,y:0});}}}>完整适应</button>
+          <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => setCircle(value=>!value)}>参考线：{circle?"圆形":"方形"}</button>
+        </div>
+        <p className="text-xs opacity-60">{isGif ? "裁剪会生成静态 PNG；选择“直接用原图”可保留 GIF 动效。" : "拖动图片调整位置，滑杆或滚轮缩放；输出保留 PNG 透明通道。"}</p>
+        <div className="flex gap-2">
+          <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={onCancel}>取消</button>
+          {isGif && <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={() => onConfirm(source)}>直接用原图</button>}
+          <button type="button" disabled={!ready} className="flex-1 rounded-lg bg-[var(--c-accent)] px-3 py-2 text-sm text-white disabled:opacity-40" onClick={confirm}>确认裁剪</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function AvatarFrameOverlay({ side, targetId, children }: {
   side: "user" | "char" | "npc"; targetId?: string; children: ReactNode;
 }) {
@@ -173,6 +263,9 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   const [presetName, setPresetName] = useState("");
   const [status, setStatus] = useState("");
   const [previewImage, setPreviewImage] = useState("");
+  const [cropSource, setCropSource] = useState("");
+  const [cropOriginalFile, setCropOriginalFile] = useState<File | null>(null);
+  const [cropIsGif, setCropIsGif] = useState(false);
   const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -199,14 +292,34 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
     window.dispatchEvent(new Event("avatar-frame-store-updated"));
   };
   const update = (patch: Partial<AvatarFrameConfig>) => setDraft(current => ({ ...current, ...patch }));
-  const upload = async (file?: File) => {
+  const upload = (file?: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) { setStatus("请选择图片文件"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") { setStatus("图片读取失败"); return; }
+      setCropOriginalFile(file);
+      setCropIsGif(file.type === "image/gif");
+      setCropSource(reader.result);
+    };
+    reader.onerror = () => setStatus("图片读取失败");
+    reader.readAsDataURL(file);
+  };
+  const finishCrop = async (dataUrl: string) => {
     setBusy(true);
     try {
+      let file: File;
+      if (cropOriginalFile && dataUrl === cropSource) file = cropOriginalFile;
+      else {
+        const response = await fetch(dataUrl);
+        const blob = await response.blob();
+        file = new File([blob], (cropOriginalFile?.name || "avatar-frame.png").replace(/\\.[^.]+$/, "") + ".png", { type: "image/png" });
+      }
       const id = await saveChatImageToIndexedDB(file);
       const next = { ...draft, mode: "image" as const, imageId: id, imageUrl: "" };
-      setDraft(next); commit(next); setStatus(file.type === "image/gif" ? "GIF 已原样保存，动效会保留" : "图片已保存");
+      setDraft(next); commit(next);
+      setStatus(cropIsGif && file.type === "image/gif" ? "GIF 原图已保存，动效保留" : "裁剪图片已保存，透明通道保留");
+      setCropSource(""); setCropOriginalFile(null);
     } catch (error) { setStatus(describeAssetSaveError(error, "图片保存失败")); }
     finally { setBusy(false); }
   };
@@ -258,9 +371,10 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         </div>
         {draft.mode==="preset" && <div className="flex gap-2">{(["none","cute","glow"] as const).map(p => <button key={p} onClick={() => update({preset:p})} className={`rounded-lg border px-3 py-2 text-sm ${draft.preset===p?"border-[var(--c-accent)]":"border-[var(--c-border)]"}`}>{p==="none"?"无":p==="cute"?"渐变环 + 星芒":"柔光光环"}</button>)}</div>}
         {draft.mode==="image" && <div className="space-y-2">
-          <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--c-border)] p-4 text-sm"><ImagePlus size={18}/>上传 PNG / WebP / GIF / JPEG<input type="file" accept="image/png,image/webp,image/gif,image/jpeg,image/apng" className="hidden" disabled={busy} onChange={e => void upload(e.target.files?.[0])}/></label>
+          <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--c-border)] p-4 text-sm"><ImagePlus size={18}/>上传 PNG / WebP / GIF / JPEG<input type="file" accept="image/png,image/webp,image/gif,image/jpeg,image/apng" className="hidden" disabled={busy} onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label>
           <input value={draft.imageUrl} onChange={e => update({imageUrl:e.target.value,imageId:""})} placeholder="或粘贴图片链接" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-2 text-sm"/>
-          <div className="flex items-center justify-between gap-2"><div className="text-xs opacity-60">GIF 原文件保存，不经过 Canvas；透明 PNG/WebP 保留透明通道。</div><button className="text-xs text-[var(--c-danger)]" onClick={() => update({imageId:"",imageUrl:""})}>清除图片</button></div>
+          {previewImage && <button type="button" className="w-full rounded-lg bg-[var(--c-input)] p-2 text-xs" onClick={() => {setCropOriginalFile(null);setCropIsGif(/^data:image\\/gif/i.test(previewImage));setCropSource(previewImage);}}>裁剪 / 移动当前图片</button>}
+          <div className="flex items-center justify-between gap-2"><div className="text-xs opacity-60">裁剪输出保留透明 PNG；GIF 可直接使用原图保留动效。</div><button className="text-xs text-[var(--c-danger)]" onClick={() => update({imageId:"",imageUrl:""})}>清除图片</button></div>
         </div>}
         {draft.mode==="css" && <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，例如：border: 3px solid #fff; box-shadow: 0 0 12px pink;" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>}
         <div className="grid grid-cols-2 gap-3 text-sm">
