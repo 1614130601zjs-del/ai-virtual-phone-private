@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     const user = await findUserById(account.id);
-    if (!user || !verifyPassword(oldPassword, cleanAccountText(user.password_hash, 300))) {
+    if (!user || !(await verifyPassword(oldPassword, cleanAccountText(user.password_hash, 300)))) {
       return NextResponse.json({ ok: false, error: "当前密码不正确。" }, { status: 400 });
     }
 
