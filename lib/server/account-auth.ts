@@ -7,7 +7,7 @@ import { encodeSupabaseFilter, supabaseRestFetch } from "./supabase-rest";
 export const ACCOUNT_SESSION_COOKIE = SHARED_ACCOUNT_SESSION_COOKIE;
 export const ACCOUNT_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const PASSWORD_HASH_VERSION = "pbkdf2_sha256";
-const PASSWORD_HASH_ITERATIONS = 210000;
+const PASSWORD_HASH_ITERATIONS = 100000;
 const PASSWORD_KEY_LENGTH = 32;
 const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
