@@ -7357,8 +7357,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id}>
                                                 <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden">
                                                     {charAvatarUrl(senderChar) ? <img src={charAvatarUrl(senderChar)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
-                                                                                                </div>
-</AvatarFrameOverlay>
+                                                    </div>
+                                                </AvatarFrameOverlay>
                                             </div>
                                             <div className="chat-msg-content-wrap flex flex-col min-w-0 max-w-[70%]">
                                                 <span className="chat-group-sender-name">{part.characterName}</span>
@@ -7381,8 +7381,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             <AvatarFrameOverlay side={"char"} targetId={character?.id}>
                                             <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden">
                                                 {charAvatarUrl(character) ? <img src={charAvatarUrl(character)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
-                                                                                        </div>
-</AvatarFrameOverlay>
+                                                </div>
+                                            </AvatarFrameOverlay>
                                         </div>
                                         <div className="chat-msg-content-wrap flex flex-col min-w-0 max-w-[70%]">
                                             <div className="chat-bubble-role-assistant chat-stream-bubble break-words rounded-md px-3 py-2">
