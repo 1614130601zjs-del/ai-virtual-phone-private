@@ -7354,9 +7354,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                     return (
                                         <div key={`stream-${part.characterId}-${i}-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                             <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
+                                                <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id}>
                                                 <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden">
                                                     {charAvatarUrl(senderChar) ? <img src={charAvatarUrl(senderChar)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
-                                                </div>
+                                                                                                </AvatarFrameOverlay>
+</div>
                                             </div>
                                             <div className="chat-msg-content-wrap flex flex-col min-w-0 max-w-[70%]">
                                                 <span className="chat-group-sender-name">{part.characterName}</span>
@@ -7376,9 +7378,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 return (
                                     <div key={`stream-seg-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                         <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
+                                            <AvatarFrameOverlay side={"char"} targetId={character?.id}>
                                             <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden">
                                                 {charAvatarUrl(character) ? <img src={charAvatarUrl(character)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
-                                            </div>
+                                                                                        </AvatarFrameOverlay>
+</div>
                                         </div>
                                         <div className="chat-msg-content-wrap flex flex-col min-w-0 max-w-[70%]">
                                             <div className="chat-bubble-role-assistant chat-stream-bubble break-words rounded-md px-3 py-2">
