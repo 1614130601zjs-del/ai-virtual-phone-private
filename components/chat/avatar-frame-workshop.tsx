@@ -378,3 +378,81 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
     </div>
   );
 }
+
+
+function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
+  source: string;
+  isGif: boolean;
+  onCancel: () => void;
+  onConfirm: (dataUrl: string) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [natural, setNatural] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    let alive = true;
+    const image = new Image();
+    image.onload = () => {
+      if (!alive) return;
+      imageRef.current = image;
+      setNatural({ width: image.naturalWidth, height: image.naturalHeight });
+      setLoaded(true);
+    };
+    image.onerror = () => { if (alive) setLoaded(false); };
+    image.src = source;
+    return () => { alive = false; image.onload = null; image.onerror = null; };
+  }, [source]);
+  const draw = () => {
+    const canvas = canvasRef.current;
+    const image = imageRef.current;
+    if (!canvas || !image || !loaded) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const size = 360;
+    canvas.width = size;
+    canvas.height = size;
+    ctx.clearRect(0, 0, size, size);
+    const base = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+    const scale = base * zoom;
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    ctx.drawImage(image, (size - width) / 2 + offset.x, (size - height) / 2 + offset.y, width, height);
+  };
+  useEffect(() => { draw(); }, [loaded, zoom, offset, natural.width, natural.height]);
+  const confirmCrop = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !loaded) return;
+    onConfirm(canvas.toDataURL("image/png"));
+  };
+  return (
+    <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/70 p-3" onClick={onCancel}>
+      <section role="dialog" aria-modal="true" aria-label="裁剪头像框图片" className="w-full max-w-sm rounded-2xl bg-[var(--c-card)] p-4 text-[var(--c-text)] space-y-3" onClick={e => e.stopPropagation()}>
+        <header className="flex items-center justify-between"><div className="text-sm font-semibold">调整头像框图片</div><button type="button" onClick={onCancel} aria-label="关闭"><X size={18}/></button></header>
+        <div className="mx-auto aspect-square w-full max-w-[300px] overflow-hidden rounded-xl bg-[var(--c-input)] touch-none"
+          onPointerDown={e => { if (!loaded) return; dragRef.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y }; e.currentTarget.setPointerCapture(e.pointerId); }}
+          onPointerMove={e => { if (!dragRef.current) return; setOffset({ x: dragRef.current.ox + (e.clientX - dragRef.current.x) * 360 / e.currentTarget.clientWidth, y: dragRef.current.oy + (e.clientY - dragRef.current.y) * 360 / e.currentTarget.clientHeight }); }}
+          onPointerUp={() => { dragRef.current = null; }}
+          onPointerCancel={() => { dragRef.current = null; }}>
+          <canvas ref={canvasRef} className="h-full w-full object-contain" />
+        </div>
+        {!loaded && <p className="text-xs opacity-65">正在读取图片，或图片格式无法解码。</p>}
+        <div className="text-xs opacity-60">拖动图片调整位置；缩放后可微调构图。输出为 360 × 360 透明 PNG。</div>
+        <label className="block text-xs">缩放 {Math.round(zoom * 100)}%
+          <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={e => setZoom(Number(e.target.value))} className="mt-2 w-full" disabled={!loaded}/>
+        </label>
+        <div className="flex gap-2">
+          <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }}>重置位置</button>
+          {isGif && <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={() => onConfirm(source)}>保留 GIF 动效</button>}
+        </div>
+        <footer className="flex gap-2">
+          <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={onCancel}>取消</button>
+          <button type="button" className="flex-1 rounded-lg bg-[var(--c-accent)] px-3 py-2 text-sm text-white disabled:opacity-40" disabled={!loaded} onClick={confirmCrop}>使用裁剪结果</button>
+        </footer>
+      </section>
+    </div>
+  );
+}
