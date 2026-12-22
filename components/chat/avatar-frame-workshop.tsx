@@ -126,6 +126,8 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; scale: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [scale, setScale] = useState(1);
   const [baseScale, setBaseScale] = useState(1);
@@ -158,11 +160,36 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
     const width = img.naturalWidth * scale, height = img.naturalHeight * scale;
     ctx.drawImage(img, (stageSize-width)/2+offset.x, (stageSize-height)/2+offset.y, width, height);
   }, [ready, scale, offset]);
+  const pointerDistance = (points: Map<number, { x: number; y: number }>) => {
+    const values = [...points.values()];
+    return values.length < 2 ? 0 : Math.hypot(values[0].x-values[1].x, values[0].y-values[1].y);
+  };
+  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x:event.clientX, y:event.clientY });
+    if (pointersRef.current.size >= 2) {
+      dragRef.current = null;
+      pinchRef.current = { distance:pointerDistance(pointersRef.current), scale };
+    } else dragRef.current = { x:event.clientX, y:event.clientY };
+  };
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, { x:event.clientX, y:event.clientY });
+    if (pointersRef.current.size >= 2 && pinchRef.current) {
+      const distance = pointerDistance(pointersRef.current);
+      if (pinchRef.current.distance > 0) setScale(Math.max(baseScale*0.4,Math.min(baseScale*4.5,pinchRef.current.scale*distance/pinchRef.current.distance)));
+      return;
+    }
     if (!dragRef.current) return;
     const dx = event.clientX - dragRef.current.x, dy = event.clientY - dragRef.current.y;
-    dragRef.current = { x: event.clientX, y: event.clientY };
-    setOffset(value => ({ x: value.x + dx, y: value.y + dy }));
+    dragRef.current = { x:event.clientX, y:event.clientY };
+    setOffset(value => ({ x:value.x+dx, y:value.y+dy }));
+  };
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    pinchRef.current = null;
+    const remaining = [...pointersRef.current.values()][0];
+    dragRef.current = remaining || null;
   };
   const confirm = () => {
     if (!ready || !canvasRef.current) return;
@@ -186,7 +213,7 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
         <div className="flex items-center justify-between"><strong className="text-sm">裁剪头像框图片</strong><button type="button" onClick={onCancel} aria-label="关闭"><X size={19}/></button></div>
         <div className="flex justify-center">
           <div className="relative h-64 w-64 overflow-hidden rounded-xl bg-[var(--c-input)]" style={{ touchAction: "none" }}>
-            <canvas ref={canvasRef} width={256} height={256} className="h-64 w-64 cursor-move" onPointerDown={event => { dragRef.current = { x:event.clientX, y:event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onWheel={event => { event.preventDefault(); setScale(value => Math.max(baseScale*0.4,Math.min(baseScale*4.5,value*(event.deltaY<0?1.08:0.92)))); }}/>
+            <canvas ref={canvasRef} width={256} height={256} className="h-64 w-64 cursor-move" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={event => { event.preventDefault(); setScale(value => Math.max(baseScale*0.4,Math.min(baseScale*4.5,value*(event.deltaY<0?1.08:0.92)))); }}/>
             <div className={"pointer-events-none absolute inset-0 border border-white/80 " + (circle ? "rounded-full" : "rounded-none")}/>
             {!ready && <div className="absolute inset-0 grid place-items-center text-xs opacity-60">正在载入图片…</div>}
           </div>
@@ -391,8 +418,14 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
           <div className="flex items-center justify-between gap-2"><div className="text-xs opacity-60">裁剪输出保留透明 PNG；GIF 可直接使用原图保留动效。</div><button className="text-xs text-[var(--c-danger)]" onClick={() => update({imageId:"",imageUrl:""})}>清除图片</button></div>
         </div>}
         {draft.mode==="css" && <div className="space-y-2">
-          <div className="flex gap-2"><button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:mirrorFrameCssLayout(draft.css)})}>左右镜像 CSS</button><button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:""})}>清空 CSS</button></div>
-          <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，例如：border: 3px solid #fff; box-shadow: 0 0 12px pink;" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:mirrorFrameCssLayout(draft.css)})}>左右镜像 CSS</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -5px; border: 2px dashed #fff; border-radius: 50%;"})}>虚线圆框</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -4px; border: 2px solid #1F242D; border-radius: 4px;"})}>直角黑框</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -5px; border: 2px solid rgba(255,255,255,.9); border-radius: 50%; box-shadow: 0 0 10px rgba(255,255,255,.8);"})}>发光白环</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:""})}>清空 CSS</button>
+          </div>
+          <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，也支持完整选择器规则。" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>
         </div>}
         <div className="grid grid-cols-2 gap-3 text-sm">
           <label>大小 {draft.sizePct}%<input type="range" min="40" max="240" value={draft.sizePct} onChange={e=>update({sizePct:Number(e.target.value)})} className="w-full"/></label>
