@@ -83,7 +83,14 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(DEFAULT_AVATAR_FRAME));
   const [presetName, setPresetName] = useState("");
   const [status, setStatus] = useState("");
+  const [previewImage, setPreviewImage] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (draft.imageId) getChatImageFromIndexedDB(draft.imageId).then(value => { if (alive) setPreviewImage(value || ""); });
+    else setPreviewImage(draft.imageUrl || "");
+    return () => { alive = false; };
+  }, [draft.imageId, draft.imageUrl]);
   const targetFrame = (nextStore: AvatarFrameStore, nextSide: Side, id: string) => {
     if (nextSide === "user") return nextStore.user;
     if (nextSide === "char") return nextStore.charById[id] || DEFAULT_AVATAR_FRAME;
@@ -147,11 +154,13 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
           {!characters.length && <option value={session.contactId}>{session.contactId}</option>}
         </select>}
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
-          <div className="relative w-14 h-14 shrink-0 rounded-2xl bg-black/10 overflow-visible flex items-center justify-center">
+          <div className="relative w-14 h-14 shrink-0 overflow-visible flex items-center justify-center" style={{isolation:"isolate"}}>
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-300 to-violet-400"/>
-            <span className={`absolute inset-[-4px] rounded-[30%] pointer-events-none ${draft.preset==="glow"?"border-2 border-pink-200 shadow-[0_0_10px_#f9a]":draft.preset==="cute"?"border-2 border-violet-300":""}`}/>
+            {draft.mode === "preset" && draft.preset !== "none" ? <span className={"absolute inset-[-4px] rounded-[30%] pointer-events-none " + (draft.preset === "glow" ? "border-2 border-pink-200 shadow-[0_0_10px_#f9a]" : "border-2 border-violet-300")} style={{opacity:draft.opacity/100}}/> : null}
+            {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:(draft.sizePct*0.56)+"%",height:(draft.sizePct*0.56)+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+(draft.offsetX/2)+"px,"+(draft.offsetY/2)+"px) rotate("+draft.rotate+"deg)",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
+            {draft.mode === "css" ? <><span className="avf-decoration absolute inset-[-4px] rounded-[30%] pointer-events-none"/><style>{cssForFrame(draft.css)}</style></> : null}
           </div>
-          <div className="min-w-0"><div className="text-sm font-medium">{selectedLabel} · 实时预览</div><div className="text-xs opacity-60">图片框会按原图比例覆盖头像外缘</div></div>
+          <div className="min-w-0"><div className="text-sm font-medium">{selectedLabel} · 实时预览</div><div className="text-xs opacity-60">调整大小、偏移和旋转时会同步预览</div></div>
         </div>
         <div className="flex flex-wrap gap-2">
           {(["preset","image","css"] as const).map(mode => <button key={mode} onClick={() => update({mode})} className={`rounded-lg px-3 py-2 text-sm ${draft.mode===mode?"bg-[var(--c-accent)] text-white":"bg-[var(--c-input)]"}`}>{mode==="preset"?"内置预设":mode==="image"?"上传图片 / 链接":"CSS 代码"}</button>)}
