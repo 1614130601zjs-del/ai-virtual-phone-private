@@ -26,27 +26,31 @@ export type AvatarFrameStore = {
 
 export const AVATAR_FRAME_STORAGE_KEY = "ai_phone_avatar_frame_workshop_v1";
 export const DEFAULT_AVATAR_FRAME: AvatarFrameConfig = {
-  mode: "preset", preset: "none", imageId: "", imageUrl: "",
-  sizePct: 120, offsetX: 0, offsetY: 0, rotate: 0, opacity: 100,
+  mode: "preset", preset: "cute", imageId: "", imageUrl: "",
+  sizePct: 132, offsetX: 0, offsetY: 0, rotate: 0, opacity: 100,
   layer: "front", css: "",
 };
+export const DEFAULT_NPC_AVATAR_FRAME: AvatarFrameConfig = {
+  ...DEFAULT_AVATAR_FRAME,
+  preset: "none",
+};
 
-function normalizeFrame(value: unknown): AvatarFrameConfig {
+function normalizeFrame(value: unknown, fallback: AvatarFrameConfig = DEFAULT_AVATAR_FRAME): AvatarFrameConfig {
   const raw = value && typeof value === "object" ? value as Partial<AvatarFrameConfig> : {};
   return {
-    ...DEFAULT_AVATAR_FRAME,
+    ...fallback,
     ...raw,
-    mode: raw.mode === "image" || raw.mode === "css" ? raw.mode : "preset",
-    preset: raw.preset === "cute" || raw.preset === "glow" ? raw.preset : "none",
+    mode: raw.mode === "image" || raw.mode === "css" || raw.mode === "preset" ? raw.mode : fallback.mode,
+    preset: raw.preset === "cute" || raw.preset === "glow" || raw.preset === "none" ? raw.preset : fallback.preset,
     imageId: typeof raw.imageId === "string" ? raw.imageId : "",
     imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : "",
-    sizePct: clamp(raw.sizePct, 40, 240, 120),
-    offsetX: clamp(raw.offsetX, -80, 80, 0),
-    offsetY: clamp(raw.offsetY, -80, 80, 0),
-    rotate: clamp(raw.rotate, -180, 180, 0),
-    opacity: clamp(raw.opacity, 0, 100, 100),
-    layer: raw.layer === "back" ? "back" : "front",
-    css: typeof raw.css === "string" ? raw.css.slice(0, 30000) : "",
+    sizePct: clamp(raw.sizePct, 40, 240, fallback.sizePct),
+    offsetX: clamp(raw.offsetX, -80, 80, fallback.offsetX),
+    offsetY: clamp(raw.offsetY, -80, 80, fallback.offsetY),
+    rotate: clamp(raw.rotate, -180, 180, fallback.rotate),
+    opacity: clamp(raw.opacity, 0, 100, fallback.opacity),
+    layer: raw.layer === "back" || raw.layer === "front" ? raw.layer : fallback.layer,
+    css: typeof raw.css === "string" ? raw.css.slice(0, 30000) : fallback.css,
   };
 }
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
@@ -55,7 +59,7 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
 }
 export function readAvatarFrameStore(): AvatarFrameStore {
   const raw = kvGet(AVATAR_FRAME_STORAGE_KEY);
-  if (!raw) return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_AVATAR_FRAME }, npcById: {}, presets: [] };
+  if (!raw) return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_NPC_AVATAR_FRAME }, npcById: {}, presets: [] };
   try {
     const value = JSON.parse(raw) as Partial<AvatarFrameStore>;
     const charById: Record<string, AvatarFrameConfig> = {};
@@ -66,7 +70,7 @@ export function readAvatarFrameStore(): AvatarFrameStore {
       version: 1,
       user: normalizeFrame(value.user),
       charById,
-      npcDefault: normalizeFrame(value.npcDefault),
+      npcDefault: normalizeFrame(value.npcDefault, DEFAULT_NPC_AVATAR_FRAME),
       npcById,
       presets: Array.isArray(value.presets) ? value.presets.slice(0, 100).map((p) => ({
         id: String(p.id || ""),
