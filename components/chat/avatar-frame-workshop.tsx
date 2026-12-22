@@ -330,8 +330,13 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   const savePreset = () => {
     const name = presetName.trim();
     if (!name) { setStatus("先填写方案名称"); return; }
-    const next = { ...store, presets: [...store.presets, { id: crypto.randomUUID(), name, side, frame: cloneFrame(draft) }] };
-    writeAvatarFrameStore(next); setStore(next); setPresetName(""); setStatus("已保存到头像框库");
+    const existing = store.presets.find(p => p.name === name);
+    const presets = existing
+      ? store.presets.map(p => p.id === existing.id ? { ...p, side, frame: cloneFrame(draft) } : p)
+      : [...store.presets, { id: crypto.randomUUID(), name, side, frame: cloneFrame(draft) }].slice(-100);
+    const next = { ...store, presets };
+    writeAvatarFrameStore(next); setStore(next); setPresetName("");
+    setStatus(existing ? "已覆盖同名头像框方案" : "已保存到头像框库");
   };
   const applyPreset = (preset: AvatarFramePreset) => {
     const crossSide = (preset.side === "char" && side === "user") || (preset.side === "user" && side === "char");
@@ -339,7 +344,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
     setDraft(next); commit(next);
     setStatus(crossSide ? "已按目标侧自动镜像套用方案" : "已套用头像框方案");
   };
-  const overwritePreset = (id: string) => { const next = { ...store, presets: store.presets.map(p => p.id === id ? { ...p, frame: cloneFrame(draft) } : p) }; writeAvatarFrameStore(next); setStore(next); setStatus("已覆盖该头像框方案"); };
+  const overwritePreset = (id: string) => { const next = { ...store, presets: store.presets.map(p => p.id === id ? { ...p, side, frame: cloneFrame(draft) } : p) }; writeAvatarFrameStore(next); setStore(next); setStatus("已覆盖该头像框方案"); };
   const removePreset = (id: string) => {
     const next = { ...store, presets: store.presets.filter(p => p.id !== id) };
     writeAvatarFrameStore(next); setStore(next);
