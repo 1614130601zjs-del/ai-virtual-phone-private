@@ -130,6 +130,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
     writeAvatarFrameStore(next); setStore(next); setPresetName(""); setStatus("已保存到头像框库");
   };
   const applyPreset = (preset: AvatarFramePreset) => { const next = cloneFrame(preset.frame); setDraft(next); commit(next); };
+  const overwritePreset = (id: string) => { const next = { ...store, presets: store.presets.map(p => p.id === id ? { ...p, frame: cloneFrame(draft) } : p) }; writeAvatarFrameStore(next); setStore(next); setStatus("已覆盖该头像框方案"); };
   const removePreset = (id: string) => {
     const next = { ...store, presets: store.presets.filter(p => p.id !== id) };
     writeAvatarFrameStore(next); setStore(next);
@@ -172,7 +173,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         {draft.mode==="image" && <div className="space-y-2">
           <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--c-border)] p-4 text-sm"><ImagePlus size={18}/>上传 PNG / WebP / GIF / JPEG<input type="file" accept="image/png,image/webp,image/gif,image/jpeg,image/apng" className="hidden" disabled={busy} onChange={e => void upload(e.target.files?.[0])}/></label>
           <input value={draft.imageUrl} onChange={e => update({imageUrl:e.target.value,imageId:""})} placeholder="或粘贴图片链接" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-2 text-sm"/>
-          <div className="text-xs opacity-60">GIF 原文件保存，不经过 Canvas；透明 PNG/WebP 保留透明通道。</div>
+          <div className="flex items-center justify-between gap-2"><div className="text-xs opacity-60">GIF 原文件保存，不经过 Canvas；透明 PNG/WebP 保留透明通道。</div><button className="text-xs text-[var(--c-danger)]" onClick={() => update({imageId:"",imageUrl:""})}>清除图片</button></div>
         </div>}
         {draft.mode==="css" && <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，例如：border: 3px solid #fff; box-shadow: 0 0 12px pink;" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>}
         <div className="grid grid-cols-2 gap-3 text-sm">
@@ -192,7 +193,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
           <div className="text-sm font-medium">头像框预设库</div>
           <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-input)] px-3 text-sm">保存方案</button></div>
-          {store.presets.map(p => <div key={p.id} className="flex items-center gap-2 text-sm"><button className="min-w-0 flex-1 truncate text-left" onClick={()=>applyPreset(p)}>{p.name}</button><button onClick={()=>removePreset(p.id)} aria-label="删除方案"><Trash2 size={15}/></button></div>)}
+          {store.presets.map(p => <div key={p.id} className="flex items-center gap-2 text-sm"><button className="min-w-0 flex-1 truncate text-left" onClick={()=>applyPreset(p)}>{p.name}</button><button className="rounded bg-[var(--c-input)] px-2 py-1 text-xs" onClick={()=>overwritePreset(p.id)}>覆盖</button><button onClick={()=>removePreset(p.id)} aria-label="删除方案"><Trash2 size={15}/></button></div>)}
         </div>
       </section>
     </div>
