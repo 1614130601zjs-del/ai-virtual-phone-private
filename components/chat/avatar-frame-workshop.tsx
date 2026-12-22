@@ -110,30 +110,6 @@ function mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
   return next;
 }
 function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string) => string): string {
-  let out = "", buffer = "", depth = 0, rawAtRule = false;
-  for (let i = 0; i < css.length; i++) {
-    if (css[i] === "/" && css[i + 1] === "*") {
-      const end = css.indexOf("*/", i + 2);
-      const comment = end < 0 ? css.slice(i) : css.slice(i, end + 2);
-      out += buffer + comment; buffer = "";
-      if (end < 0) return out;
-      i = end + 1;
-      continue;
-    }
-    const ch = css[i];
-    if (ch === "{") {
-      const head = buffer.trim();
-      if (depth === 0 && head.startsWith("@")) rawAtRule = /^@(keyframes|-webkit-keyframes|font-face)\b/i.test(head);
-      out += (rawAtRule ? buffer : transformHeader(buffer)) + "{";
-      buffer = ""; depth++;
-    } else if (ch === "}") {
-      out += buffer + "}"; buffer = ""; depth = Math.max(0, depth - 1);
-      if (depth === 0) rawAtRule = false;
-    } else buffer += ch;
-  }
-  return out + buffer;
-}
-function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string, rawAtRule: boolean) => string): string {
   const text = String(css || "");
   if (!text.includes("{") || !text.includes("}")) return text;
   let out = "", buffer = "", depth = 0, rawAtRule = false;
@@ -143,14 +119,15 @@ function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string
       const comment = end < 0 ? text.slice(i) : text.slice(i, end + 2);
       out += buffer + comment;
       buffer = "";
-      i = end < 0 ? text.length : end + 1;
+      if (end < 0) return out;
+      i = end + 1;
       continue;
     }
     const ch = text[i];
     if (ch === "{") {
       const head = buffer.trim();
       if (depth === 0 && head.startsWith("@")) rawAtRule = /^@(keyframes|-webkit-keyframes|font-face)\\b/i.test(head);
-      out += (rawAtRule ? buffer : transformHeader(buffer, false)) + "{";
+      out += (rawAtRule ? buffer : transformHeader(buffer)) + "{";
       buffer = "";
       depth++;
     } else if (ch === "}") {
@@ -173,8 +150,7 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
     if (!trimmed || trimmed.startsWith("@") || trimmed === "from" || trimmed === "to" || /^\\d+%$/.test(trimmed)) return header;
     return header.split(",").map(selector => {
       const sel = selector.trim();
-      if (!sel) return sel;
-      if (sel.startsWith(scope)) return sel;
+      if (!sel || sel.startsWith(scope)) return sel;
       return `${scope} ${sel}`;
     }).join(", ");
   });
