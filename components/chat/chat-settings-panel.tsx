@@ -38,6 +38,7 @@ import { triggerDeleteFriendReaction } from "@/lib/friend-request-engine";
 import { loadCharacters } from "@/lib/character-storage";
 import { isAgentComputerConfigured } from "@/lib/agent-computer";
 import { CharacterComputerPage } from "./character-computer-page";
+import { AvatarFrameWorkshop } from "./avatar-frame-workshop";
 import { resolveUserIdentity, loadApiConfigs, loadBindingConfig, loadPresets, loadUserIdentities, resolveBinding } from "@/lib/settings-storage";
 import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNickname } from "@/lib/group-user-identities";
 import { getStatusRegionConfig, saveStatusRegionConfig, presetSupportsStatusRegion, isCustomStatusRegionActive, STATUS_REGION_SCHEME_TARGET, STATUS_REGION_UPDATED_EVENT, type StatusRegionConfig } from "@/lib/chat-status-region";
@@ -484,6 +485,7 @@ export function ChatSettingsPanel({
     const [showSearch, setShowSearch] = useState(false);
     // TA 的电脑：翻看角色云端电脑（连接了角色电脑才显示入口）
     const [showComputer, setShowComputer] = useState(false);
+    const [showAvatarFrameWorkshop, setShowAvatarFrameWorkshop] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [submittedSearchQuery, setSubmittedSearchQuery] = useState("");
     const [searchHistoryMessages, setSearchHistoryMessages] = useState<ChatMessage[]>([]);
@@ -976,6 +978,7 @@ export function ChatSettingsPanel({
                         <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
                         <div className="menu-right"><ChevronRight size={16} /></div>
                     </button>
+                    <button className="menu-item" onClick={() => setShowAvatarFrameWorkshop(true)}><ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.preset} /><div className="menu-label-group"><span className="menu-label">头像框工坊</span><span className="menu-desc">Char、User、NPC 独立设置</span></div><div className="menu-right"><ChevronRight size={16} /></div></button>
                     {!session.isGroup && isAgentComputerConfigured() && (
                         <button className="menu-item" onClick={() => setShowComputer(true)}>
                             <ChatInfoIcon icon={Laptop} color={BINDING_ACCENTS.memory} />
@@ -2076,6 +2079,7 @@ export function ChatSettingsPanel({
                     }}
                 />
             )}
+            {showAvatarFrameWorkshop && <AvatarFrameWorkshop session={session} onClose={() => setShowAvatarFrameWorkshop(false)} />}
             {showComputer && (
                 <CharacterComputerPage
                     characterId={session.contactId}
