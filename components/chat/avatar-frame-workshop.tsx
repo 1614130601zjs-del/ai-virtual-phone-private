@@ -135,14 +135,14 @@ function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string
 }
 function cssForFrame(css: string, scope = ".avf-root"): string {
   const source = css.trim()
-    .replace(/\\.qq-(?:char|user|char-side|user-side)?[^,{]*\\.qq-avatar-frame/g, ".avf-decoration")
-    .replace(/\\.qq-avatar-frame/g, ".avf-decoration");
+    .replace(/\.qq-(?:char|user|char-side|user-side)?[^,{]*\.qq-avatar-frame/g, ".avf-decoration")
+    .replace(/\.qq-avatar-frame/g, ".avf-decoration");
   if (!source) return "";
   if (!source.includes("{") || !source.includes("}")) return `${scope} .avf-decoration { ${source} }`;
   return rewriteFrameRuleSelectors(source, header => {
     const selectors = header.split(",").map(value => value.trim()).filter(Boolean);
     return selectors.map(selector => {
-      if (selector.startsWith("@") || selector === "from" || selector === "to" || /^\\d+%$/.test(selector)) return selector;
+      if (selector.startsWith("@") || selector === "from" || selector === "to" || /^\d+%$/.test(selector)) return selector;
       return `${scope} ${selector}`;
     }).join(", ");
   });
