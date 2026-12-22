@@ -342,7 +342,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
     if (nextSide === "npc") return nextStore.npcById[id] || nextStore.npcDefault;
     return nextStore.npcDefault;
   };
-  useEffect(() => { setDraft(cloneFrame(targetFrame(store, side, targetId))); }, [side, targetId, store]);
+  useEffect(() => { setDraft(cloneFrame(targetFrame(store, side, targetId))); }, [side, targetId]);
   const commit = (next: AvatarFrameConfig) => {
     const nextStore = { ...store, charById: { ...store.charById }, npcById: { ...store.npcById } };
     if (side === "user") nextStore.user = next;
