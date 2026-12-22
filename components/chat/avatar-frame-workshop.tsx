@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
@@ -61,7 +61,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
         <img aria-hidden="true" src={image} alt="" draggable={false}
           style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg)`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? -1 : 5 }} />
       )}
-      {customCss && <style>{customCss}</style>}
+      {customCss && <style>{customCss + "\\n.avf-root .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
       <style>{`
         .avf-decoration{box-sizing:border-box}
         .avf-cute{border:2px solid transparent;background:linear-gradient(135deg,#ff9fc8,#b9a4ff,#8fe5e4) border-box;mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);mask-composite:exclude;filter:drop-shadow(0 0 4px rgba(255,145,205,.7))}
@@ -84,6 +84,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   const [presetName, setPresetName] = useState("");
   const [status, setStatus] = useState("");
   const [previewImage, setPreviewImage] = useState("");
+  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -154,13 +155,13 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
           {!characters.length && <option value={session.contactId}>{session.contactId}</option>}
         </select>}
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
-          <div className="relative w-14 h-14 shrink-0 overflow-visible flex items-center justify-center" style={{isolation:"isolate"}}>
+          <div className="relative w-14 h-14 shrink-0 overflow-visible flex items-center justify-center" style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-300 to-violet-400"/>
             {draft.mode === "preset" && draft.preset !== "none" ? <span className={"absolute inset-[-4px] rounded-[30%] pointer-events-none " + (draft.preset === "glow" ? "border-2 border-pink-200 shadow-[0_0_10px_#f9a]" : "border-2 border-violet-300")} style={{opacity:draft.opacity/100}}/> : null}
             {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:(draft.sizePct*0.56)+"%",height:(draft.sizePct*0.56)+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+(draft.offsetX/2)+"px,"+(draft.offsetY/2)+"px) rotate("+draft.rotate+"deg)",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
             {draft.mode === "css" ? <><span className="avf-decoration absolute inset-[-4px] rounded-[30%] pointer-events-none"/><style>{cssForFrame(draft.css)}</style></> : null}
           </div>
-          <div className="min-w-0"><div className="text-sm font-medium">{selectedLabel} · 实时预览</div><div className="text-xs opacity-60">调整大小、偏移和旋转时会同步预览</div></div>
+          <div className="min-w-0"><div className="text-sm font-medium">{selectedLabel} · 实时预览</div><div className="text-xs opacity-60">拖动图片可调整位置，滑杆可微调大小、偏移和旋转</div></div>
         </div>
         <div className="flex flex-wrap gap-2">
           {(["preset","image","css"] as const).map(mode => <button key={mode} onClick={() => update({mode})} className={`rounded-lg px-3 py-2 text-sm ${draft.mode===mode?"bg-[var(--c-accent)] text-white":"bg-[var(--c-input)]"}`}>{mode==="preset"?"内置预设":mode==="image"?"上传图片 / 链接":"CSS 代码"}</button>)}
