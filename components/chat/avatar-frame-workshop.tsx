@@ -126,7 +126,7 @@ function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string
     const ch = text[i];
     if (ch === "{") {
       const head = buffer.trim();
-      if (depth === 0 && head.startsWith("@")) rawAtRule = /^@(keyframes|-webkit-keyframes|font-face)\\b/i.test(head);
+      if (depth === 0 && head.startsWith("@")) rawAtRule = /^@(keyframes|-webkit-keyframes|font-face)\b/i.test(head);
       out += (rawAtRule ? buffer : transformHeader(buffer)) + "{";
       buffer = "";
       depth++;
@@ -141,13 +141,13 @@ function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string
 }
 function cssForFrame(css: string, scope = ".avf-root"): string {
   const source = String(css || "").trim()
-    .replace(/\\.qq-(?:char|user|char-side|user-side)?[^,{]*\\.qq-avatar-frame/g, ".avf-decoration")
-    .replace(/\\.qq-avatar-frame/g, ".avf-decoration");
+    .replace(/\.qq-(?:char|user|char-side|user-side)?[^,{]*\.qq-avatar-frame/g, ".avf-decoration")
+    .replace(/\.qq-avatar-frame/g, ".avf-decoration");
   if (!source) return "";
   if (!source.includes("{") || !source.includes("}")) return `${scope} .avf-decoration { ${source} }`;
   return rewriteFrameRuleSelectors(source, (header) => {
     const trimmed = header.trim();
-    if (!trimmed || trimmed.startsWith("@") || trimmed === "from" || trimmed === "to" || /^\\d+%$/.test(trimmed)) return header;
+    if (!trimmed || trimmed.startsWith("@") || trimmed === "from" || trimmed === "to" || /^\d+%$/.test(trimmed)) return header;
     return header.split(",").map(selector => {
       const sel = selector.trim();
       if (!sel || sel.startsWith(scope)) return sel;
