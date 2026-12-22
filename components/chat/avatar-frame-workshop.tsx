@@ -271,12 +271,12 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
       <style>{`
         .avf-decoration{box-sizing:border-box}
         .avf-cute{inset:-3px;border-radius:30%;border:2px solid transparent;-webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:drop-shadow(0 0 4px rgba(255,145,205,.45))}
-        .avf-char-default .avf-cute,.avf-char- .avf-cute{background:linear-gradient(135deg,#FFB5C8,#B5D9FF) border-box}
-        .avf-user-default .avf-cute{background:linear-gradient(135deg,#74CCFF,#A69BFF) border-box}
+        .avf-root[class*="avf-char-"] .avf-cute{background:linear-gradient(135deg,#FFB5C8,#B5D9FF) border-box}
+        .avf-root[class*="avf-user-"] .avf-cute{background:linear-gradient(135deg,#74CCFF,#A69BFF) border-box}
         .avf-cute::after{content:"✦";position:absolute;right:-3px;bottom:-2px;font-size:11px;line-height:1;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none;z-index:4;color:#FF8FB1}
-        .avf-user-default .avf-cute::after{color:#36A3FF}
+        .avf-root[class*="avf-user-"] .avf-cute::after{color:#36A3FF}
         .avf-glow{inset:-2px;border:2px solid rgba(255,255,255,.92);border-radius:30%;box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(255,160,190,.65)}
-        .avf-user-default .avf-glow{box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(116,204,255,.7)}
+        .avf-root[class*="avf-user-"] .avf-glow{box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(116,204,255,.7)}
       `}</style>
     </div>
   );
