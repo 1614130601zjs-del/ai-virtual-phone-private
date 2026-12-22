@@ -395,6 +395,15 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   useEffect(() => {
     let alive = true;
+    // A new source starts a fresh crop session; never reuse the previous image or its transform.
+    setLoaded(false);
+    setZoom(1);
+    setOffset({ x: 0, y: 0 });
+    setNatural({ width: 0, height: 0 });
+    imageRef.current = null;
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
     const image = new Image();
     image.onload = () => {
       if (!alive) return;
@@ -402,7 +411,11 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
       setNatural({ width: image.naturalWidth, height: image.naturalHeight });
       setLoaded(true);
     };
-    image.onerror = () => { if (alive) setLoaded(false); };
+    image.onerror = () => {
+      if (!alive) return;
+      imageRef.current = null;
+      setLoaded(false);
+    };
     image.src = source;
     return () => { alive = false; image.onload = null; image.onerror = null; };
   }, [source]);
