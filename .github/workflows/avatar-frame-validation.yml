@@ -16,3 +16,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
+      - name: Build Cloudflare output
+        run: npm run cf:build
+        env:
+          NEXTJS_ENV: production
+          NEXT_PUBLIC_SELF_HOSTED_MODE: "true"
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: validation-placeholder
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: validation-placeholder
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: validation-placeholder
