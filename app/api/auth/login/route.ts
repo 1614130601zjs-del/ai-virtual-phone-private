@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       if (user.status === "disabled") {
         return NextResponse.json({ ok: false, error: "账号已被停用。" }, { status: 403 });
       }
-      if (!verifyPassword(password, cleanAccountText(user.password_hash, 300))) {
+      if (!(await verifyPassword(password, cleanAccountText(user.password_hash, 300)))) {
         recordLoginFailure(clientIp);
         return NextResponse.json({ ok: false, error: "账号或密码错误。" }, { status: 401 });
       }
