@@ -387,7 +387,8 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
-  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureRef = useRef<{ mode: "drag" | "pinch"; x: number; y: number; ox: number; oy: number; distance: number; zoom: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -445,16 +446,55 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
       <section role="dialog" aria-modal="true" aria-label="裁剪头像框图片" className="w-full max-w-sm rounded-2xl bg-[var(--c-card)] p-4 text-[var(--c-text)] space-y-3" onClick={e => e.stopPropagation()}>
         <header className="flex items-center justify-between"><div className="text-sm font-semibold">调整头像框图片</div><button type="button" onClick={onCancel} aria-label="关闭"><X size={18}/></button></header>
         <div className="mx-auto aspect-square w-full max-w-[300px] overflow-hidden rounded-xl bg-[var(--c-input)] touch-none"
-          onPointerDown={e => { if (!loaded) return; dragRef.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y }; e.currentTarget.setPointerCapture(e.pointerId); }}
-          onPointerMove={e => { if (!dragRef.current) return; setOffset({ x: dragRef.current.ox + (e.clientX - dragRef.current.x) * 360 / e.currentTarget.clientWidth, y: dragRef.current.oy + (e.clientY - dragRef.current.y) * 360 / e.currentTarget.clientHeight }); }}
-          onPointerUp={() => { dragRef.current = null; }}
-          onPointerCancel={() => { dragRef.current = null; }}>
+          onPointerDown={e => {
+            if (!loaded) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const points = Array.from(pointersRef.current.values());
+            if (points.length >= 2) {
+              const [a, b] = points;
+              gestureRef.current = { mode: "pinch", x: 0, y: 0, ox: offset.x, oy: offset.y, distance: Math.hypot(a.x - b.x, a.y - b.y), zoom };
+            } else {
+              gestureRef.current = { mode: "drag", x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y, distance: 0, zoom };
+            }
+          }}
+          onPointerMove={e => {
+            if (!pointersRef.current.has(e.pointerId)) return;
+            pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const points = Array.from(pointersRef.current.values());
+            const gesture = gestureRef.current;
+            if (points.length >= 2 && gesture?.mode === "pinch" && gesture.distance > 0) {
+              const [a, b] = points;
+              const distance = Math.hypot(a.x - b.x, a.y - b.y);
+              setZoom(Math.max(0.4, Math.min(4.5, gesture.zoom * distance / gesture.distance)));
+            } else if (points.length === 1 && gesture?.mode === "drag") {
+              setOffset({
+                x: gesture.ox + (e.clientX - gesture.x) * 360 / e.currentTarget.clientWidth,
+                y: gesture.oy + (e.clientY - gesture.y) * 360 / e.currentTarget.clientHeight,
+              });
+            }
+          }}
+          onPointerUp={e => {
+            pointersRef.current.delete(e.pointerId);
+            const remaining = Array.from(pointersRef.current.values())[0];
+            gestureRef.current = remaining
+              ? { mode: "drag", x: remaining.x, y: remaining.y, ox: offset.x, oy: offset.y, distance: 0, zoom }
+              : null;
+          }}
+          onPointerCancel={e => {
+            pointersRef.current.delete(e.pointerId);
+            gestureRef.current = null;
+          }}
+          onWheel={e => {
+            e.preventDefault();
+            setZoom(current => Math.max(0.4, Math.min(4.5, current * (e.deltaY < 0 ? 1.08 : 0.92))));
+          }}>
           <canvas ref={canvasRef} className="h-full w-full object-contain" />
         </div>
         {!loaded && <p className="text-xs opacity-65">正在读取图片，或图片格式无法解码。</p>}
-        <div className="text-xs opacity-60">拖动图片调整位置；缩放后可微调构图。输出为 360 × 360 透明 PNG。</div>
+        <div className="text-xs opacity-60">单指拖动移动，双指捏合或滚轮缩放；输出为 360 × 360 透明 PNG。</div>
         <label className="block text-xs">缩放 {Math.round(zoom * 100)}%
-          <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={e => setZoom(Number(e.target.value))} className="mt-2 w-full" disabled={!loaded}/>
+          <input type="range" min="0.4" max="4.5" step="0.01" value={zoom} onChange={e => setZoom(Number(e.target.value))} className="mt-2 w-full" disabled={!loaded}/>
         </label>
         <div className="flex gap-2">
           <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }}>重置位置</button>
