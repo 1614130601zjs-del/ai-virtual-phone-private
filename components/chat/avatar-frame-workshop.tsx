@@ -15,7 +15,74 @@ type Side = "user" | "char" | "npc-default" | "npc";
 type Props = { session: ChatSession; onClose: () => void };
 
 function cloneFrame(frame: AvatarFrameConfig): AvatarFrameConfig { return { ...frame }; }
-function mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
+
+function mirrorCssDeclarationsBlock(bodyText: string): string {
+  const comments: string[] = [];
+  const masked = bodyText.replace(/\/\*[\s\S]*?\*\//g, m => { comments.push(m); return `__QQ_MIR_CMT_${comments.length - 1}__`; });
+  const swap: Record<string, string> = {
+    "margin-left":"margin-right","margin-right":"margin-left","padding-left":"padding-right","padding-right":"padding-left",
+    "border-left":"border-right","border-right":"border-left","border-left-color":"border-right-color","border-right-color":"border-left-color",
+    "border-left-width":"border-right-width","border-right-width":"border-left-width","border-left-style":"border-right-style","border-right-style":"border-left-style",
+    "border-top-left-radius":"border-top-right-radius","border-top-right-radius":"border-top-left-radius",
+    "border-bottom-left-radius":"border-bottom-right-radius","border-bottom-right-radius":"border-bottom-left-radius",
+  };
+  const rebuilt = masked.split(";").map(raw => {
+    const lead = raw.match(/^\s*/)?.[0] || "";
+    const value = raw.trim();
+    if (!value) return "";
+    const colon = value.indexOf(":");
+    if (colon < 0) return raw;
+    const propRaw = value.slice(0, colon).trim(), prop = propRaw.toLowerCase();
+    let val = value.slice(colon + 1).trim();
+    const important = val.match(/(\s*!important)\s*$/i)?.[1] || "";
+    const pure = important ? val.slice(0, -important.length).trim() : val;
+    if (prop === "left" || prop === "right") {
+      if (pure === "50%") return `${lead}${propRaw}: ${pure}${important};`;
+      return `${lead}${prop === "left" ? "right" : "left"}: ${pure}${important};`;
+    }
+    if (prop === "inset") {
+      const t = pure.split(/\s+/).filter(Boolean);
+      return `${lead}${propRaw}: ${t.length === 4 ? [t[0],t[3],t[2],t[1]].join(" ") : pure}${important};`;
+    }
+    if (prop === "border-radius" && !pure.includes("/")) {
+      const t = pure.split(/\s+/).filter(Boolean);
+      return `${lead}${propRaw}: ${t.length === 4 ? [t[1],t[0],t[3],t[2]].join(" ") : pure}${important};`;
+    }
+    if (prop === "transform-origin") return `${lead}${propRaw}: ${pure.replace(/\b(left|right)\b/gi,m => m.toLowerCase()==="left"?"right":"left")}${important};`;
+    if (swap[prop]) return `${lead}${swap[prop]}: ${pure}${important};`;
+    return `${lead}${propRaw}: ${pure}${important};`;
+  }).filter(Boolean).join("\n");
+  return rebuilt.replace(/__QQ_MIR_CMT_(\d+)__/g, (_m, n) => comments[Number(n)] || "");
+}
+function mirrorFrameCssLayout(css: string): string {
+  const source = String(css || "");
+  if (!source.trim()) return source;
+  if (!source.includes("{") || !source.includes("}")) return mirrorCssDeclarationsBlock(source);
+  let out = "", buffer = "", depth = 0, rawAtRule = false, groupAtRule = false;
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === "/" && source[i+1] === "*") {
+      const end = source.indexOf("*/", i+2), comment = end < 0 ? source.slice(i) : source.slice(i,end+2);
+      out += buffer + comment; buffer = ""; i = end < 0 ? source.length : end+1; continue;
+    }
+    const ch = source[i];
+    if (ch === "{") {
+      const head = buffer.trim();
+      if (depth === 0 && head.startsWith("@")) {
+        if (/^@(keyframes|-webkit-keyframes|font-face)\b/i.test(head)) { rawAtRule = true; groupAtRule = false; }
+        else { groupAtRule = true; rawAtRule = false; }
+      }
+      out += buffer + "{"; buffer = ""; depth++;
+    } else if (ch === "}") {
+      if (rawAtRule) out += buffer + "}";
+      else if ((depth === 1 && !groupAtRule) || (depth === 2 && groupAtRule)) out += "\n" + mirrorCssDeclarationsBlock(buffer) + "\n}";
+      else out += buffer + "}";
+      buffer = ""; depth = Math.max(0,depth-1);
+      if (!depth) { rawAtRule = false; groupAtRule = false; }
+    } else buffer += ch;
+  }
+  return out + buffer;
+}
+\nfunction mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
   const next = cloneFrame(frame);
   next.offsetX = -next.offsetX;
   next.rotate = -next.rotate;
