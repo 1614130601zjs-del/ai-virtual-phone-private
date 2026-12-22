@@ -290,13 +290,13 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
     <div className={"avf-root " + scopeClass} style={{ position: "relative", display: "inline-flex", overflow: "visible", isolation: "isolate" }}>
       {children}
       {frame.mode === "preset" && frame.preset !== "none" && (
-        <span aria-hidden="true" className={`avf-decoration avf-${frame.preset}`} style={{ position: "absolute", pointerEvents: "none", zIndex: 4, opacity: frame.opacity / 100 }} />
+        <span aria-hidden="true" className={`avf-decoration avf-${frame.preset}`} style={{ position: "absolute", pointerEvents: "none", zIndex: frame.layer === "back" ? 0 : 4, opacity: frame.opacity / 100 }} />
       )}
       {imageMode && (
         <img aria-hidden="true" src={image} alt="" draggable={false}
-          style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg)`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? -1 : 5 }} />
+          style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg)`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? 0 : 5 }} />
       )}
-      {frame.mode === "css" && <span aria-hidden="true" className="avf-decoration" style={{ position:"absolute", pointerEvents:"none", zIndex:frame.layer === "back" ? -1 : 5, opacity:frame.opacity/100 }} />}
+      {frame.mode === "css" && <span aria-hidden="true" className="avf-decoration" style={{ position:"absolute", pointerEvents:"none", zIndex:frame.layer === "back" ? 0 : 5, opacity:frame.opacity/100 }} />}
       {customCss && <style>{customCss + "\n." + scopeClass + " .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
       <style>{`
         .avf-decoration{box-sizing:border-box}
