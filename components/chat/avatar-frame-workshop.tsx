@@ -220,7 +220,6 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   const [cropIsGif, setCropIsGif] = useState(false);
   const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   useEffect(() => {
     let alive = true;
     if (draft.imageId) getChatImageFromIndexedDB(draft.imageId).then(value => { if (alive) setPreviewImage(value || ""); });
