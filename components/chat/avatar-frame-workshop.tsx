@@ -7,7 +7,7 @@ import { loadCharacters } from "@/lib/character-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { describeAssetSaveError } from "@/lib/theme-storage";
 import {
-  DEFAULT_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, resolveAvatarFrame,
+  DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, resolveAvatarFrame,
   type AvatarFrameConfig, type AvatarFramePreset, type AvatarFrameStore,
 } from "@/lib/avatar-frame-storage";
 
@@ -438,7 +438,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         <div className="flex flex-wrap gap-2">
           <button onClick={() => {commit(draft);setStatus("已保存");}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-accent)] px-4 py-2 text-sm text-white"><Save size={16}/>保存当前侧</button>
           {side !== "npc" && side !== "npc-default" && <><button onClick={() => mirrorToOther(true)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>镜像复制到另一侧</button><button onClick={() => mirrorToOther(false)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>仅复制</button></>}
-          <button onClick={() => {setDraft(cloneFrame(DEFAULT_AVATAR_FRAME));commit(cloneFrame(DEFAULT_AVATAR_FRAME));}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
+          <button onClick={() => {const resetFrame = side === "npc-default" ? cloneFrame(DEFAULT_NPC_AVATAR_FRAME) : cloneFrame(DEFAULT_AVATAR_FRAME);setDraft(resetFrame);commit(resetFrame);}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
         </div>
         {status && <p className="text-xs opacity-75" role="status">{status}</p>}
         <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
