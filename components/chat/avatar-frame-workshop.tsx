@@ -160,7 +160,7 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
   const [scale, setScale] = useState(1);
   const [baseScale, setBaseScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [circle, setCircle] = useState(false);
+  const [circle, setCircle] = useState(true);
   const stageSize = 256;
   useEffect(() => {
     let alive = true;
@@ -298,13 +298,13 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
       {customCss && <style>{customCss + "\n." + scopeClass + " .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
       <style>{`
         .avf-decoration{box-sizing:border-box}
-        .avf-cute{inset:-3px;border-radius:30%;border:2px solid transparent;-webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:drop-shadow(0 0 4px rgba(255,145,205,.45))}
+        .avf-cute{inset:-3px;border-radius:30%;border:2px solid transparent;background:linear-gradient(135deg,#FFB5C8,#B5D9FF) border-box;-webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:drop-shadow(0 0 4px rgba(255,145,205,.45))}
         .avf-root[class*="avf-char-"] .avf-cute{background:linear-gradient(135deg,#FFB5C8,#B5D9FF) border-box}
-        .avf-root[class*="avf-user-"] .avf-cute{background:linear-gradient(135deg,#74CCFF,#A69BFF) border-box}
+        .avf-root[class*="avf-user-"] .avf-cute,.avf-root.avf-user-preview .avf-cute{background:linear-gradient(135deg,#74CCFF,#A69BFF) border-box}
         .avf-cute::after{content:"✦";position:absolute;right:-3px;bottom:-2px;font-size:11px;line-height:1;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none;z-index:4;color:#FF8FB1}
-        .avf-root[class*="avf-user-"] .avf-cute::after{color:#36A3FF}
+        .avf-root[class*="avf-user-"] .avf-cute::after,.avf-root.avf-user-preview .avf-cute::after{color:#36A3FF}
         .avf-glow{inset:-2px;border:2px solid rgba(255,255,255,.92);border-radius:30%;box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(255,160,190,.65)}
-        .avf-root[class*="avf-user-"] .avf-glow{box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(116,204,255,.7)}
+        .avf-root[class*="avf-user-"] .avf-glow,.avf-root.avf-user-preview .avf-glow{box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(116,204,255,.7)}
       `}</style>
     </div>
   );
@@ -432,7 +432,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
           {!characters.length && <option value={session.contactId}>{session.contactId}</option>}
         </select>}
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
-          <div className="avf-root avf-preview relative w-10 h-10 shrink-0 overflow-visible flex items-center justify-center" style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
+          <div className={"avf-root avf-preview " + (side === "user" ? "avf-user-preview" : "avf-char-preview") + " relative w-10 h-10 shrink-0 overflow-visible flex items-center justify-center"} style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-pink-300 to-violet-400"/>
             {draft.mode === "preset" && draft.preset !== "none" ? <span className={"absolute inset-[-4px] rounded-[30%] pointer-events-none " + (draft.preset === "glow" ? "border-2 border-pink-200 shadow-[0_0_10px_#f9a]" : "border-2 border-violet-300")} style={{opacity:draft.opacity/100}}/> : null}
             {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:draft.sizePct+"%",height:draft.sizePct+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+draft.offsetX+"px,"+draft.offsetY+"px) rotate("+draft.rotate+"deg)",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
