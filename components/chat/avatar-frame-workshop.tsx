@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
@@ -158,7 +158,7 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
     const width = img.naturalWidth * scale, height = img.naturalHeight * scale;
     ctx.drawImage(img, (stageSize-width)/2+offset.x, (stageSize-height)/2+offset.y, width, height);
   }, [ready, scale, offset]);
-  const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!dragRef.current) return;
     const dx = event.clientX - dragRef.current.x, dy = event.clientY - dragRef.current.y;
     dragRef.current = { x: event.clientX, y: event.clientY };
