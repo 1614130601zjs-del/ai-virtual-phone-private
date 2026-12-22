@@ -123,7 +123,7 @@ function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string
     const ch = css[i];
     if (ch === "{") {
       const head = buffer.trim();
-      if (depth === 0 && head.startsWith("@")) rawAtRule = /^@(keyframes|-webkit-keyframes|font-face)\\b/i.test(head);
+      if (depth === 0 && head.startsWith("@")) rawAtRule = /^@(keyframes|-webkit-keyframes|font-face)\b/i.test(head);
       out += (rawAtRule ? buffer : transformHeader(buffer)) + "{";
       buffer = ""; depth++;
     } else if (ch === "}") {
