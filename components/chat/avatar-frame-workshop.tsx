@@ -148,6 +148,122 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
   });
 }
 
+function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
+  source: string; isGif: boolean; onCancel: () => void; onConfirm: (value: string) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const dragRef = useRef<{ x: number; y: number } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; scale: number } | null>(null);
+  const [ready, setReady] = useState(false);
+  const [scale, setScale] = useState(1);
+  const [baseScale, setBaseScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [circle, setCircle] = useState(false);
+  const stageSize = 256;
+  useEffect(() => {
+    let alive = true;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (!alive) return;
+      imageRef.current = img;
+      const contain = Math.min(stageSize / img.naturalWidth, stageSize / img.naturalHeight);
+      setBaseScale(contain);
+      setScale(contain);
+      setOffset({ x: 0, y: 0 });
+      setReady(true);
+    };
+    img.onerror = () => { if (alive) setReady(false); };
+    img.src = source;
+    return () => { alive = false; img.onload = null; img.onerror = null; };
+  }, [source]);
+  useEffect(() => {
+    const canvas = canvasRef.current, img = imageRef.current;
+    if (!canvas || !img || !ready) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, stageSize, stageSize);
+    const width = img.naturalWidth * scale, height = img.naturalHeight * scale;
+    ctx.drawImage(img, (stageSize-width)/2+offset.x, (stageSize-height)/2+offset.y, width, height);
+  }, [ready, scale, offset]);
+  const pointerDistance = (points: Map<number, { x: number; y: number }>) => {
+    const values = [...points.values()];
+    return values.length < 2 ? 0 : Math.hypot(values[0].x-values[1].x, values[0].y-values[1].y);
+  };
+  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x:event.clientX, y:event.clientY });
+    if (pointersRef.current.size >= 2) {
+      dragRef.current = null;
+      pinchRef.current = { distance:pointerDistance(pointersRef.current), scale };
+    } else dragRef.current = { x:event.clientX, y:event.clientY };
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, { x:event.clientX, y:event.clientY });
+    if (pointersRef.current.size >= 2 && pinchRef.current) {
+      const distance = pointerDistance(pointersRef.current);
+      if (pinchRef.current.distance > 0) setScale(Math.max(baseScale*0.4,Math.min(baseScale*4.5,pinchRef.current.scale*distance/pinchRef.current.distance)));
+      return;
+    }
+    if (!dragRef.current) return;
+    const dx = event.clientX - dragRef.current.x, dy = event.clientY - dragRef.current.y;
+    dragRef.current = { x:event.clientX, y:event.clientY };
+    setOffset(value => ({ x:value.x+dx, y:value.y+dy }));
+  };
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    pinchRef.current = null;
+    const remaining = [...pointersRef.current.values()][0];
+    dragRef.current = remaining || null;
+  };
+  const confirm = () => {
+    if (!ready || !canvasRef.current) return;
+    try {
+      const output = document.createElement("canvas");
+      output.width = 360; output.height = 360;
+      const ctx = output.getContext("2d");
+      const img = imageRef.current;
+      if (!ctx || !img) return;
+      const ratio = 360 / stageSize;
+      const width = img.naturalWidth * scale * ratio, height = img.naturalHeight * scale * ratio;
+      ctx.drawImage(img, (360-width)/2+offset.x*ratio, (360-height)/2+offset.y*ratio, width, height);
+      onConfirm(output.toDataURL("image/png"));
+    } catch {
+      onConfirm(source);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/70 p-3" onClick={onCancel}>
+      <section className="w-full max-w-sm rounded-2xl bg-[var(--c-card)] p-4 text-[var(--c-text)] space-y-3" onClick={event => event.stopPropagation()}>
+        <div className="flex items-center justify-between"><strong className="text-sm">裁剪头像框图片</strong><button type="button" onClick={onCancel} aria-label="关闭"><X size={19}/></button></div>
+        <div className="flex justify-center">
+          <div className="relative h-64 w-64 overflow-hidden rounded-xl bg-[var(--c-input)]" style={{ touchAction: "none" }}>
+            <canvas ref={canvasRef} width={256} height={256} className="h-64 w-64 cursor-move" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={event => { event.preventDefault(); setScale(value => Math.max(baseScale*0.4,Math.min(baseScale*4.5,value*(event.deltaY<0?1.08:0.92)))); }}/>
+            <div className={"pointer-events-none absolute inset-0 border border-white/80 " + (circle ? "rounded-full" : "rounded-none")}/>
+            {!ready && <div className="absolute inset-0 grid place-items-center text-xs opacity-60">正在载入图片…</div>}
+          </div>
+        </div>
+        <div className="flex items-center justify-between text-xs"><span>缩放</span><span>{baseScale ? Math.round(scale/baseScale*100) : 100}%</span></div>
+        <input aria-label="图片缩放" type="range" min={baseScale*0.4} max={baseScale*4.5} step={Math.max(baseScale/200,0.001)} value={scale} onChange={event => setScale(Number(event.target.value))} className="w-full" disabled={!ready}/>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => {setScale(baseScale);setOffset({x:0,y:0});}}>居中复位</button>
+          <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => {const img=imageRef.current;if(img){const contain=Math.min(256/img.naturalWidth,256/img.naturalHeight);setScale(contain);setBaseScale(contain);setOffset({x:0,y:0});}}}>完整适应</button>
+          <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => setCircle(value=>!value)}>参考线：{circle?"圆形":"方形"}</button>
+        </div>
+        <p className="text-xs opacity-60">{isGif ? "裁剪会生成静态 PNG；选择“直接用原图”可保留 GIF 动效。" : "拖动图片调整位置，滑杆或滚轮缩放；输出保留 PNG 透明通道。"}</p>
+        <div className="flex gap-2">
+          <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={onCancel}>取消</button>
+          {isGif && <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={() => onConfirm(source)}>直接用原图</button>}
+          <button type="button" disabled={!ready} className="flex-1 rounded-lg bg-[var(--c-accent)] px-3 py-2 text-sm text-white disabled:opacity-40" onClick={confirm}>确认裁剪</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function AvatarFrameOverlay({ side, targetId, children }: {
   side: "user" | "char" | "npc"; targetId?: string; children: ReactNode;
 }) {
