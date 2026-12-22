@@ -256,7 +256,7 @@ function AvatarFrameCropper({ source, isGif, onCancel, onConfirm }: {
         <p className="text-xs opacity-60">{isGif ? "裁剪会生成静态 PNG；选择“直接用原图”可保留 GIF 动效。" : "拖动图片调整位置，滑杆或滚轮缩放；输出保留 PNG 透明通道。"}</p>
         <div className="flex gap-2">
           <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={onCancel}>取消</button>
-          {isGif && <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={() => onConfirm(source)}>直接用原图</button>}
+          <button type="button" className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm" onClick={() => onConfirm(source)}>直接用原图</button>
           <button type="button" disabled={!ready} className="flex-1 rounded-lg bg-[var(--c-accent)] px-3 py-2 text-sm text-white disabled:opacity-40" onClick={confirm}>确认裁剪</button>
         </div>
       </section>
@@ -369,13 +369,13 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
     setBusy(true);
     try {
       let file: File;
-      if (cropOriginalFile && dataUrl === cropSource) file = cropOriginalFile;
+      const useOriginal = dataUrl === cropSource;
+      if (cropOriginalFile && useOriginal) file = cropOriginalFile;
       else {
         const response = await fetch(dataUrl);
         const blob = await response.blob();
-        const originalGif = dataUrl === cropSource && cropIsGif && blob.type === "image/gif";
-        const extension = originalGif ? "gif" : "png";
-        const mime = originalGif ? "image/gif" : "image/png";
+        const mime = useOriginal && blob.type.startsWith("image/") ? blob.type : "image/png";
+        const extension = mime === "image/jpeg" ? "jpg" : (mime.split("/")[1] || "png");
         const baseName = (cropOriginalFile?.name || "avatar-frame").split(".").slice(0, -1).join(".") || "avatar-frame";
         file = new File([blob], baseName + "." + extension, { type: mime });
       }
