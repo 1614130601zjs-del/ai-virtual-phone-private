@@ -313,7 +313,11 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
       else {
         const response = await fetch(dataUrl);
         const blob = await response.blob();
-        file = new File([blob], (cropOriginalFile?.name || "avatar-frame.png").replace(/\\.[^.]+$/, "") + ".png", { type: "image/png" });
+        const originalGif = dataUrl === cropSource && cropIsGif && blob.type === "image/gif";
+        const extension = originalGif ? "gif" : "png";
+        const mime = originalGif ? "image/gif" : "image/png";
+        const baseName = (cropOriginalFile?.name || "avatar-frame").replace(/\\.[^.]+$/, "");
+        file = new File([blob], baseName + "." + extension, { type: mime });
       }
       const id = await saveChatImageToIndexedDB(file);
       const next = { ...draft, mode: "image" as const, imageId: id, imageUrl: "" };
@@ -376,7 +380,10 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
           {previewImage && <button type="button" className="w-full rounded-lg bg-[var(--c-input)] p-2 text-xs" onClick={() => {setCropOriginalFile(null);setCropIsGif(previewImage.startsWith("data:image/gif"));setCropSource(previewImage);}}>裁剪 / 移动当前图片</button>}
           <div className="flex items-center justify-between gap-2"><div className="text-xs opacity-60">裁剪输出保留透明 PNG；GIF 可直接使用原图保留动效。</div><button className="text-xs text-[var(--c-danger)]" onClick={() => update({imageId:"",imageUrl:""})}>清除图片</button></div>
         </div>}
-        {draft.mode==="css" && <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，例如：border: 3px solid #fff; box-shadow: 0 0 12px pink;" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>}
+        {draft.mode==="css" && <div className="space-y-2">
+          <div className="flex gap-2"><button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:mirrorFrameCssLayout(draft.css)})}>左右镜像 CSS</button><button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:""})}>清空 CSS</button></div>
+          <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，例如：border: 3px solid #fff; box-shadow: 0 0 12px pink;" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>
+        </div>}
         <div className="grid grid-cols-2 gap-3 text-sm">
           <label>大小 {draft.sizePct}%<input type="range" min="40" max="240" value={draft.sizePct} onChange={e=>update({sizePct:Number(e.target.value)})} className="w-full"/></label>
           <label>透明度 {draft.opacity}%<input type="range" min="0" max="100" value={draft.opacity} onChange={e=>update({opacity:Number(e.target.value)})} className="w-full"/></label>
@@ -387,7 +394,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => {commit(draft);setStatus("已保存");}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-accent)] px-4 py-2 text-sm text-white"><Save size={16}/>保存当前侧</button>
-          <button onClick={mirrorToOther} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>左右镜像复制到另一侧</button>
+          {side !== "npc" && side !== "npc-default" && <button onClick={mirrorToOther} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>左右镜像复制到另一侧</button>}
           <button onClick={() => {setDraft(cloneFrame(DEFAULT_AVATAR_FRAME));commit(cloneFrame(DEFAULT_AVATAR_FRAME));}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
         </div>
         {status && <p className="text-xs opacity-75" role="status">{status}</p>}
