@@ -102,7 +102,7 @@ function mirrorFrameCssLayout(css: string): string {
   }
   return out + buffer;
 }
-\nfunction mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
+function mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
   const next = cloneFrame(frame);
   next.offsetX = -next.offsetX;
   next.rotate = -next.rotate;
