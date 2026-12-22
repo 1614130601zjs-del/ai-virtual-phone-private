@@ -1152,9 +1152,11 @@
     display: none;
   }
 
+  /* 开屏使用小视口高度，避免 Android 浏览器地址栏/底栏占位时把底部入口裁掉 */
   .app-root.splash-root {
+    --phone-screen-height: 100svh;
     width: 100vw;
-    height: 100lvh;
+    height: 100svh;
     margin: 0;
     padding: 0;
     display: flex;
@@ -1162,6 +1164,10 @@
     justify-content: flex-start;
     overflow: hidden;
     background: var(--c-page-body-bg);
+  }
+
+  .splash-root .splash-enter-button {
+    bottom: calc(36px + env(safe-area-inset-bottom, 0px));
   }
 
   .splash-shell-wrap {
