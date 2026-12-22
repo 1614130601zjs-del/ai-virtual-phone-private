@@ -342,6 +342,8 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
     if (nextSide === "npc") return nextStore.npcById[id] || nextStore.npcDefault;
     return nextStore.npcDefault;
   };
+  // Only a target switch should replace the draft; preset-library updates must not discard unsaved edits.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setDraft(cloneFrame(targetFrame(store, side, targetId))); }, [side, targetId]);
   const commit = (next: AvatarFrameConfig) => {
     const nextStore = { ...store, charById: { ...store.charById }, npcById: { ...store.npcById } };
