@@ -23,7 +23,7 @@ function mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
   return next;
 }
 function cssForFrame(css: string): string {
-  const source = css.trim();
+  const source = css.trim().replace(/\\.qq-(?:char|user|char-side|user-side)?[^,{]*\\.qq-avatar-frame/g, ".avf-decoration").replace(/\\.qq-avatar-frame/g, ".avf-decoration");
   if (!source) return "";
   if (!source.includes("{")) return `.avf-decoration { ${source} }`;
   return source.replace(/(^|})\s*([^{}@][^{}]*)\{/g, (_m, close, selector) => {
@@ -61,7 +61,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
         <img aria-hidden="true" src={image} alt="" draggable={false}
           style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg)`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? -1 : 5 }} />
       )}
-      {customCss && <style>{customCss + "\\n.avf-root .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
+      {customCss && <style>{customCss + "\n.avf-root .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
       <style>{`
         .avf-decoration{box-sizing:border-box}
         .avf-cute{border:2px solid transparent;background:linear-gradient(135deg,#ff9fc8,#b9a4ff,#8fe5e4) border-box;mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);mask-composite:exclude;filter:drop-shadow(0 0 4px rgba(255,145,205,.7))}
