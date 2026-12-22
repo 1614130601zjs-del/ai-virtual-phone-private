@@ -25,7 +25,7 @@ function mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
 function cssForFrame(css: string, scope = ".avf-root"): string {
   const source = css.trim().replace(/\.qq-(?:char|user|char-side|user-side)?[^,{]*\.qq-avatar-frame/g, ".avf-decoration").replace(/\.qq-avatar-frame/g, ".avf-decoration");
   if (!source) return "";
-  if (!source.includes("{")) return `.avf-decoration { ${source} }`;
+  if (!source.includes("{")) return `${scope} .avf-decoration { ${source} }`;
   return source.replace(/(^|})\s*([^{}@][^{}]*)\{/g, (_m, close, selector) => {
     const scoped = selector.split(",").map((s: string) => `${scope} ${s.trim()}`).join(", ");
     return `${close}\n${scoped} {`;
