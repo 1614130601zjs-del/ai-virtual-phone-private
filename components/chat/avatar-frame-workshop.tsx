@@ -330,24 +330,29 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   const savePreset = () => {
     const name = presetName.trim();
     if (!name) { setStatus("先填写方案名称"); return; }
-    const next = { ...store, presets: [...store.presets, { id: crypto.randomUUID(), name, frame: cloneFrame(draft) }] };
+    const next = { ...store, presets: [...store.presets, { id: crypto.randomUUID(), name, side, frame: cloneFrame(draft) }] };
     writeAvatarFrameStore(next); setStore(next); setPresetName(""); setStatus("已保存到头像框库");
   };
-  const applyPreset = (preset: AvatarFramePreset) => { const next = cloneFrame(preset.frame); setDraft(next); commit(next); };
+  const applyPreset = (preset: AvatarFramePreset) => {
+    const crossSide = (preset.side === "char" && side === "user") || (preset.side === "user" && side === "char");
+    const next = crossSide ? mirrorFrame(preset.frame) : cloneFrame(preset.frame);
+    setDraft(next); commit(next);
+    setStatus(crossSide ? "已按目标侧自动镜像套用方案" : "已套用头像框方案");
+  };
   const overwritePreset = (id: string) => { const next = { ...store, presets: store.presets.map(p => p.id === id ? { ...p, frame: cloneFrame(draft) } : p) }; writeAvatarFrameStore(next); setStore(next); setStatus("已覆盖该头像框方案"); };
   const removePreset = (id: string) => {
     const next = { ...store, presets: store.presets.filter(p => p.id !== id) };
     writeAvatarFrameStore(next); setStore(next);
   };
-  const mirrorToOther = () => {
-    const next = mirrorFrame(draft);
+  const mirrorToOther = (shouldMirror = true) => {
+    const next = shouldMirror ? mirrorFrame(draft) : cloneFrame(draft);
     const nextStore = { ...store, user: cloneFrame(store.user), charById: { ...store.charById }, npcById: { ...store.npcById } };
     if (side === "user") nextStore.charById[targetId] = next;
     else if (side === "char") nextStore.user = next;
     else if (side === "npc") nextStore.user = next;
     else nextStore.user = next;
     writeAvatarFrameStore(nextStore); setStore(nextStore); window.dispatchEvent(new Event("avatar-frame-store-updated"));
-    setStatus("已镜像复制到另一侧");
+    setStatus(shouldMirror ? "已镜像复制到另一侧" : "已原方向复制到另一侧");
   };
   const selectedLabel = side === "user" ? "User" : side === "char" ? "Char" : side === "npc" ? "NPC 独立" : "NPC 通用兜底";
   return (
@@ -394,7 +399,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => {commit(draft);setStatus("已保存");}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-accent)] px-4 py-2 text-sm text-white"><Save size={16}/>保存当前侧</button>
-          {side !== "npc" && side !== "npc-default" && <button onClick={mirrorToOther} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>左右镜像复制到另一侧</button>}
+          {side !== "npc" && side !== "npc-default" && <><button onClick={() => mirrorToOther(true)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>镜像复制到另一侧</button><button onClick={() => mirrorToOther(false)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>仅复制</button></>}
           <button onClick={() => {setDraft(cloneFrame(DEFAULT_AVATAR_FRAME));commit(cloneFrame(DEFAULT_AVATAR_FRAME));}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
         </div>
         {status && <p className="text-xs opacity-75" role="status">{status}</p>}
