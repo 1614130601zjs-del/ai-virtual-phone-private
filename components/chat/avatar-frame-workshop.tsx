@@ -22,12 +22,12 @@ function mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
   next.css = next.css.replace(/\bleft\b/gi, "__AVF_LEFT__").replace(/\bright\b/gi, "left").replace(/__AVF_LEFT__/g, "right");
   return next;
 }
-function cssForFrame(css: string): string {
+function cssForFrame(css: string, scope = ".avf-root"): string {
   const source = css.trim().replace(/\.qq-(?:char|user|char-side|user-side)?[^,{]*\.qq-avatar-frame/g, ".avf-decoration").replace(/\.qq-avatar-frame/g, ".avf-decoration");
   if (!source) return "";
   if (!source.includes("{")) return `.avf-decoration { ${source} }`;
   return source.replace(/(^|})\s*([^{}@][^{}]*)\{/g, (_m, close, selector) => {
-    const scoped = selector.split(",").map((s: string) => `.avf-root ${s.trim()}`).join(", ");
+    const scoped = selector.split(",").map((s: string) => `${scope} ${s.trim()}`).join(", ");
     return `${close}\n${scoped} {`;
   });
 }
@@ -50,9 +50,10 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
     return () => { alive = false; };
   }, [frame.imageId, frame.imageUrl]);
   const imageMode = frame.mode === "image" && Boolean(image);
-  const customCss = frame.mode === "css" ? cssForFrame(frame.css) : "";
+  const scopeClass = "avf-" + side + "-" + (targetId || "default").replace(/[^a-z0-9_-]/gi, "_");
+  const customCss = frame.mode === "css" ? cssForFrame(frame.css, "." + scopeClass) : "";
   return (
-    <div className="avf-root" style={{ position: "relative", display: "inline-flex", overflow: "visible", isolation: "isolate" }}>
+    <div className={"avf-root " + scopeClass} style={{ position: "relative", display: "inline-flex", overflow: "visible", isolation: "isolate" }}>
       {children}
       {frame.mode === "preset" && frame.preset !== "none" && (
         <span aria-hidden="true" className={`avf-decoration avf-${frame.preset}`} style={{ position: "absolute", inset: "-5px", borderRadius: "30%", pointerEvents: "none", zIndex: 4, opacity: frame.opacity / 100 }} />
@@ -62,7 +63,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
           style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg)`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? -1 : 5 }} />
       )}
       {frame.mode === "css" && <span aria-hidden="true" className="avf-decoration" style={{ position:"absolute", inset:"-5px", borderRadius:"30%", pointerEvents:"none", zIndex:frame.layer === "back" ? -1 : 5, opacity:frame.opacity/100 }} />}
-      {customCss && <style>{customCss + "\n.avf-root .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
+      {customCss && <style>{customCss + "\n." + scopeClass + " .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
       <style>{`
         .avf-decoration{box-sizing:border-box}
         .avf-cute{border:2px solid transparent;background:linear-gradient(135deg,#ff9fc8,#b9a4ff,#8fe5e4) border-box;mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);mask-composite:exclude;filter:drop-shadow(0 0 4px rgba(255,145,205,.7))}
@@ -156,7 +157,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
           {!characters.length && <option value={session.contactId}>{session.contactId}</option>}
         </select>}
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
-          <div className="relative w-14 h-14 shrink-0 overflow-visible flex items-center justify-center" style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
+          <div className="avf-root relative w-14 h-14 shrink-0 overflow-visible flex items-center justify-center" style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-300 to-violet-400"/>
             {draft.mode === "preset" && draft.preset !== "none" ? <span className={"absolute inset-[-4px] rounded-[30%] pointer-events-none " + (draft.preset === "glow" ? "border-2 border-pink-200 shadow-[0_0_10px_#f9a]" : "border-2 border-violet-300")} style={{opacity:draft.opacity/100}}/> : null}
             {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:(draft.sizePct*0.56)+"%",height:(draft.sizePct*0.56)+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+(draft.offsetX/2)+"px,"+(draft.offsetY/2)+"px) rotate("+draft.rotate+"deg)",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
