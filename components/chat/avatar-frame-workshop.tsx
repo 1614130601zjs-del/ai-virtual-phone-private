@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
@@ -33,7 +33,7 @@ function cssForFrame(css: string): string {
 }
 
 export function AvatarFrameOverlay({ side, targetId, children }: {
-  side: "user" | "char" | "npc"; targetId?: string; children: React.ReactNode;
+  side: "user" | "char" | "npc"; targetId?: string; children: ReactNode;
 }) {
   const [frame, setFrame] = useState<AvatarFrameConfig>(() => resolveAvatarFrame(readAvatarFrameStore(), side, targetId));
   const [image, setImage] = useState("");
