@@ -135,6 +135,7 @@ function rewriteFrameRuleSelectors(css: string, transformHeader: (header: string
 }
 function cssForFrame(css: string, scope = ".avf-root"): string {
   const source = css.trim()
+    .replace(/\.qq-(?:char|user)-avatar-wrap::after/g, ".avf-root::after")
     .replace(/\.qq-(?:char|user|char-side|user-side)?[^,{]*\.qq-avatar-frame/g, ".avf-decoration")
     .replace(/\.qq-avatar-frame/g, ".avf-decoration");
   if (!source) return "";
@@ -143,6 +144,7 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
     const selectors = header.split(",").map(value => value.trim()).filter(Boolean);
     return selectors.map(selector => {
       if (selector.startsWith("@") || selector === "from" || selector === "to" || /^\d+%$/.test(selector)) return selector;
+      if (selector.startsWith(".avf-root")) return `${scope}${selector.slice(".avf-root".length)}`;
       return `${scope} ${selector}`;
     }).join(", ");
   });
@@ -453,10 +455,10 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
         {draft.mode==="css" && <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:mirrorFrameCssLayout(draft.css)})}>左右镜像 CSS</button>
-            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -5px; border: 2px dashed #fff; border-radius: 50%;"})}>虚线圆框</button>
-            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -4px; border: 2px solid #1F242D; border-radius: 4px;"})}>直角黑框</button>
-            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -5px; border: 2px solid rgba(255,255,255,.9); border-radius: 50%; box-shadow: 0 0 10px rgba(255,255,255,.8);"})}>发光白环</button>
-            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:""})}>清空 CSS</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -4px; border: 2px dashed #C77D98; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.85);"})}>虚线圆框</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -3px; border: 1.5px solid #1F242D; border-radius: 0; box-shadow: 2px 2px 0 rgba(31,36,45,.18);"})}>直角黑框</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -3px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #9CC8FF, 0 0 10px rgba(96,170,255,.7);"})}>发光白环</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:(side === "user" ? ".qq-user-avatar-wrap" : ".qq-char-avatar-wrap") + "::after { content: '★'; position: absolute; right: -4px; top: -6px; font-size: 13px; line-height: 1; color: " + (side === "user" ? "#36A3FF" : "#FF8FB1") + "; text-shadow: 0 0 3px #fff; pointer-events: none; z-index: 4; }"})}>角标贴纸</button><button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:""})}>清空 CSS</button>
           </div>
           <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，也支持完整选择器规则。" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>
         </div>}
