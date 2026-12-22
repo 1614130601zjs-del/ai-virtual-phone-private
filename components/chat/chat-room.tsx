@@ -102,6 +102,7 @@ import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
 import { AvatarCropDialog } from "@/components/chat/avatar-crop-dialog";
 import { useChatAvatarOverrides } from "@/components/chat/use-chat-avatar-overrides";
 import { saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
+import { AvatarFrameOverlay } from "@/components/chat/avatar-frame-workshop";
 
 // ── Call system message detection ──────────────────────────
 // Call messages are stored with user/assistant role for correct prompt alternation,
@@ -7102,6 +7103,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                             : character;
                                                         return (
                                                             <>
+                                                    <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id}>
                                                     <div onClick={() => {
                                                         if (senderChar) handleCharAvatarTap(senderChar.id);
                                                     }} onDoubleClick={() => {
@@ -7120,6 +7122,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                             <ChatFallbackAvatar />
                                                         )}
                                                     </div>
+                                                    </AvatarFrameOverlay>
                                                             </>
                                                         );
                                                     })()}
@@ -7263,6 +7266,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             </button>
                                         )}
                                         {msg.role === "user" && !isEmptyBubble && (
+                                            <AvatarFrameOverlay side="user">
                                             <div
                                                 className="chat-msg-avatar w-[40px] h-[40px] rounded-[20px] bg-[var(--c-page-body-bg)] shrink-0 flex items-center justify-center overflow-hidden cursor-pointer"
                                                 onClick={() => { if (!isMultiSelectMode) setAvatarEditKey(msgUserIdentity ? groupUserAvatarKey(session, msgUserIdentity.id) : "self"); }}
@@ -7273,6 +7277,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                     <User size={20} color="var(--c-text)" />
                                                 )}
                                             </div>
+                                            </AvatarFrameOverlay>
                                         )}
                                     </>
                                 )}
