@@ -61,6 +61,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
         <img aria-hidden="true" src={image} alt="" draggable={false}
           style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg)`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? -1 : 5 }} />
       )}
+      {frame.mode === "css" && <span aria-hidden="true" className="avf-decoration" style={{ position:"absolute", inset:"-5px", borderRadius:"30%", pointerEvents:"none", zIndex:frame.layer === "back" ? -1 : 5, opacity:frame.opacity/100 }} />}
       {customCss && <style>{customCss + "\n.avf-root .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
       <style>{`
         .avf-decoration{box-sizing:border-box}
