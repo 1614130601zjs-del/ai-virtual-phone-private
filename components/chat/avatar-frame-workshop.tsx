@@ -218,6 +218,7 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   const [cropSource, setCropSource] = useState("");
   const [cropOriginalFile, setCropOriginalFile] = useState<File | null>(null);
   const [cropIsGif, setCropIsGif] = useState(false);
+  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let alive = true;
