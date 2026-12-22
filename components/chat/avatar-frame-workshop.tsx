@@ -16,6 +16,26 @@ type Props = { session: ChatSession; onClose: () => void };
 
 function cloneFrame(frame: AvatarFrameConfig): AvatarFrameConfig { return { ...frame }; }
 
+function splitCssDeclarations(block: string): string[] {
+  const out: string[] = [];
+  let current = "", quote: string | null = null, parenDepth = 0;
+  for (let i = 0; i < block.length; i++) {
+    const ch = block[i];
+    if (quote) {
+      current += ch;
+      if (ch === "\\" && i + 1 < block.length) current += block[++i];
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "\"" || ch === "'") { quote = ch; current += ch; continue; }
+    if (ch === "(") parenDepth++;
+    else if (ch === ")" && parenDepth > 0) parenDepth--;
+    else if (ch === ";" && parenDepth === 0) { out.push(current); current = ""; continue; }
+    current += ch;
+  }
+  if (current.trim()) out.push(current);
+  return out;
+}
 function mirrorCssDeclarationsBlock(bodyText: string): string {
   const comments: string[] = [];
   const masked = bodyText.replace(/\/\*[\s\S]*?\*\//g, m => { comments.push(m); return `__QQ_MIR_CMT_${comments.length - 1}__`; });
@@ -26,7 +46,7 @@ function mirrorCssDeclarationsBlock(bodyText: string): string {
     "border-top-left-radius":"border-top-right-radius","border-top-right-radius":"border-top-left-radius",
     "border-bottom-left-radius":"border-bottom-right-radius","border-bottom-right-radius":"border-bottom-left-radius",
   };
-  const rebuilt = masked.split(";").map(raw => {
+  const rebuilt = splitCssDeclarations(masked).map(raw => {
     const lead = raw.match(/^\s*/)?.[0] || "";
     const value = raw.trim();
     if (!value) return "";
@@ -86,7 +106,7 @@ function mirrorFrameCssLayout(css: string): string {
   const next = cloneFrame(frame);
   next.offsetX = -next.offsetX;
   next.rotate = -next.rotate;
-  next.css = next.css.replace(/\bleft\b/gi, "__AVF_LEFT__").replace(/\bright\b/gi, "left").replace(/__AVF_LEFT__/g, "right");
+  next.css = mirrorFrameCssLayout(next.css);
   return next;
 }
 function cssForFrame(css: string, scope = ".avf-root"): string {
