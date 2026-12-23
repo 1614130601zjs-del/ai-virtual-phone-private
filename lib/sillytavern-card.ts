@@ -51,16 +51,29 @@ export function parseSillyTavernCard(value: unknown): SillyTavernCard | null {
   const alternateGreetings = Array.isArray(data.alternate_greetings)
     ? data.alternate_greetings.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
     : [];
-  const extensions = data.extensions && typeof data.extensions === "object" && !Array.isArray(data.extensions)
-    ? data.extensions as Record<string, unknown>
+  const extensionsValue = data.extensions ?? root.extensions;
+  const extensions = extensionsValue && typeof extensionsValue === "object" && !Array.isArray(extensionsValue)
+    ? extensionsValue as Record<string, unknown>
     : {};
-  const rawRegexScripts = extensions.regex_scripts;
-  const regexScripts = (Array.isArray(rawRegexScripts)
-    ? rawRegexScripts
-    : rawRegexScripts && typeof rawRegexScripts === "object"
-      ? Object.values(rawRegexScripts as Record<string, unknown>)
-      : [])
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item));
+  let rawRegexScripts: unknown = extensions.regex_scripts ?? extensions.regexScripts;
+  if (typeof rawRegexScripts === "string") {
+    try { rawRegexScripts = JSON.parse(rawRegexScripts); } catch { rawRegexScripts = null; }
+  }
+  if (rawRegexScripts && typeof rawRegexScripts === "object" && !Array.isArray(rawRegexScripts)) {
+    const wrapped = rawRegexScripts as Record<string, unknown>;
+    rawRegexScripts = Array.isArray(wrapped.scripts)
+      ? wrapped.scripts
+      : Array.isArray(wrapped.regex_scripts)
+        ? wrapped.regex_scripts
+        : Array.isArray(wrapped.regexScripts)
+          ? wrapped.regexScripts
+          : Object.values(wrapped);
+  }
+  const regexScripts = (Array.isArray(rawRegexScripts) ? rawRegexScripts : [])
+    .filter((item): item is Record<string, unknown> =>
+      Boolean(item) && typeof item === "object" && !Array.isArray(item)
+      && (typeof (item as Record<string, unknown>).findRegex === "string"
+        || typeof (item as Record<string, unknown>).regex === "string"));
 
   return {
     name,
