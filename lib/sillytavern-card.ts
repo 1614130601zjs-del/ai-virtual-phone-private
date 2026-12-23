@@ -16,6 +16,7 @@ export type SillyTavernCard = {
   systemPrompt: string;
   postHistoryInstructions: string;
   tags: string[];
+  characterBook: string;
 };
 
 function asString(value: unknown): string {
@@ -64,6 +65,9 @@ export function parseSillyTavernCard(value: unknown): SillyTavernCard | null {
     systemPrompt: asString(data.system_prompt),
     postHistoryInstructions: asString(data.post_history_instructions),
     tags,
+    characterBook: data.character_book && typeof data.character_book === "object"
+      ? JSON.stringify(data.character_book, null, 2)
+      : "",
   };
 }
 
@@ -132,6 +136,7 @@ export function sillyTavernCardToPersona(card: SillyTavernCard): string {
   add("开场白", card.firstMessage);
   card.alternateGreetings.forEach((greeting, index) => add(`备用开场白 ${index + 1}`, greeting));
   add("示例对话", card.exampleDialogue);
+  add("角色世界书（原始结构）", card.characterBook);
   add("系统提示词", card.systemPrompt);
   add("历史消息指令", card.postHistoryInstructions);
   add("作者备注", card.creatorNotes);
