@@ -268,6 +268,24 @@ export function parseCharacterOverwriteFromJson(
   };
 }
 
+/** PNG 覆盖导入：支持 Float 自有卡与酒馆 V2/V3 卡，未提供的本机字段保留。 */
+export function parseCharacterOverwriteFromPng(buffer: ArrayBuffer, existing: Character): CharacterImportData | null {
+  const data = parseCharacterFromPng(buffer);
+  if (!data) return null;
+  if (!data.name.trim() && !data.persona.trim()) return null;
+  return {
+    name: data.name.trim() || existing.name,
+    persona: data.persona.trim() ? data.persona : existing.persona,
+    personality: data.personality ?? existing.personality,
+    tags: data.tags ?? existing.tags,
+    timeZone: data.timeZone ?? existing.timeZone,
+    avatar: data.avatar ?? existing.avatar,
+    polaroidImageX: data.avatar ? 50 : existing.polaroidImageX,
+    polaroidImageY: data.avatar ? 50 : existing.polaroidImageY,
+    polaroidImageZoom: data.avatar ? 1 : existing.polaroidImageZoom,
+  };
+}
+
 // ── PNG import/export ────────────────────────────────
 
 function readPngTextChunk(u8: Uint8Array, keyword: string): string | null {
