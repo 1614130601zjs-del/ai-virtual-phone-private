@@ -304,7 +304,7 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
             onPlacementDone={(placed: Character) => {
               setPendingPlacementChar(null);
               const importedWorldBook = pendingPlacementWorldBook
-                ? createWorldBookFromSillyTavern(pendingPlacementWorldBook)
+                ? createWorldBookFromSillyTavern(pendingPlacementWorldBook, placed.id)
                 : null;
               const importedRegexGroup = pendingPlacementRegexScripts?.length
                 ? parseRegexFromJson(JSON.stringify({
@@ -1320,7 +1320,7 @@ function CharListView({
                   onDragEnd={handleDragEndChar}
                   onClick={isEditing ? undefined : () => setFlippedCharacterId(current => current === char.id ? null : char.id)}
                   className={`char-polaroid char-polaroid-board-item ${ratioClass} ${linkFromId === char.id ? "wt-link-source" : ""}`}
-                  w={w}
+                  w={flippedCharacterId === char.id ? Math.max(w, 190) : w}
                   isEditing={isEditing}
                   onDeleteIntent={(id) => setDeleteConfirm({ id, type: 'char' })}
                   onEditTap={handleCharEditTap}
@@ -1880,13 +1880,13 @@ function CharacterBindingCardBack({
         <button type="button" className="char-polaroid-flip-control" onClick={onBack} style={{ fontSize: 9, padding: "2px 5px", border: "1px solid currentColor", background: "transparent" }}>翻回正面</button>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, opacity: .65 }}>
-        <span>已绑定世界书</span><span>{worldBookIds.length} / {worldBooks.length}</span>
+        <span>世界书绑定</span><span>{worldBookIds.length} 已启用 / {worldBooks.length}</span>
       </div>
       <div style={{ overflowY: "auto", maxHeight: 74, minHeight: 20 }}>
         {worldBooks.length ? worldBooks.map(book => {
           const active = worldBookIds.includes(book.id);
           return <div key={book.id} style={rowStyle}>
-            <span title={book.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{book.name}</span>
+            <span title={book.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{book.name}<span style={{ opacity: .5, marginLeft: 4 }}>{active ? "已绑定" : "未绑定"}</span></span>
             <button type="button" className="char-polaroid-flip-control" aria-label={active ? "停用世界书" : "启用世界书"} aria-pressed={active} onClick={() => toggleBinding("worldbook", book.id)} style={switchStyle(active)}>
               <span style={{ display: "block", width: 10, height: 10, borderRadius: "50%", background: active ? "var(--c-page-body-bg, #fff)" : "var(--c-text, #222)", transform: active ? "translateX(12px)" : "translateX(1px)", transition: "transform 160ms" }} />
             </button>
@@ -1894,13 +1894,13 @@ function CharacterBindingCardBack({
         }) : <div style={{ fontSize: 9, opacity: .5, padding: "4px 0" }}>暂无世界书</div>}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, opacity: .65 }}>
-        <span>已绑定正则</span><span>{regexIds.length} / {regexGroups.length}</span>
+        <span>正则绑定</span><span>{regexIds.length} 已启用 / {regexGroups.length}</span>
       </div>
       <div style={{ overflowY: "auto", maxHeight: 74, minHeight: 20 }}>
         {regexGroups.length ? regexGroups.map(group => {
           const active = regexIds.includes(group.id);
           return <div key={group.id} style={rowStyle}>
-            <span title={group.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{group.name}</span>
+            <span title={group.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{group.name}<span style={{ opacity: .5, marginLeft: 4 }}>{active ? "已绑定" : "未绑定"}</span></span>
             <button type="button" className="char-polaroid-flip-control" aria-label={active ? "停用正则" : "启用正则"} aria-pressed={active} onClick={() => toggleBinding("regex", group.id)} style={switchStyle(active)}>
               <span style={{ display: "block", width: 10, height: 10, borderRadius: "50%", background: active ? "var(--c-page-body-bg, #fff)" : "var(--c-text, #222)", transform: active ? "translateX(12px)" : "translateX(1px)", transition: "transform 160ms" }} />
             </button>
