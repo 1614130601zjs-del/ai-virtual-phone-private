@@ -26,7 +26,7 @@ export type PwaHostedOverlayMetrics = {
 
 export const PWA_DISPLAY_MODE_COOKIE = "pwa_display_mode";
 export const PWA_DISPLAY_MODE_CHANGED_EVENT = "pwa-display-mode-changed";
-export const DEFAULT_PWA_DISPLAY_PREFERENCE: PwaDisplayPreference = "fullscreen";
+export const DEFAULT_PWA_DISPLAY_PREFERENCE: PwaDisplayPreference = "standalone";
 
 function decodeCookieValue(value: string): string {
   try {
@@ -53,9 +53,7 @@ export function writePwaDisplayPreference(preference: PwaDisplayPreference) {
 export function shouldRequestPwaFullscreen(): boolean {
   if (typeof document === "undefined" || typeof navigator === "undefined") return false;
   const preference = readPwaDisplayPreference(document.cookie);
-  if (preference === "standalone") return false;
-  if (preference === "fullscreen") return true;
-  return !/Edg/i.test(navigator.userAgent);
+  return preference === "fullscreen";
 }
 
 export function getRuntimePwaDisplayMode(): RuntimePwaDisplayMode {
