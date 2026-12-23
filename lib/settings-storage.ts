@@ -1118,6 +1118,41 @@ export function getCharacterBinding(config: BindingConfig, characterId: string):
     return { characterId, defaults: {}, appOverrides: {} };
 }
 
+/** 删除角色时清理该角色专属导入的世界书、正则和绑定；被其他范围引用的资源保留。 */
+export function removeCharacterImportedResources(characterId: string): void {
+    const config = loadBindingConfig();
+    const nextConfig: BindingConfig = {
+        ...config,
+        characterBindings: config.characterBindings.filter(binding => binding.characterId !== characterId),
+    };
+    const collectIds = (slot?: BindingSlot): { worldBookIds: string[]; regexIds: string[] } => ({
+        worldBookIds: slot?.worldBookIds ?? [],
+        regexIds: slot?.regexIds ?? [],
+    });
+    const referencedWorldBooks = new Set<string>();
+    const referencedRegexes = new Set<string>();
+    const addRefs = (slot?: BindingSlot) => {
+        const refs = collectIds(slot);
+        refs.worldBookIds.forEach(id => referencedWorldBooks.add(id));
+        refs.regexIds.forEach(id => referencedRegexes.add(id));
+    };
+    addRefs(nextConfig.globalDefaults);
+    Object.values(nextConfig.appDefaults ?? {}).forEach(addRefs);
+    nextConfig.characterBindings.forEach(binding => {
+        addRefs(binding.defaults);
+        Object.values(binding.appOverrides ?? {}).forEach(addRefs);
+    });
+
+    const ownedWorldBooks = loadWorldBooks().filter(book => book.sourceType === "sillytavern" && book.sourceCharacterId === characterId);
+    const ownedRegexes = loadRegexes().filter(group => group.sourceType === "sillytavern" && group.sourceCharacterId === characterId);
+    const deletableWorldBookIds = new Set(ownedWorldBooks.filter(book => !referencedWorldBooks.has(book.id)).map(book => book.id));
+    const deletableRegexIds = new Set(ownedRegexes.filter(group => !referencedRegexes.has(group.id)).map(group => group.id));
+
+    if (deletableWorldBookIds.size) saveWorldBooks(loadWorldBooks().filter(book => !deletableWorldBookIds.has(book.id)));
+    if (deletableRegexIds.size) saveRegexes(loadRegexes().filter(group => !deletableRegexIds.has(group.id)));
+    saveBindingConfig(nextConfig);
+}
+
 export function setCharacterBinding(config: BindingConfig, binding: CharacterBinding): BindingConfig {
     const index = config.characterBindings.findIndex(b => b.characterId === binding.characterId);
     const newBindings = [...config.characterBindings];
@@ -1160,8 +1195,8 @@ export function resolveBinding(
             // 绑了好几个身份就整组换上；只绑一个时把上一层的多选也盖掉
             resolved.userIdentityIds = slot.userIdentityIds && slot.userIdentityIds.length > 1 ? [...slot.userIdentityIds] : undefined;
         }
-        if (slot.worldBookIds && slot.worldBookIds.length > 0) resolved.worldBookIds = [...slot.worldBookIds];
-        if (slot.regexIds && slot.regexIds.length > 0) resolved.regexIds = [...slot.regexIds];
+        if (slot.worldBookIds !== undefined) resolved.worldBookIds = [...slot.worldBookIds];
+        if (slot.regexIds !== undefined) resolved.regexIds = [...slot.regexIds];
     };
 
     if (!characterId) return resolved;
