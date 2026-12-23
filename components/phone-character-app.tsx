@@ -346,14 +346,13 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
                   } : {}),
                 };
                 saveBindingConfig(setCharacterBinding(bindingConfig, binding));
-                const importedParts = [
-                  importedWorldBook ? `世界书「${importedWorldBook.name}」（${importedWorldBook.entries.length} 条目）` : null,
-                  importedRegexGroup ? `正则组「${importedRegexGroup.name}」（${importedRegexGroup.rules.length} 条规则）` : null,
-                ].filter(Boolean);
-                onNotice(`已放置角色，并绑定${importedParts.join("、")}`);
-              } else {
-                onNotice("已放置角色");
               }
+              const importedParts = [
+                importedWorldBook ? `世界书「${importedWorldBook.name}」（${importedWorldBook.entries.length} 条目）` : null,
+                importedRegexGroup ? `正则组「${importedRegexGroup.name}」（${importedRegexGroup.rules.length} 条规则）` : null,
+              ].filter(Boolean);
+              const regexImportFailed = Boolean(pendingPlacementRegexScripts?.length && !importedRegexGroup);
+              onNotice(`已放置角色${importedParts.length ? `，并绑定${importedParts.join("、")}` : ""}${regexImportFailed ? "；检测到酒馆正则脚本，但规则格式未识别" : ""}`);
               setPendingPlacementWorldBook(null);
               setPendingPlacementRegexScripts(null);
               // 新建/导入的角色放进当前打开的卷宗（normalize 默认丢进默认世界）
