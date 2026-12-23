@@ -51,6 +51,15 @@ function isPng(u8: Uint8Array): boolean {
     return PNG_SIG.every((b, i) => u8[i] === b);
 }
 
+function pngBytesToBase64(bytes: Uint8Array): string {
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+    }
+    return btoa(binary);
+}
+
 /** 遍历 PNG 文本块，返回 keyword → 文本 的映射（tEXt 为 latin1，iTXt 未压缩段为 utf8） */
 function readPngTextChunks(u8: Uint8Array): Map<string, string> {
     const out = new Map<string, string>();
@@ -146,7 +155,7 @@ export function parseMixMaterialsFromPng(buffer: ArrayBuffer): MixMaterial[] {
     }
     const sillyTavernCard = readSillyTavernCardFromPng(buffer);
     if (sillyTavernCard) {
-        const base64 = btoa(String.fromCharCode(...u8));
+        const base64 = pngBytesToBase64(u8);
         return [sillyTavernCardToMixMaterial(sillyTavernCard, "data:image/png;base64," + base64)];
     }
     if (THIRD_PARTY_PNG_KEYWORDS.some((kw) => chunks.has(kw))) {
