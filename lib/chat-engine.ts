@@ -1869,6 +1869,29 @@ export function nativeChatToolCallToTextCall(call: LlmToolCall, bundle: NativeCh
  * Shared prompt builder — used by both generateChatCompletion and previewPromptPayload.
  * Single source of truth for chat prompt assembly.
  */
+/** 线下提示词只保留最近 N 个助手轮次；完整 history 已先交给短期上下文构造器，
+ *  因此世界书仍可扫描完整历史，裁剪只影响最终发送给模型的正文。 */
+export function trimOfflinePromptHistory(history: ChatMessage[], maxFloorsValue: unknown): ChatMessage[] {
+    const maxFloors = typeof maxFloorsValue === "number" && Number.isFinite(maxFloorsValue)
+        ? Math.max(0, Math.min(500, Math.floor(maxFloorsValue)))
+        : 30;
+    if (maxFloors === 0) return history;
+    const assistantIndexes: number[] = [];
+    for (let index = history.length - 1; index >= 0 && assistantIndexes.length < maxFloors; index -= 1) {
+        if (history[index].role === "assistant") assistantIndexes.push(index);
+    }
+    if (assistantIndexes.length < maxFloors) return history;
+    const oldestKeptAssistant = assistantIndexes[assistantIndexes.length - 1];
+    let startIndex = oldestKeptAssistant;
+    for (let index = oldestKeptAssistant - 1; index >= 0; index -= 1) {
+        if (history[index].role === "user") {
+            startIndex = index;
+            break;
+        }
+    }
+    return history.slice(startIndex);
+}
+
 export async function buildChatPromptMessages(
     session: ChatSession,
     history: ChatMessage[],
@@ -1963,10 +1986,13 @@ export async function buildChatPromptMessages(
     const wbActivationContext = options?.extraActivationText?.trim()
         ? [historyActivationContext, options.extraActivationText.trim()].filter(Boolean).join("\n")
         : historyActivationContext;
+    const promptHistorySource = isOfflineMode
+        ? trimOfflinePromptHistory(truncatedHistory, loadChatAppSettings().offlinePromptMaxFloors)
+        : truncatedHistory;
     const userThoughtPrefix = new MacroEngine(character.name, userMacroName).expand(loadUserThoughtPrompts().prefix).trim();
-    const attachUserThought = createUserThoughtRunAttacher(truncatedHistory, userThoughtPrefix);
+    const attachUserThought = createUserThoughtRunAttacher(promptHistorySource, userThoughtPrefix);
     const promptHistory = applyVisionImagePromptLimit(
-        truncatedHistory.map(msg => ({ ...msg, content: attachUserThought(msg, msg.content) })),
+        promptHistorySource.map(msg => ({ ...msg, content: attachUserThought(msg, msg.content) })),
         session.visionImagePromptLimit,
     );
 
