@@ -493,7 +493,7 @@ export function createWorldBook(name: string): WorldBookConfig {
  * 将酒馆 character_book 拆成独立世界书。
  * 支持 V2/V3 的数组 entries 与字典型 entries，并保留尚未被运行时支持的原始配置字段。
  */
-export function createWorldBookFromSillyTavern(value: unknown): WorldBookConfig | null {
+export function createWorldBookFromSillyTavern(value: unknown, sourceCharacterId?: string): WorldBookConfig | null {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const source = value as Record<string, unknown>;
     const book = createWorldBook(
@@ -528,7 +528,12 @@ export function createWorldBookFromSillyTavern(value: unknown): WorldBookConfig 
     delete metadata.pinned;
     delete metadata.sortIndex;
     delete metadata.entries;
-    return { ...book, ...metadata, entries: book.entries };
+    return {
+        ...book,
+        ...metadata,
+        entries: book.entries,
+        ...(sourceCharacterId ? { sourceType: "sillytavern" as const, sourceCharacterId } : {}),
+    };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
