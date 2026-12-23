@@ -1492,6 +1492,7 @@ function CharListView({
                     )}
                   </div>
                   <div className="char-polaroid-text" style={{ fontSize: 12.5 }}>{pendingPlacementChar.name || "UNNAMED"}</div>
+                  <div className="text-center text-[9px] opacity-45 mt-1">点击翻面 · 绑定管理</div>
                 </div>
               );
             })() : pendingBgType ? (
