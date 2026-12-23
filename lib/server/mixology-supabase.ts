@@ -1,19 +1,10 @@
 /**
- * 独家特调专用 Supabase 连接。
+ * 独家特调复用站点主 Supabase 连接。
  *
- * 特调的数据（mixology_items / mixology_recipes / mixology_likes / mixology_saves /
- * mixology_comments 五张表，外加 mixology_item_list / mixology_recipe_list 两个列表 RPC）
- * 已整体迁到独立的 Supabase 项目，只认这两个环境变量：
- *
- *   MIXOLOGY_SUPABASE_URL
- *   MIXOLOGY_SUPABASE_SERVICE_ROLE_KEY
- *
- * 这里刻意不做任何 fallback：没配这两个变量就当「特调库没接」处理（setupRequired / 503），
- * 绝不回退到主库的 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY。主库现在只剩账号与 session
- * 那条线（getCurrentAccount，走 lib/server/supabase-rest.ts）——一旦回退，特调的读写会
- * 落回旧库，和新库对不上账。
+ * 特调使用独立的 mixology_* 表和 Storage 桶，但 URL / service key 与账号、
+ * 游戏大厅等站点功能共用，避免再维护第二套 Supabase 项目凭据。
  */
-import { encodeSupabaseFilter, formatSupabaseRestError } from "./supabase-rest";
+import { encodeSupabaseFilter, formatSupabaseRestError, getSupabaseServerConfig } from "./supabase-rest";
 
 type MixologySupabaseConfig = {
   url: string;
@@ -25,10 +16,9 @@ export type MixologyRestResult<T> =
   | { ok: false; error: string; status: number };
 
 export function getMixologySupabaseConfig(): MixologySupabaseConfig | null {
-  const url = (process.env.MIXOLOGY_SUPABASE_URL ?? "").trim();
-  const key = (process.env.MIXOLOGY_SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
-  if (!url || !key) return null;
-  return { url: url.replace(/\/$/, ""), key };
+  const config = getSupabaseServerConfig();
+  if (!config) return null;
+  return { url: config.url.replace(/\/$/, ""), key: config.key };
 }
 
 export function mixologySupabaseHeaders(config: { key: string }): HeadersInit {
