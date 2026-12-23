@@ -1,4 +1,5 @@
 import type { Character, CanvasBgItem } from "./character-types";
+import { parseSillyTavernCard, readSillyTavernCardFromPng, sillyTavernCardToPersona } from "./sillytavern-card";
 import { normalizeTimeZone } from "./character-time";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 
@@ -186,6 +187,17 @@ export function parseCharacterFromJson(
       return null;
     }
 
+    const sillyTavernCard = parseSillyTavernCard(obj);
+    if (sillyTavernCard) {
+      return {
+        name: sillyTavernCard.name,
+        persona: sillyTavernCardToPersona(sillyTavernCard),
+        avatar: validAvatar(obj.avatar),
+        personality: sillyTavernCard.personality || undefined,
+        tags: sillyTavernCard.tags,
+      };
+    }
+
     const src = characterJsonSource(obj);
 
     if (UNSUPPORTED_CHARACTER_IMPORT_FIELDS.some((field) => field in src || field in obj)) {
@@ -332,7 +344,25 @@ export function parseCharacterFromPng(
   buffer: ArrayBuffer
 ): CharacterImportData | null {
   const jsonStr = readCharacterJsonFromPng(buffer);
-  return jsonStr ? parseCharacterFromJson(jsonStr) : null;
+  if (jsonStr) return parseCharacterFromJson(jsonStr);
+  const sillyTavernCard = readSillyTavernCardFromPng(buffer);
+  if (!sillyTavernCard) return null;
+  return parseCharacterFromJson(JSON.stringify({
+    spec: "chara_card_v2",
+    name: sillyTavernCard.name,
+    description: sillyTavernCard.description,
+    personality: sillyTavernCard.personality,
+    scenario: sillyTavernCard.scenario,
+    first_mes: sillyTavernCard.firstMessage,
+    alternate_greetings: sillyTavernCard.alternateGreetings,
+    mes_example: sillyTavernCard.exampleDialogue,
+    creator: sillyTavernCard.creator,
+    character_version: sillyTavernCard.characterVersion,
+    creator_notes: sillyTavernCard.creatorNotes,
+    system_prompt: sillyTavernCard.systemPrompt,
+    post_history_instructions: sillyTavernCard.postHistoryInstructions,
+    tags: sillyTavernCard.tags,
+  }));
 }
 
 // ── CRC32 ────────────────────────────────────────────
