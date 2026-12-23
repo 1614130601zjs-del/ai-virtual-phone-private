@@ -30,6 +30,7 @@ import { Toggle } from "./ui/form";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
 import { loadKeepAlive, saveKeepAlive } from "@/lib/weixin-storage";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
+import { readPwaDisplayPreference, writePwaDisplayPreference } from "@/lib/pwa-display-mode";
 
 export const SettingsContext = createContext<{
     setSubpageTitle: (title: string | null) => void;
@@ -117,6 +118,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const [floatingDockEnabled, setFloatingDockEnabled] = useState(false);
     const [floatingDockSheetOpen, setFloatingDockSheetOpen] = useState(false);
     const [keepAlive, setKeepAlive] = useState(false);
+    const [fullscreenEnabled, setFullscreenEnabled] = useState(false);
     // 角色电脑：施工中弹窗（返回 / 仍要看看）
     const pageBodyRef = useRef<HTMLDivElement | null>(null);
 
@@ -249,6 +251,24 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         onNotice(next ? "已开启悬浮球贴边收拢" : "已关闭悬浮球贴边收拢");
     }, [onNotice]);
 
+    const handleFullscreenChange = useCallback((next: boolean) => {
+        setFullscreenEnabled(next);
+        writePwaDisplayPreference(next ? "fullscreen" : "standalone");
+        if (next) {
+            const request = document.documentElement.requestFullscreen;
+            if (request && !document.fullscreenElement) {
+                void request.call(document.documentElement).catch(() => {
+                    setFullscreenEnabled(false);
+                    writePwaDisplayPreference("standalone");
+                    onNotice("当前浏览器不支持网页全屏，请使用浏览器菜单添加到主屏幕后再试");
+                });
+            }
+        } else if (document.fullscreenElement) {
+            void document.exitFullscreen?.().catch(() => {});
+        }
+        onNotice(next ? "已开启全屏显示" : "已退出全屏显示");
+    }, [onNotice]);
+
     const handleKeepAliveChange = useCallback((next: boolean) => {
         setKeepAlive(next);
         saveKeepAlive(next);
@@ -361,6 +381,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         setQuickActionEnabled(settings.quickActionEnabled === true);
         setFloatingDockEnabled(settings.floatingDockEnabled === true);
         setKeepAlive(loadKeepAlive());
+        setFullscreenEnabled(readPwaDisplayPreference(document.cookie) === "fullscreen");
     }, []);
 
     // Listen for mascot navigation mode (e.g. jump to worldbook/regex tab)
@@ -445,6 +466,16 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                     <div className="card-featured-desc">控制全局历史事件流中是否注入时间戳</div>
                                 </div>
                                 <Toggle checked={timeAware} onChange={handleTimeAwareChange} className="settings-toggle-control" />
+                            </div>
+                            <div className="app-card card-featured settings-toggle-card">
+                                <span className="card-icon card-icon-glass">
+                                    <GlassIcon name="keep-alive" />
+                                </span>
+                                <div className="card-featured-body">
+                                    <div className="card-featured-label">全屏显示</div>
+                                    <div className="card-featured-desc">仅通过此开关进入或退出全屏；其他页面操作不会触发全屏。</div>
+                                </div>
+                                <Toggle checked={fullscreenEnabled} onChange={handleFullscreenChange} className="settings-toggle-control" />
                             </div>
                             {/* 点这一格进去改锁屏和灵动岛显示什么；开关单独点只开关 */}
                             <div className="app-card card-featured settings-toggle-card" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => setCurrentPage("keepAlive")}>
