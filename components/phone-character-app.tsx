@@ -102,6 +102,16 @@ const POLAROID_RATIOS = [
 
 const POLAROID_SIZE_WIDTHS = { small: 110, medium: 130, large: 150 } as const;
 
+function getPolaroidBoardWidth(char: Character, index: number): number {
+  const hash = char.id.charCodeAt(0) + index * 17;
+  const sizeMode = char.polaroidSize ?? "random";
+  return sizeMode === "random" ? 110 + (hash % 5) * 10 : POLAROID_SIZE_WIDTHS[sizeMode];
+}
+
+function getPolaroidRatio(style: number): number {
+  return [1, 3 / 4, 4 / 3, 16 / 9, 9 / 16][style % 5] ?? 1;
+}
+
 function clampCharacterImageValue(value: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
@@ -833,6 +843,7 @@ function CharListView({
   const pendingActionRef = useRef<'import' | 'create'>('import');
   const [pendingBgType, setPendingBgType] = useState<CanvasBgItem['type'] | null>(null);
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number }>({ x: -9999, y: -9999 });
+  const ghostCardRef = useRef<HTMLDivElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const placementActive = !!(pendingPlacementChar || pendingBgType);
 
@@ -868,10 +879,17 @@ function CharListView({
       const canvasX = (e.clientX - rect.left - pan.x) / pan.zoom;
       const canvasY = (e.clientY - rect.top - pan.y) / pan.zoom;
       if (pendingPlacementChar) {
+        const placementWidth = getPolaroidBoardWidth(pendingPlacementChar, worldCharacters.length);
+        const previewRect = ghostCardRef.current?.getBoundingClientRect();
+        const cardWidth = previewRect ? previewRect.width / pan.zoom : placementWidth;
+        const cardHeight = previewRect
+          ? previewRect.height / pan.zoom
+          : (Math.max(1, placementWidth - 14) / getPolaroidRatio(pendingPlacementChar.polaroidStyle ?? 0)) + 46;
         const charWithCoords: Character = {
           ...pendingPlacementChar,
-          canvasX,
-          canvasY,
+          // 坐标统一保存卡片左上角；预览和最终卡片都以指针为中心。
+          canvasX: canvasX - cardWidth / 2,
+          canvasY: canvasY - cardHeight / 2,
           canvasRot: (Math.random() * 20) - 10,
           canvasZIndex: 100 + characters.length,
         };
@@ -1302,10 +1320,7 @@ function CharListView({
               const hash = char.id.charCodeAt(0) + idx * 17;
               const styleIdx = char.polaroidStyle ?? (hash % 5);
 
-              const sizeMode = char.polaroidSize ?? "random";
-              const w = sizeMode === "random"
-                ? 110 + (hash % 5) * 10
-                : POLAROID_SIZE_WIDTHS[sizeMode];
+              const w = getPolaroidBoardWidth(char, idx);
               const ratioClass = POLAROID_RATIOS[styleIdx % POLAROID_RATIOS.length].className;
 
               const tapeStyles = ["char-polaroid-tape-white", "char-polaroid-tape-red", "char-polaroid-tape-black"];
@@ -1320,7 +1335,7 @@ function CharListView({
                   onDragEnd={handleDragEndChar}
                   onClick={isEditing ? undefined : () => setFlippedCharacterId(current => current === char.id ? null : char.id)}
                   className={`char-polaroid char-polaroid-board-item ${ratioClass} ${linkFromId === char.id ? "wt-link-source" : ""}`}
-                  w={flippedCharacterId === char.id ? Math.max(w, 190) : w}
+                  w={w}
                   isEditing={isEditing}
                   onDeleteIntent={(id) => setDeleteConfirm({ id, type: 'char' })}
                   onEditTap={handleCharEditTap}
@@ -1376,6 +1391,8 @@ function CharListView({
                         backfaceVisibility: "hidden",
                         WebkitBackfaceVisibility: "hidden",
                         minHeight: 176,
+                        height: "100%",
+                        overflow: "hidden",
                         padding: 9,
                         border: "1px solid var(--c-input-border, #999)",
                         borderRadius: 3,
@@ -1453,24 +1470,32 @@ function CharListView({
         {/* Ghost preview following pointer during placement */}
         {placementActive && (
           <div
-            className="absolute -translate-x-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
+            className="absolute opacity-50 pointer-events-none"
             style={{
               left: ghostPos.x,
               top: ghostPos.y,
+              transform: `translate(-50%, -50%) scale(${pan.zoom})`,
+              transformOrigin: "center center",
               zIndex: 999999,
             }}
           >
-            {pendingPlacementChar ? (
-              <div className="char-polaroid w-[100px]" style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
-                <div className="char-polaroid-img-wrapper">
-                  {pendingPlacementChar.avatar ? (
-                    <img src={pendingPlacementChar.avatar} className="char-polaroid-img" alt="" draggable={false} />
-                  ) : (
-                    <CharAvatarFallback name={pendingPlacementChar.name} size="100%" />
-                  )}
+            {pendingPlacementChar ? (() => {
+              const previewIndex = worldCharacters.length;
+              const previewWidth = getPolaroidBoardWidth(pendingPlacementChar, previewIndex);
+              const previewRatioClass = POLAROID_RATIOS[(pendingPlacementChar.polaroidStyle ?? 0) % POLAROID_RATIOS.length].className;
+              return (
+                <div ref={ghostCardRef} className={`char-polaroid char-polaroid-board-item ${previewRatioClass}`} style={{ width: previewWidth, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
+                  <div className="char-polaroid-img-wrapper">
+                    {pendingPlacementChar.avatar ? (
+                      <img src={pendingPlacementChar.avatar} className="char-polaroid-img" alt="" draggable={false} />
+                    ) : (
+                      <CharAvatarFallback name={pendingPlacementChar.name} size="100%" />
+                    )}
+                  </div>
+                  <div className="char-polaroid-text" style={{ fontSize: 12.5 }}>{pendingPlacementChar.name || "UNNAMED"}</div>
                 </div>
-                <div className="char-polaroid-text ts-10">{pendingPlacementChar.name || "UNNAMED"}</div>
-              </div>
+              );
+            })() : pendingBgType ? (
             ) : pendingBgType ? (
               <div className="scale-[0.6] origin-center">
                 {renderBgContent({ id: `ghost-${pendingBgType}`, type: pendingBgType, x: 0, y: 0, rot: 0, zIndex: 0 })}
