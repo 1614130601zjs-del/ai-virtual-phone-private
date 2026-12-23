@@ -1484,7 +1484,7 @@ function CharListView({
               const previewWidth = getPolaroidBoardWidth(pendingPlacementChar, previewIndex);
               const previewRatioClass = POLAROID_RATIOS[(pendingPlacementChar.polaroidStyle ?? 0) % POLAROID_RATIOS.length].className;
               return (
-                <div ref={ghostCardRef} className={`char-polaroid char-polaroid-board-item ${previewRatioClass}`} style={{ width: previewWidth, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
+                <div ref={ghostCardRef} className={`char-polaroid ${previewRatioClass}`} style={{ width: previewWidth, minHeight: 216, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
                   <div className="char-polaroid-img-wrapper">
                     {pendingPlacementChar.avatar ? (
                       <img src={pendingPlacementChar.avatar} className="char-polaroid-img" alt="" draggable={false} />
@@ -1496,7 +1496,6 @@ function CharListView({
                 </div>
               );
             })() : pendingBgType ? (
-            ) : pendingBgType ? (
               <div className="scale-[0.6] origin-center">
                 {renderBgContent({ id: `ghost-${pendingBgType}`, type: pendingBgType, x: 0, y: 0, rot: 0, zIndex: 0 })}
               </div>
