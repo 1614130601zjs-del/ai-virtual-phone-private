@@ -286,7 +286,7 @@ function parseSillyTavernExamples(raw: string): { role: "user" | "char"; text: s
         const lines = block.split(/\r?\n/);
         let current: { role: "user" | "char"; text: string } | null = null;
         for (const line of lines) {
-            const match = line.match(/^\s*(user|char|assistant)\s*:\s*(.*)$/i);
+            const match = line.match(/^\s*\{\{\s*(user|char|assistant)\s*\}\}\s*:\s*(.*)$/i) || line.match(/^\s*(user|char|assistant)\s*:\s*(.*)$/i);
             if (match) {
                 if (current?.text.trim()) result.push(current);
                 current = { role: match[1].toLowerCase() === "user" ? "user" : "char", text: match[2] };
