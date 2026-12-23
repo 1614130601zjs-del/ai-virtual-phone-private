@@ -113,6 +113,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const [subpageRightActions, setSubpageRightActions] = useState<Record<string, ReactNode>>({});
     const [overrideBack, setOverrideBack] = useState<(() => void) | null>(null);
     const [timeAware, setTimeAware] = useState(true);
+    const [offlinePromptMaxFloors, setOfflinePromptMaxFloors] = useState(30);
     const [promptViewerEnabled, setPromptViewerEnabled] = useState(false);
     const [quickActionEnabled, setQuickActionEnabled] = useState(false);
     const [floatingDockEnabled, setFloatingDockEnabled] = useState(false);
@@ -377,6 +378,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     useEffect(() => {
         const settings = loadChatAppSettings();
         setTimeAware(settings.timeAware !== false);
+        setOfflinePromptMaxFloors(typeof settings.offlinePromptMaxFloors === "number" ? Math.max(0, Math.min(500, Math.floor(settings.offlinePromptMaxFloors))) : 30);
         setPromptViewerEnabled(settings.promptViewerEnabled === true);
         setQuickActionEnabled(settings.quickActionEnabled === true);
         setFloatingDockEnabled(settings.floatingDockEnabled === true);
@@ -466,6 +468,30 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                     <div className="card-featured-desc">控制全局历史事件流中是否注入时间戳</div>
                                 </div>
                                 <Toggle checked={timeAware} onChange={handleTimeAwareChange} className="settings-toggle-control" />
+                            </div>
+                            <div className="app-card card-featured settings-toggle-card">
+                                <span className="card-icon card-icon-glass">
+                                    <GlassIcon name="keep-alive" />
+                                </span>
+                                <div className="card-featured-body">
+                                    <div className="card-featured-label">线下历史正文保留楼数</div>
+                                    <div className="card-featured-desc">默认保留最近 30 楼；设为 0 则不裁剪。只影响发送给 AI 的线下提示词，世界书仍扫描完整历史。</div>
+                                </div>
+                                <input
+                                    type="number"
+                                    className="ui-input"
+                                    min={0}
+                                    max={500}
+                                    step={1}
+                                    value={offlinePromptMaxFloors}
+                                    aria-label="线下历史正文保留楼数"
+                                    style={{ width: 76, flex: "0 0 76px", textAlign: "center" }}
+                                    onChange={event => {
+                                        const next = Math.max(0, Math.min(500, Math.floor(Number(event.target.value) || 0)));
+                                        setOfflinePromptMaxFloors(next);
+                                        saveChatAppSettings({ ...loadChatAppSettings(), offlinePromptMaxFloors: next });
+                                    }}
+                                />
                             </div>
                             <div className="app-card card-featured settings-toggle-card">
                                 <span className="card-icon card-icon-glass">
