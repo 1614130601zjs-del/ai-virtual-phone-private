@@ -1,6 +1,6 @@
 -- Supabase SQL for 独家特调（mixology）酒单 / 大厅 / 社交。
--- Run this once in the SQL editor of the DEDICATED mixology Supabase project
--- (MIXOLOGY_SUPABASE_URL / MIXOLOGY_SUPABASE_SERVICE_ROLE_KEY)，不是账号 / session 用的主库。
+-- 可单独在站点主 Supabase 的 SQL Editor 执行；也已整合进 docs/supabase-all-in-one.sql。
+-- 特调使用独立 mixology_* 表与 mixology-assets 桶，但复用主库连接凭据。
 --
 -- mixology_items    酒单：共享材料（十一类，payload 为完整材料 JSON）
 -- mixology_recipes  大厅：共享特调配方（materials 存槽位引用数组，不内嵌材料本体）
@@ -128,11 +128,33 @@ alter table public.mixology_comments enable row level security;
 -- 收回 anon 直读：payload/materials 是创作者的完整卡与配方源数据，
 -- 开放 anon 会被拿 anon key 绕过站内 API 匿名批量爬走。
 -- 站内所有酒单/大厅读写都走 Next API + service key，无 anon 直连依赖。
-revoke select on public.mixology_items from anon;
-revoke select on public.mixology_recipes from anon;
-revoke select on public.mixology_likes from anon;
-revoke select on public.mixology_saves from anon;
-revoke select on public.mixology_comments from anon;
+revoke all on public.mixology_items from anon, authenticated;
+revoke all on public.mixology_recipes from anon, authenticated;
+revoke all on public.mixology_likes from anon, authenticated;
+revoke all on public.mixology_saves from anon, authenticated;
+revoke all on public.mixology_comments from anon, authenticated;
+
+-- 新建 Supabase 项目可能不会为 SQL Editor 创建的表自动补齐 API 角色权限。
+-- 所有特调读写只经过服务端 service_role，显式授权避免 PostgREST 返回 permission denied。
+grant all privileges on public.mixology_items to service_role;
+grant all privileges on public.mixology_recipes to service_role;
+grant all privileges on public.mixology_likes to service_role;
+grant all privileges on public.mixology_saves to service_role;
+grant all privileges on public.mixology_comments to service_role;
+
+-- 特调封面使用独立公开桶，文件通过服务端 service_role 上传。
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'mixology-assets',
+  'mixology-assets',
+  true,
+  3145728,
+  array['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+)
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 notify pgrst, 'reload schema';
 
