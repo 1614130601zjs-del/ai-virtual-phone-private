@@ -69,6 +69,7 @@ import {
   getCharacterBinding,
   setCharacterBinding,
   resolveBinding,
+  removeCharacterImportedResources,
 } from "@/lib/settings-storage";
 
 type ViewType = "list" | "detail";
@@ -311,8 +312,16 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
                     rules: pendingPlacementRegexScripts,
                   }), `${placed.name || "角色"} - 酒馆正则`)
                 : null;
-              if (importedWorldBook) saveWorldBooks([...loadWorldBooks(), importedWorldBook]);
-              if (importedRegexGroup) saveRegexes([...loadRegexes(), importedRegexGroup]);
+              if (importedWorldBook) {
+                importedWorldBook.sourceCharacterId = placed.id;
+                importedWorldBook.sourceType = "sillytavern";
+                saveWorldBooks([...loadWorldBooks(), importedWorldBook]);
+              }
+              if (importedRegexGroup) {
+                importedRegexGroup.sourceCharacterId = placed.id;
+                importedRegexGroup.sourceType = "sillytavern";
+                saveRegexes([...loadRegexes(), importedRegexGroup]);
+              }
               if (importedWorldBook || importedRegexGroup) {
                 const bindingConfig = loadBindingConfig();
                 const binding = getCharacterBinding(bindingConfig, placed.id);
@@ -404,6 +413,7 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
             onDelete={async () => {
               const characterId = view.id;
               if (characterId) {
+                removeCharacterImportedResources(characterId);
                 await removeCharacterChatReferences(characterId);
                 clearCharacterVersions(characterId);
                 updateChars(characters.filter((c) => c.id !== characterId));
@@ -601,6 +611,7 @@ function CharListView({
   const fileRef = useRef<HTMLInputElement>(null);
   const [showNpcGen, setShowNpcGen] = useState(false);
   const [activeMoveChar, setActiveMoveChar] = useState<Character | null>(null);
+  const [flippedCharacterId, setFlippedCharacterId] = useState<string | null>(null);
 
   // ── 世界卷宗：当前世界派生数据 ──
   const currentGroup = worldGroups.find(g => g.id === currentWorldId)
@@ -1307,7 +1318,7 @@ function CharListView({
                   key={char.id} id={char.id}
                   x={char.canvasX} y={char.canvasY || 0} rot={char.canvasRot || 0} zIndex={char.canvasZIndex || 100}
                   onDragEnd={handleDragEndChar}
-                  onClick={isEditing ? undefined : (e) => onSelect(char, e)}
+                  onClick={isEditing ? undefined : () => setFlippedCharacterId(current => current === char.id ? null : char.id)}
                   className={`char-polaroid char-polaroid-board-item ${ratioClass} ${linkFromId === char.id ? "wt-link-source" : ""}`}
                   w={w}
                   isEditing={isEditing}
@@ -1322,32 +1333,64 @@ function CharListView({
                   zoom={pan.zoom}
                   pinchRef={pinchRef}
                 >
-                  <div className={`char-polaroid-tape-base ${tapeStyles[tapeMod]}`} style={{ top: -10, width: tapeWidth, transform: `translateX(-50%) rotate(${tapeRot}deg)` }} />
-                  {hash % 3 === 0 && (
-                    <div className="char-clue-label" style={{ top: -10, left: -6, transform: `rotate(${-(char.canvasRot || 0) - 5}deg)` }}>
-                      0{idx + 1} ASSET
+                  <div style={{ display: "grid", perspective: 900, width: "100%" }}>
+                    <div style={{
+                      gridArea: "1 / 1",
+                      display: "grid",
+                      transform: flippedCharacterId === char.id ? "rotateY(180deg)" : "rotateY(0deg)",
+                      transformStyle: "preserve-3d",
+                      transition: "transform 420ms cubic-bezier(.2,.75,.25,1)",
+                    }}>
+                      <div style={{ gridArea: "1 / 1", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}>
+                        <div className={`char-polaroid-tape-base ${tapeStyles[tapeMod]}`} style={{ top: -10, width: tapeWidth, transform: `translateX(-50%) rotate(${tapeRot}deg)` }} />
+                        {hash % 3 === 0 && (
+                          <div className="char-clue-label" style={{ top: -10, left: -6, transform: `rotate(${-(char.canvasRot || 0) - 5}deg)` }}>
+                            0{idx + 1} ASSET
+                          </div>
+                        )}
+                        <div className="char-polaroid-img-wrapper" style={{ boxShadow: "inset 0 0 10px rgba(0,0,0,0.1)" }}>
+                          {char.avatar ? <img
+                            src={char.avatar}
+                            alt={char.name}
+                            className="char-polaroid-img"
+                            draggable={false}
+                            style={{
+                              objectPosition: `${100 - (char.polaroidImageX ?? 50)}% ${100 - (char.polaroidImageY ?? 50)}%`,
+                              transform: `scale(${char.polaroidImageZoom ?? 1})`,
+                            }}
+                          /> : <CharAvatarFallback name={char.name} size="100%" />}
+                          <button
+                            className="char-polaroid-menu-btn absolute top-1 right-1 w-6 h-6 bg-black/20 text-white rounded-full flex items-center justify-center cursor-pointer hover:bg-black/40 transition-colors z-10"
+                            onClick={(e) => { e.stopPropagation(); setActiveMoveChar(char); }}
+                            aria-label="转移世界"
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
+                          </button>
+                        </div>
+                        <div className="char-polaroid-text" style={{ fontSize: 12.5 }}>{char.name || "UNNAMED"}</div>
+                        <div className="text-center text-[9px] opacity-45 mt-1">点击翻面 · 绑定管理</div>
+                      </div>
+                      <div style={{
+                        gridArea: "1 / 1",
+                        transform: "rotateY(180deg)",
+                        backfaceVisibility: "hidden",
+                        WebkitBackfaceVisibility: "hidden",
+                        minHeight: 176,
+                        padding: 9,
+                        border: "1px solid var(--c-input-border, #999)",
+                        borderRadius: 3,
+                        background: "var(--c-card, #f4f1e9)",
+                        color: "var(--c-text, #222)",
+                        boxSizing: "border-box",
+                      }}>
+                        <CharacterBindingCardBack
+                          character={char}
+                          onBack={() => setFlippedCharacterId(null)}
+                          onOpen={(e) => onSelect(char, e as unknown as React.MouseEvent<HTMLDivElement>)}
+                        />
+                      </div>
                     </div>
-                  )}
-                  <div className="char-polaroid-img-wrapper" style={{ boxShadow: "inset 0 0 10px rgba(0,0,0,0.1)" }}>
-                    {char.avatar ? <img
-                      src={char.avatar}
-                      alt={char.name}
-                      className="char-polaroid-img"
-                      draggable={false}
-                      style={{
-                        objectPosition: `${100 - (char.polaroidImageX ?? 50)}% ${100 - (char.polaroidImageY ?? 50)}%`,
-                        transform: `scale(${char.polaroidImageZoom ?? 1})`,
-                      }}
-                    /> : <CharAvatarFallback name={char.name} size="100%" />}
-                    <button
-                      className="char-polaroid-menu-btn absolute top-1 right-1 w-6 h-6 bg-black/20 text-white rounded-full flex items-center justify-center cursor-pointer hover:bg-black/40 transition-colors z-10"
-                      onClick={(e) => { e.stopPropagation(); setActiveMoveChar(char); }}
-                      aria-label="转移世界"
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
-                    </button>
                   </div>
-                  <div className="char-polaroid-text" style={{ fontSize: 12.5 }}>{char.name || "UNNAMED"}</div>
                 </DraggableNode>
               );
             })}
@@ -1768,6 +1811,108 @@ function CharListView({
   );
 }
 
+
+function CharacterBindingCardBack({
+  character,
+  onBack,
+  onOpen,
+}: {
+  character: Character;
+  onBack: () => void;
+  onOpen: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const [worldBooks, setWorldBooks] = useState(() => loadWorldBooks());
+  const [regexGroups, setRegexGroups] = useState(() => loadRegexes());
+  const [worldBookIds, setWorldBookIds] = useState<string[]>(() => resolveBinding(loadBindingConfig(), character.id).worldBookIds ?? []);
+  const [regexIds, setRegexIds] = useState<string[]>(() => resolveBinding(loadBindingConfig(), character.id).regexIds ?? []);
+
+  useEffect(() => {
+    const refresh = () => {
+      const config = loadBindingConfig();
+      setWorldBooks(loadWorldBooks());
+      setRegexGroups(loadRegexes());
+      setWorldBookIds(resolveBinding(config, character.id).worldBookIds ?? []);
+      setRegexIds(resolveBinding(config, character.id).regexIds ?? []);
+    };
+    window.addEventListener("settings-worldbooks-updated", refresh);
+    window.addEventListener("settings-regexes-updated", refresh);
+    window.addEventListener("settings-bindings-updated", refresh);
+    return () => {
+      window.removeEventListener("settings-worldbooks-updated", refresh);
+      window.removeEventListener("settings-regexes-updated", refresh);
+      window.removeEventListener("settings-bindings-updated", refresh);
+    };
+  }, [character.id]);
+
+  function toggleBinding(kind: "worldbook" | "regex", id: string) {
+    const config = loadBindingConfig();
+    const binding = getCharacterBinding(config, character.id);
+    const resolved = resolveBinding(config, character.id);
+    if (kind === "worldbook") {
+      const current = resolved.worldBookIds ?? [];
+      const next = current.includes(id) ? current.filter(item => item !== id) : [...current, id];
+      binding.defaults = { ...binding.defaults, worldBookIds: next };
+      setWorldBookIds(next);
+    } else {
+      const current = resolved.regexIds ?? [];
+      const next = current.includes(id) ? current.filter(item => item !== id) : [...current, id];
+      binding.defaults = { ...binding.defaults, regexIds: next };
+      setRegexIds(next);
+    }
+    saveBindingConfig(setCharacterBinding(config, binding));
+  }
+
+  const rowStyle: React.CSSProperties = {
+    display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6,
+    padding: "4px 0", borderBottom: "1px dashed color-mix(in srgb, var(--c-text) 18%, transparent)",
+    fontSize: 10, lineHeight: 1.25,
+  };
+  const switchStyle = (active: boolean): React.CSSProperties => ({
+    width: 29, height: 16, borderRadius: 20, border: "1px solid var(--c-input-border, #888)",
+    background: active ? "var(--c-text, #222)" : "transparent", position: "relative",
+    flex: "0 0 auto", padding: 0, cursor: "pointer",
+  });
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 5, height: "100%", minHeight: 158 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".08em" }}>BINDINGS / 角色绑定</span>
+        <button type="button" className="char-polaroid-flip-control" onClick={onBack} style={{ fontSize: 9, padding: "2px 5px", border: "1px solid currentColor", background: "transparent" }}>翻回正面</button>
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, opacity: .65 }}>
+        <span>已绑定世界书</span><span>{worldBookIds.length} / {worldBooks.length}</span>
+      </div>
+      <div style={{ overflowY: "auto", maxHeight: 74, minHeight: 20 }}>
+        {worldBooks.length ? worldBooks.map(book => {
+          const active = worldBookIds.includes(book.id);
+          return <div key={book.id} style={rowStyle}>
+            <span title={book.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{book.name}</span>
+            <button type="button" className="char-polaroid-flip-control" aria-label={active ? "停用世界书" : "启用世界书"} aria-pressed={active} onClick={() => toggleBinding("worldbook", book.id)} style={switchStyle(active)}>
+              <span style={{ display: "block", width: 10, height: 10, borderRadius: "50%", background: active ? "var(--c-page-body-bg, #fff)" : "var(--c-text, #222)", transform: active ? "translateX(12px)" : "translateX(1px)", transition: "transform 160ms" }} />
+            </button>
+          </div>;
+        }) : <div style={{ fontSize: 9, opacity: .5, padding: "4px 0" }}>暂无世界书</div>}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, opacity: .65 }}>
+        <span>已绑定正则</span><span>{regexIds.length} / {regexGroups.length}</span>
+      </div>
+      <div style={{ overflowY: "auto", maxHeight: 74, minHeight: 20 }}>
+        {regexGroups.length ? regexGroups.map(group => {
+          const active = regexIds.includes(group.id);
+          return <div key={group.id} style={rowStyle}>
+            <span title={group.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{group.name}</span>
+            <button type="button" className="char-polaroid-flip-control" aria-label={active ? "停用正则" : "启用正则"} aria-pressed={active} onClick={() => toggleBinding("regex", group.id)} style={switchStyle(active)}>
+              <span style={{ display: "block", width: 10, height: 10, borderRadius: "50%", background: active ? "var(--c-page-body-bg, #fff)" : "var(--c-text, #222)", transform: active ? "translateX(12px)" : "translateX(1px)", transition: "transform 160ms" }} />
+            </button>
+          </div>;
+        }) : <div style={{ fontSize: 9, opacity: .5, padding: "4px 0" }}>暂无正则组</div>}
+      </div>
+      <button type="button" className="char-polaroid-flip-control" onClick={onOpen} style={{ marginTop: "auto", width: "100%", padding: "5px 4px", fontSize: 9, border: "1px solid currentColor", background: "transparent" }}>打开角色档案</button>
+    </div>
+  );
+}
+
+
 // ── Draggable 组件封装 ───────────────────────────────────
 
 function DraggableNode({
@@ -1895,7 +2040,7 @@ function DraggableNode({
       e.preventDefault();
       return;
     }
-    if ((e.target as HTMLElement).closest('.char-polaroid-menu-btn')) {
+    if ((e.target as HTMLElement).closest('.char-polaroid-menu-btn, .char-polaroid-flip-control')) {
       return;
     }
     if (isEditing) {
