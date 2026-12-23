@@ -10,7 +10,7 @@ import {
   parseCharacterFromJson,
   parseCharacterFromPng,
   parseCharacterOverwriteFromJson,
-  readCharacterJsonFromPng,
+  parseCharacterOverwriteFromPng,
   saveCharacters,
   loadBackgroundItems,
   saveBackgroundItems,
@@ -2140,10 +2140,10 @@ function CharArchiveView({
       if (!isPng && file.type !== "application/json" && !file.name.toLowerCase().endsWith(".json")) {
         return onNotice("请选择 .json 或 .png 文件");
       }
-      const json = isPng ? readCharacterJsonFromPng(await file.arrayBuffer()) : await file.text();
-      if (json === null) return onNotice("未在 PNG 中找到角色数据");
-      const data = parseCharacterOverwriteFromJson(json, char);
-      if (!data) return onNotice("解析失败，请检查文件格式");
+      const data = isPng
+        ? parseCharacterOverwriteFromPng(await file.arrayBuffer(), char)
+        : parseCharacterOverwriteFromJson(await file.text(), char);
+      if (!data) return onNotice(isPng ? "未在 PNG 中找到可识别的角色卡数据" : "解析失败，请检查文件格式");
       if (isPng) {
         // PNG 卡这张图本身就是头像：换上它，裁剪回到居中
         let avatar = "";
