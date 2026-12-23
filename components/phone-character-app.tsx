@@ -1515,7 +1515,7 @@ function CharListView({
           <div className="char-punched-hole-note" onClick={(e) => e.stopPropagation()}>
             <h3>销毁确认</h3>
             <p>{deleteConfirm.type === "char"
-              ? "角色档案、联系人及与该角色的单聊记录将一并删除；角色会从群聊成员中移除，但群聊和群聊历史会保留。此操作无法恢复。"
+              ? "角色档案、该角色从酒馆卡导入的专属世界书与正则、联系人及单聊记录将一并删除；角色会从群聊成员中移除，但群聊和群聊历史会保留。此操作无法恢复。"
               : "您确定要丢弃该物件吗？此操作将永远无法恢复。"}</p>
             <div className="char-punched-hole-btn-group">
               <button
@@ -1531,6 +1531,7 @@ function CharListView({
                 setDeleteBusy(true);
                 try {
                   if (target.type === 'char') {
+                    removeCharacterImportedResources(target.id);
                     await removeCharacterChatReferences(target.id);
                     clearCharacterVersions(target.id);
                     onUpdateChars(characters.filter(c => c.id !== target.id));
