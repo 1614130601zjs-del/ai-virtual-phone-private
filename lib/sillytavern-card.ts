@@ -17,6 +17,7 @@ export type SillyTavernCard = {
   postHistoryInstructions: string;
   tags: string[];
   characterBook: Record<string, unknown> | null;
+  regexScripts: Record<string, unknown>[];
 };
 
 function asString(value: unknown): string {
@@ -50,6 +51,16 @@ export function parseSillyTavernCard(value: unknown): SillyTavernCard | null {
   const alternateGreetings = Array.isArray(data.alternate_greetings)
     ? data.alternate_greetings.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
     : [];
+  const extensions = data.extensions && typeof data.extensions === "object" && !Array.isArray(data.extensions)
+    ? data.extensions as Record<string, unknown>
+    : {};
+  const rawRegexScripts = extensions.regex_scripts;
+  const regexScripts = (Array.isArray(rawRegexScripts)
+    ? rawRegexScripts
+    : rawRegexScripts && typeof rawRegexScripts === "object"
+      ? Object.values(rawRegexScripts as Record<string, unknown>)
+      : [])
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item));
 
   return {
     name,
@@ -68,6 +79,7 @@ export function parseSillyTavernCard(value: unknown): SillyTavernCard | null {
     characterBook: data.character_book && typeof data.character_book === "object" && !Array.isArray(data.character_book)
       ? data.character_book as Record<string, unknown>
       : null,
+    regexScripts,
   };
 }
 
