@@ -25,7 +25,7 @@ const FILE_VERSION = 1;
 
 /** PNG 卡的文本块关键字——自有格式，故意与酒馆卡（chara/ccv3）不同 */
 const PNG_KEYWORD = "float-mixology-card";
-/** 第三方角色卡格式的关键字（SillyTavern V2/V3 等），一律拒收 */
+/** 酒馆 V2/V3 的 PNG 元数据关键字；由共享适配器转换为 Float 材料 */
 const THIRD_PARTY_PNG_KEYWORDS = ["chara", "ccv3"];
 
 type MixTransferFile = {
@@ -43,7 +43,7 @@ function safeFileName(name: string): string {
 
 // ── PNG 卡：自有格式的图内嵌数据 ──────────────────────
 // 数据以 base64 JSON 写进 PNG 的 tEXt 块（关键字 float-mixology-card），
-// 图即是卡。解析时若发现酒馆系关键字（chara/ccv3）直接报错拒收。
+// 图即是卡。除 Float 自有格式外，也通过共享适配器读取酒馆 V2/V3 卡。
 
 const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -138,7 +138,7 @@ function insertPngTextChunk(u8: Uint8Array, keyword: string, text: string): Uint
     return out;
 }
 
-/** 从 PNG 卡解析材料；酒馆卡等第三方格式一律报错 */
+/** 从 PNG 卡解析材料；支持 Float 自有格式与酒馆 V2/V3 */
 export function parseMixMaterialsFromPng(buffer: ArrayBuffer): MixMaterial[] {
     const u8 = new Uint8Array(buffer);
     if (!isPng(u8)) throw new Error("这不是一个有效的 PNG 文件。");
