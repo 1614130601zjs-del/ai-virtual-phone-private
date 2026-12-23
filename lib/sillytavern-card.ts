@@ -136,7 +136,7 @@ export function sillyTavernCardToPersona(card: SillyTavernCard): string {
   add("开场白", card.firstMessage);
   card.alternateGreetings.forEach((greeting, index) => add(`备用开场白 ${index + 1}`, greeting));
   add("示例对话", card.exampleDialogue);
-remove worldbook from persona  add("系统提示词", card.systemPrompt);
+  add("系统提示词", card.systemPrompt);
   add("历史消息指令", card.postHistoryInstructions);
   add("作者备注", card.creatorNotes);
   add("作者", card.creator);
