@@ -691,6 +691,13 @@ export function parseRegexFromJson(text: string, fallbackName: string = "导入�
             return null; // Don't know how to parse
         }
 
+        // 酒馆导入只保留真正的正则脚本，避免空壳扩展被误建成空正则组。
+        rulesArray = rulesArray.filter((rule: any) =>
+            rule && typeof rule === "object" && !Array.isArray(rule)
+            && ((typeof rule.findRegex === "string" && rule.findRegex.trim().length > 0)
+                || (typeof rule.regex === "string" && rule.regex.trim().length > 0)));
+        if (rulesArray.length === 0) return null;
+
         // Determine group name: JSON name > filename > first rule's scriptName > default
         const groupName = obj.name || obj.scriptName || fallbackName
             || (rulesArray[0]?.scriptName ? String(rulesArray[0].scriptName) : "导入的正则组");
@@ -721,7 +728,7 @@ export function parseRegexFromJson(text: string, fallbackName: string = "导入�
                 replaceString: String(r.replaceString || r.replace || ""),
                 tags: normalizeRegexRuleTags(r.tags),
                 ...(Array.isArray(r.tagSets) ? { tagSets: r.tagSets } : {}),
-                disabled: Boolean(r.disabled || false),
+                disabled: Boolean(r.disabled ?? r.disable ?? false),
                 placement,
                 trimStrings,
                 markdownOnly: r.markdownOnly === true ? true : undefined,
