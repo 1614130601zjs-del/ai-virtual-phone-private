@@ -31,6 +31,9 @@ export type WorldBookEntry = {
 
 export type WorldBookConfig = SettingItemMeta & {
     entries: WorldBookEntry[];
+    /** 酒馆角色卡导入资源的归属角色；删除角色时用于安全级联清理。 */
+    sourceCharacterId?: string;
+    sourceType?: "sillytavern";
     /** 所在文件夹（lib/worldbook-folders）；没有或文件夹已删就是未分类 */
     folderId?: string;
     /** 保留酒馆世界书的扫描配置及扩展元数据。 */
@@ -152,6 +155,9 @@ export type RegexRule = {
 
 export type RegexConfig = SettingItemMeta & {
     builtIn?: boolean;
+    /** 酒馆角色卡导入资源的归属角色；删除角色时用于安全级联清理。 */
+    sourceCharacterId?: string;
+    sourceType?: "sillytavern";
     rules: RegexRule[];
     /** 所在文件夹（lib/regex-folders）；没有或文件夹已删就是未分类 */
     folderId?: string;
