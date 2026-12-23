@@ -167,6 +167,8 @@ export type CharacterImportData = Omit<
 > & {
   /** 酒馆卡内嵌世界书：独立导入并绑定，不写入角色人设字段。 */
   sillyTavernWorldBook?: Record<string, unknown>;
+  /** 酒馆卡扩展中的正则脚本：独立导入并绑定，不写入角色档案。 */
+  sillyTavernRegexScripts?: Record<string, unknown>[];
 };
 
 function characterJsonSource(obj: Record<string, unknown>): Record<string, unknown> {
@@ -196,6 +198,7 @@ export function parseCharacterFromJson(
         name: sillyTavernCard.name,
         persona: sillyTavernCardToPersona(sillyTavernCard),
         sillyTavernWorldBook: sillyTavernCard.characterBook ?? undefined,
+        sillyTavernRegexScripts: sillyTavernCard.regexScripts.length ? sillyTavernCard.regexScripts : undefined,
         avatar: validAvatar(obj.avatar),
         personality: sillyTavernCard.personality || undefined,
         tags: sillyTavernCard.tags,
