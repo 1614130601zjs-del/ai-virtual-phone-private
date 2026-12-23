@@ -37,8 +37,8 @@ export function parseSillyTavernCard(value: unknown): SillyTavernCard | null {
   const spec = asString(root.spec);
   const looksLikeCard = /^chara_card_v[23]/i.test(spec)
     || "first_mes" in data
-    || "mes_example" in data
-    || ("name" in data && "description" in data && ("personality" in data || "scenario" in data));
+    || "alternate_greetings" in data
+    || "mes_example" in data;
   if (!looksLikeCard) return null;
 
   const name = asString(data.name).trim();
