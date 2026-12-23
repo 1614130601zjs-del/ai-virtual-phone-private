@@ -59,6 +59,10 @@ import { normalizeTimeZone } from "@/lib/character-time";
 import { removeCharacterChatReferences } from "@/lib/character-chat-cleanup";
 import {
   createWorldBookFromSillyTavern,
+  createRegexGroup,
+  parseRegexFromJson,
+  loadRegexes,
+  saveRegexes,
   loadWorldBooks,
   saveWorldBooks,
   loadBindingConfig,
@@ -213,6 +217,7 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
   const [transition, setTransition] = useState<TransitionState | null>(null);
   const [pendingPlacementChar, setPendingPlacementChar] = useState<Character | null>(null);
   const [pendingPlacementWorldBook, setPendingPlacementWorldBook] = useState<Record<string, unknown> | null>(null);
+  const [pendingPlacementRegexScripts, setPendingPlacementRegexScripts] = useState<Record<string, unknown>[] | null>(null);
   const [pendingPolaroidStyle, setPendingPolaroidStyle] = useState<number>(0);
 
   // ── 世界卷宗：分组数据 + 当前打开的卷宗（持久记忆） ──
@@ -291,30 +296,48 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
             onSelect={handleSelectChar}
             onCreate={(style: number) => { setPendingPolaroidStyle(style); setView({ type: "detail", id: null, isEditing: true }); }}
             pendingPlacementChar={pendingPlacementChar}
-            onStartCharPlacement={(char: Character, worldBook?: Record<string, unknown>) => {
+            onStartCharPlacement={(char: Character, worldBook?: Record<string, unknown>, regexScripts?: Record<string, unknown>[]) => {
               setPendingPlacementChar(char);
               setPendingPlacementWorldBook(worldBook ?? null);
+              setPendingPlacementRegexScripts(regexScripts?.length ? regexScripts : null);
             }}
             onPlacementDone={(placed: Character) => {
               setPendingPlacementChar(null);
               const importedWorldBook = pendingPlacementWorldBook
                 ? createWorldBookFromSillyTavern(pendingPlacementWorldBook)
                 : null;
-              if (importedWorldBook) {
-                saveWorldBooks([...loadWorldBooks(), importedWorldBook]);
+              const importedRegexGroup = pendingPlacementRegexScripts?.length
+                ? parseRegexFromJson(JSON.stringify({
+                    name: `${placed.name || "角色"} - 酒馆正则`,
+                    rules: pendingPlacementRegexScripts,
+                  }), `${placed.name || "角色"} - 酒馆正则`)
+                : null;
+              if (importedWorldBook) saveWorldBooks([...loadWorldBooks(), importedWorldBook]);
+              if (importedRegexGroup) saveRegexes([...loadRegexes(), importedRegexGroup]);
+              if (importedWorldBook || importedRegexGroup) {
                 const bindingConfig = loadBindingConfig();
                 const binding = getCharacterBinding(bindingConfig, placed.id);
-                const inheritedWorldBookIds = resolveBinding(bindingConfig, placed.id).worldBookIds ?? [];
+                const resolved = resolveBinding(bindingConfig, placed.id);
                 binding.defaults = {
                   ...binding.defaults,
-                  worldBookIds: [...new Set([...inheritedWorldBookIds, importedWorldBook.id])],
+                  ...(importedWorldBook ? {
+                    worldBookIds: [...new Set([...(resolved.worldBookIds ?? []), importedWorldBook.id])],
+                  } : {}),
+                  ...(importedRegexGroup ? {
+                    regexIds: [...new Set([...(resolved.regexIds ?? []), importedRegexGroup.id])],
+                  } : {}),
                 };
                 saveBindingConfig(setCharacterBinding(bindingConfig, binding));
-                onNotice(`已放置角色，并绑定世界书「${importedWorldBook.name}」（${importedWorldBook.entries.length} 条目）`);
+                const importedParts = [
+                  importedWorldBook ? `世界书「${importedWorldBook.name}」（${importedWorldBook.entries.length} 条目）` : null,
+                  importedRegexGroup ? `正则组「${importedRegexGroup.name}」（${importedRegexGroup.rules.length} 条规则）` : null,
+                ].filter(Boolean);
+                onNotice(`已放置角色，并绑定${importedParts.join("、")}`);
               } else {
                 onNotice("已放置角色");
               }
               setPendingPlacementWorldBook(null);
+              setPendingPlacementRegexScripts(null);
               // 新建/导入的角色放进当前打开的卷宗（normalize 默认丢进默认世界）
               if (safeWorldId !== DEFAULT_CHARACTER_WORLD_ID) {
                 moveCharacterToWorld(placed.id, safeWorldId);
@@ -322,7 +345,7 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
                 setWorldGroups(loadCharacterWorldGroups());
               }
             }}
-            onClearPendingPlacement={() => { setPendingPlacementChar(null); setPendingPlacementWorldBook(null); }}
+            onClearPendingPlacement={() => { setPendingPlacementChar(null); setPendingPlacementWorldBook(null); setPendingPlacementRegexScripts(null); }}
             onNotice={onNotice}
           />
         )}
@@ -571,7 +594,7 @@ function CharListView({
   onSelect: (char: Character, e: React.MouseEvent<HTMLDivElement>) => void;
   onCreate: (polaroidStyle: number) => void;
   pendingPlacementChar: Character | null;
-  onStartCharPlacement: (char: Character, worldBook?: Record<string, unknown>) => void;
+  onStartCharPlacement: (char: Character, worldBook?: Record<string, unknown>, regexScripts?: Record<string, unknown>[]) => void;
   onPlacementDone: (char: Character) => void;
   onClearPendingPlacement: () => void;
   onNotice: (text: string) => void;
@@ -1003,10 +1026,10 @@ function CharListView({
         const text = await file.text();
         const data = parseCharacterFromJson(text);
         if (!data) return onNotice("解析失败，请检查文件格式");
-        const { sillyTavernWorldBook, ...characterData } = data;
+        const { sillyTavernWorldBook, sillyTavernRegexScripts, ...characterData } = data;
         const c = createCharacter(characterData);
         c.polaroidStyle = styleIdx;
-        onStartCharPlacement(c, sillyTavernWorldBook);
+        onStartCharPlacement(c, sillyTavernWorldBook, sillyTavernRegexScripts);
         onNotice("点击画布放置角色");
       } else if (file.type === "image/png" || file.name.endsWith(".png")) {
         const buffer = await file.arrayBuffer();
@@ -1021,10 +1044,10 @@ function CharListView({
         if (!avatar && typeof data.avatar === "string" && data.avatar.trim() !== "") {
           avatar = data.avatar;
         }
-        const { sillyTavernWorldBook, ...characterData } = data;
+        const { sillyTavernWorldBook, sillyTavernRegexScripts, ...characterData } = data;
         const c = createCharacter({ ...characterData, avatar });
         c.polaroidStyle = styleIdx;
-        onStartCharPlacement(c, sillyTavernWorldBook);
+        onStartCharPlacement(c, sillyTavernWorldBook, sillyTavernRegexScripts);
         onNotice("点击画布放置角色");
       } else {
         onNotice("请选择 .json 或 .png 文件");
