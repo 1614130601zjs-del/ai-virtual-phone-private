@@ -164,7 +164,10 @@ export function exportCharacterAsJson(char: Character): void {
 export type CharacterImportData = Omit<
   Character,
   "id" | "createdAt" | "updatedAt"
->;
+> & {
+  /** 酒馆卡内嵌世界书：独立导入并绑定，不写入角色人设字段。 */
+  sillyTavernWorldBook?: Record<string, unknown>;
+};
 
 function characterJsonSource(obj: Record<string, unknown>): Record<string, unknown> {
   return (obj.schema === "ai_phone_character" && typeof obj.data === "object" && obj.data !== null)
@@ -192,6 +195,7 @@ export function parseCharacterFromJson(
       return {
         name: sillyTavernCard.name,
         persona: sillyTavernCardToPersona(sillyTavernCard),
+        sillyTavernWorldBook: sillyTavernCard.characterBook ?? undefined,
         avatar: validAvatar(obj.avatar),
         personality: sillyTavernCard.personality || undefined,
         tags: sillyTavernCard.tags,
@@ -380,7 +384,7 @@ export function parseCharacterFromPng(
     system_prompt: sillyTavernCard.systemPrompt,
     post_history_instructions: sillyTavernCard.postHistoryInstructions,
     tags: sillyTavernCard.tags,
-    character_book: sillyTavernCard.characterBook ? JSON.parse(sillyTavernCard.characterBook) : undefined,
+    character_book: sillyTavernCard.characterBook ?? undefined,
   }));
 }
 

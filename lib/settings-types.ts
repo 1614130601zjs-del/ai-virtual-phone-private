@@ -25,12 +25,16 @@ export type WorldBookEntry = {
     useProbability?: boolean;
     role?: number;
     insertion_order: number;
+    /** 保留酒馆选择性关键词、扩展字段等暂未参与运行时激活的原始元数据。 */
+    [key: string]: unknown;
 };
 
 export type WorldBookConfig = SettingItemMeta & {
     entries: WorldBookEntry[];
     /** 所在文件夹（lib/worldbook-folders）；没有或文件夹已删就是未分类 */
     folderId?: string;
+    /** 保留酒馆世界书的扫描配置及扩展元数据。 */
+    [key: string]: unknown;
 };
 
 // --- Preset ---

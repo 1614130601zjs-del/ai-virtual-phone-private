@@ -57,6 +57,16 @@ import { notifyMascotPageContext } from "@/lib/mascot-events";
 import { kvGet, kvSet } from "@/lib/kv-db";
 import { normalizeTimeZone } from "@/lib/character-time";
 import { removeCharacterChatReferences } from "@/lib/character-chat-cleanup";
+import {
+  createWorldBookFromSillyTavern,
+  loadWorldBooks,
+  saveWorldBooks,
+  loadBindingConfig,
+  saveBindingConfig,
+  getCharacterBinding,
+  setCharacterBinding,
+  resolveBinding,
+} from "@/lib/settings-storage";
 
 type ViewType = "list" | "detail";
 
@@ -202,6 +212,7 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
   const [bgItems, setBgItems] = useState<CanvasBgItem[]>(() => loadBackgroundItems());
   const [transition, setTransition] = useState<TransitionState | null>(null);
   const [pendingPlacementChar, setPendingPlacementChar] = useState<Character | null>(null);
+  const [pendingPlacementWorldBook, setPendingPlacementWorldBook] = useState<Record<string, unknown> | null>(null);
   const [pendingPolaroidStyle, setPendingPolaroidStyle] = useState<number>(0);
 
   // ── 世界卷宗：分组数据 + 当前打开的卷宗（持久记忆） ──
@@ -280,9 +291,30 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
             onSelect={handleSelectChar}
             onCreate={(style: number) => { setPendingPolaroidStyle(style); setView({ type: "detail", id: null, isEditing: true }); }}
             pendingPlacementChar={pendingPlacementChar}
-            onStartCharPlacement={(char: Character) => setPendingPlacementChar(char)}
+            onStartCharPlacement={(char: Character, worldBook?: Record<string, unknown>) => {
+              setPendingPlacementChar(char);
+              setPendingPlacementWorldBook(worldBook ?? null);
+            }}
             onPlacementDone={(placed: Character) => {
               setPendingPlacementChar(null);
+              const importedWorldBook = pendingPlacementWorldBook
+                ? createWorldBookFromSillyTavern(pendingPlacementWorldBook)
+                : null;
+              if (importedWorldBook) {
+                saveWorldBooks([...loadWorldBooks(), importedWorldBook]);
+                const bindingConfig = loadBindingConfig();
+                const binding = getCharacterBinding(bindingConfig, placed.id);
+                const inheritedWorldBookIds = resolveBinding(bindingConfig, placed.id).worldBookIds ?? [];
+                binding.defaults = {
+                  ...binding.defaults,
+                  worldBookIds: [...new Set([...inheritedWorldBookIds, importedWorldBook.id])],
+                };
+                saveBindingConfig(setCharacterBinding(bindingConfig, binding));
+                onNotice(`已放置角色，并绑定世界书「${importedWorldBook.name}」（${importedWorldBook.entries.length} 条目）`);
+              } else {
+                onNotice("已放置角色");
+              }
+              setPendingPlacementWorldBook(null);
               // 新建/导入的角色放进当前打开的卷宗（normalize 默认丢进默认世界）
               if (safeWorldId !== DEFAULT_CHARACTER_WORLD_ID) {
                 moveCharacterToWorld(placed.id, safeWorldId);
@@ -290,7 +322,7 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
                 setWorldGroups(loadCharacterWorldGroups());
               }
             }}
-            onClearPendingPlacement={() => setPendingPlacementChar(null)}
+            onClearPendingPlacement={() => { setPendingPlacementChar(null); setPendingPlacementWorldBook(null); }}
             onNotice={onNotice}
           />
         )}
@@ -539,7 +571,7 @@ function CharListView({
   onSelect: (char: Character, e: React.MouseEvent<HTMLDivElement>) => void;
   onCreate: (polaroidStyle: number) => void;
   pendingPlacementChar: Character | null;
-  onStartCharPlacement: (char: Character) => void;
+  onStartCharPlacement: (char: Character, worldBook?: Record<string, unknown>) => void;
   onPlacementDone: (char: Character) => void;
   onClearPendingPlacement: () => void;
   onNotice: (text: string) => void;
@@ -812,7 +844,6 @@ function CharListView({
         };
         onUpdateChars([...characters, charWithCoords]);
         onPlacementDone(charWithCoords);
-        onNotice("已放置角色");
       } else if (pendingBgType) {
         const newId = `bg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const newItem: CanvasBgItem = {
@@ -972,9 +1003,10 @@ function CharListView({
         const text = await file.text();
         const data = parseCharacterFromJson(text);
         if (!data) return onNotice("解析失败，请检查文件格式");
-        const c = createCharacter(data);
+        const { sillyTavernWorldBook, ...characterData } = data;
+        const c = createCharacter(characterData);
         c.polaroidStyle = styleIdx;
-        onStartCharPlacement(c);
+        onStartCharPlacement(c, sillyTavernWorldBook);
         onNotice("点击画布放置角色");
       } else if (file.type === "image/png" || file.name.endsWith(".png")) {
         const buffer = await file.arrayBuffer();
@@ -989,9 +1021,10 @@ function CharListView({
         if (!avatar && typeof data.avatar === "string" && data.avatar.trim() !== "") {
           avatar = data.avatar;
         }
-        const c = createCharacter({ ...data, avatar });
+        const { sillyTavernWorldBook, ...characterData } = data;
+        const c = createCharacter({ ...characterData, avatar });
         c.polaroidStyle = styleIdx;
-        onStartCharPlacement(c);
+        onStartCharPlacement(c, sillyTavernWorldBook);
         onNotice("点击画布放置角色");
       } else {
         onNotice("请选择 .json 或 .png 文件");

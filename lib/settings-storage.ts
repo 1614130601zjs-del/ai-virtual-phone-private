@@ -489,8 +489,51 @@ export function createWorldBook(name: string): WorldBookConfig {
     };
 }
 
+/**
+ * 将酒馆 character_book 拆成独立世界书。
+ * 支持 V2/V3 的数组 entries 与字典型 entries，并保留尚未被运行时支持的原始配置字段。
+ */
+export function createWorldBookFromSillyTavern(value: unknown): WorldBookConfig | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const source = value as Record<string, unknown>;
+    const book = createWorldBook(
+        typeof source.name === "string" && source.name.trim()
+            ? source.name.trim()
+            : "角色世界书"
+    );
+    book.description = typeof source.description === "string" ? source.description : "";
+
+    const rawEntries = Array.isArray(source.entries)
+        ? source.entries.map((entry, index) => [String(index), entry] as const)
+        : source.entries && typeof source.entries === "object"
+            ? Object.entries(source.entries as Record<string, unknown>)
+            : [];
+
+    book.entries = rawEntries
+        .filter(([, entry]) => Boolean(entry) && typeof entry === "object" && !Array.isArray(entry))
+        .map(([entryId, entry]) => {
+            const normalized = { ...(entry as Record<string, unknown>) };
+            if (normalized.uid === undefined && normalized.id === undefined) normalized.uid = entryId;
+            return parseWorldBookEntry(normalized);
+        });
+
+    // Keep scan settings and extensions intact; never let source metadata replace local identity.
+    const metadata = { ...source };
+    delete metadata.id;
+    delete metadata.name;
+    delete metadata.description;
+    delete metadata.createdAt;
+    delete metadata.updatedAt;
+    delete metadata.folderId;
+    delete metadata.pinned;
+    delete metadata.sortIndex;
+    delete metadata.entries;
+    return { ...book, ...metadata, entries: book.entries };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function parseWorldBookEntry(e: any): WorldBookEntry {
+    // Keep source-only fields (e.g. secondary keys, selective logic and extensions) for round-trip compatibility.
     // Resolve key: support arrays, strings, and fallback field names
     let key = "";
     if (Array.isArray(e.key)) {
@@ -501,6 +544,7 @@ function parseWorldBookEntry(e: any): WorldBookEntry {
     // Merge disable/disabled/enabled: entry is disabled if disable=true OR enabled=false
     const isDisabled = Boolean(e.disable || e.disabled || false) || (e.enabled === false);
     return {
+        ...e,
         uid: e.uid ? String(e.uid) : String(e.id || generateId("wb-entry")),
         key,
         content: String(e.content ?? ""),
