@@ -380,6 +380,7 @@ export function parseCharacterFromPng(
     system_prompt: sillyTavernCard.systemPrompt,
     post_history_instructions: sillyTavernCard.postHistoryInstructions,
     tags: sillyTavernCard.tags,
+    character_book: sillyTavernCard.characterBook ? JSON.parse(sillyTavernCard.characterBook) : undefined,
   }));
 }
 
