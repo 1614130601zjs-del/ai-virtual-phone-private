@@ -48,12 +48,12 @@ async function supabaseFetch<T>(
   path: string,
   init?: RequestInit,
 ): Promise<{ ok: true; data: T; status: number } | { ok: false; error: string; status: number }> {
-  // 特调只走特调库：mixologyRestFetch 里没有主库 fallback
+  // 特调复用主 Supabase 连接，数据仍隔离在 mixology_* 表
   const result = await mixologyRestFetch<T>(path, init);
   if (!result.ok && isMissingTableError(result.error)) {
     return {
       ok: false,
-      error: "独家特调共享表尚未创建：请先在特调 Supabase 项目的 SQL Editor 执行 docs/mixology-supabase.sql。",
+      error: "独家特调共享表尚未创建：请先在主 Supabase 项目的 SQL Editor 执行 docs/supabase-all-in-one.sql（或 docs/mixology-supabase.sql）。",
       status: result.status,
     };
   }
