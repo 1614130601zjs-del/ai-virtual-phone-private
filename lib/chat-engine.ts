@@ -1955,6 +1955,7 @@ export async function buildChatPromptMessages(
         history: historyForPrompt,
         includeDirectChatEntries: isOfflineMode,
         includeNativeToolHistory: usesNativeActions,
+        worldBookActivationFullHistory: isOfflineMode,
         excludeOfflineSessionId: options?.excludeOfflineSessionId,
         promptTimestampOptions,
         userName: userMacroName,
