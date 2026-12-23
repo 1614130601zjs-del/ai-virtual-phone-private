@@ -1007,6 +1007,8 @@ export function prepareShortTermContext(
         /** 分应用截断量按哪个应用算。默认就是 appId；只有少数功能（比如阅读批注
          *  借用 chat 的装配方式）需要和装配用的 appId 分开。 */
         budgetAppId?: string;
+        /** 线下长文模式：世界书激活扫描完整聊天历史，不受最近 10 条限制。 */
+        worldBookActivationFullHistory?: boolean;
     },
 ): {
     recentBlocks: RecentBlock[];
@@ -1026,13 +1028,19 @@ export function prepareShortTermContext(
     const memConfig = loadMemoryConfig();
     timeline = filterTimelineByAllowedSources(timeline, memConfig.shortTermAllowedSources);
 
-    // Activation context: full timeline for keyword matching (not truncated)
-    const wbActivationContext = timeline.slice(-10).map(e => e.content).join("\n");
-    const budget = resolveShortTermTokenBudget(memConfig, options?.budgetAppId ?? appId);
-    const currentTag = getFeatureTag(appId);
     const history = options?.history?.length
         ? options.history
         : (options?.chatAsHistory ? loadDirectChatHistoryForPrompt(characterId) : []);
+    // World-book activation is local matching, not prompt-token injection. Offline long-form
+    // chats scan the full available history so older story facts can reactivate their entries.
+    const wbActivationContext = options?.worldBookActivationFullHistory
+        ? [
+            ...timeline.map(e => e.content),
+            ...history.filter(msg => msg.mediaType !== "tool_notice").map(msg => msg.content),
+        ].join("\n")
+        : timeline.slice(-10).map(e => e.content).join("\n");
+    const budget = resolveShortTermTokenBudget(memConfig, options?.budgetAppId ?? appId);
+    const currentTag = getFeatureTag(appId);
     const characterName = loadCharacters().find(c => c.id === characterId)?.name ?? "角色";
     // 拿到了私聊历史才切换表示方式：一条都没读到（没有会话、存储还没 hydrate）时保持
     // 原样走时间线事件，否则会既跳过事件又没有历史可放，把聊天上下文整段弄丢。
