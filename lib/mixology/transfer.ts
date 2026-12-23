@@ -306,6 +306,7 @@ function sillyTavernCardToMixMaterial(card: SillyTavernCard, cover?: string): Mi
         card.systemPrompt ? "系统提示词：\n" + card.systemPrompt : "",
         card.postHistoryInstructions ? "历史消息指令：\n" + card.postHistoryInstructions : "",
         card.creatorNotes ? "作者备注：\n" + card.creatorNotes : "",
+        card.characterBook ? "角色世界书（原始结构）：\n" + card.characterBook : "",
     ].filter(Boolean).join("\n\n");
     const meta = [card.creator ? "作者：" + card.creator : "", card.characterVersion ? "版本：" + card.characterVersion : ""].filter(Boolean).join("\n");
     return {
