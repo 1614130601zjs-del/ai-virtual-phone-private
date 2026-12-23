@@ -18,6 +18,7 @@ import { normalizePartCondition } from "./hall-parts";
 import { getMixMaterial, isMixBuiltinId, loadMixRecipes, MIX_CABINET_UPDATED_EVENT, saveMixMaterial, saveMixRecipe, withKeptMixCover } from "./storage";
 import { normalizeMixCardProfile } from "./card-freeform";
 import { stripMixWorldbookLink } from "./library-import";
+import { parseSillyTavernCard, readSillyTavernCardFromPng, type SillyTavernCard } from "../sillytavern-card";
 
 const FILE_MARK = "float-mixology-material";
 const FILE_VERSION = 1;
@@ -143,8 +144,13 @@ export function parseMixMaterialsFromPng(buffer: ArrayBuffer): MixMaterial[] {
         }
         return parseMixMaterialsFromJson(json);
     }
+    const sillyTavernCard = readSillyTavernCardFromPng(buffer);
+    if (sillyTavernCard) {
+        const base64 = btoa(String.fromCharCode(...u8));
+        return [sillyTavernCardToMixMaterial(sillyTavernCard, "data:image/png;base64," + base64)];
+    }
     if (THIRD_PARTY_PNG_KEYWORDS.some((kw) => chunks.has(kw))) {
-        throw new Error("不支持第三方角色卡格式。");
+        throw new Error("酒馆卡数据无法识别，请确认是标准 V2/V3 角色卡 PNG。");
     }
     throw new Error("这张 PNG 里没有特调卡数据。");
 }
@@ -264,6 +270,56 @@ function repairJsonText(text: string): string | null {
     return out;
 }
 
+function parseSillyTavernExamples(raw: string): { role: "user" | "char"; text: string }[] {
+    const blocks = raw.split(/<START>/i).map((part) => part.trim()).filter(Boolean);
+    const result: { role: "user" | "char"; text: string }[] = [];
+    for (const block of blocks) {
+        const lines = block.split(/\r?\n/);
+        let current: { role: "user" | "char"; text: string } | null = null;
+        for (const line of lines) {
+            const match = line.match(/^\s*(user|char|assistant)\s*:\s*(.*)$/i);
+            if (match) {
+                if (current?.text.trim()) result.push(current);
+                current = { role: match[1].toLowerCase() === "user" ? "user" : "char", text: match[2] };
+            } else if (current) {
+                current.text += "\n" + line;
+            }
+        }
+        if (current?.text.trim()) result.push(current);
+    }
+    return result.length ? result : (raw.trim() ? [{ role: "char", text: raw.trim() }] : []);
+}
+
+function sillyTavernCardToMixMaterial(card: SillyTavernCard, cover?: string): MixCharacterCard {
+    const now = Date.now();
+    const openings = [card.firstMessage, ...card.alternateGreetings].map((item) => item.trim()).filter(Boolean);
+    const extra = [
+        card.systemPrompt ? "系统提示词：\n" + card.systemPrompt : "",
+        card.postHistoryInstructions ? "历史消息指令：\n" + card.postHistoryInstructions : "",
+        card.creatorNotes ? "作者备注：\n" + card.creatorNotes : "",
+    ].filter(Boolean).join("\n\n");
+    const meta = [card.creator ? "作者：" + card.creator : "", card.characterVersion ? "版本：" + card.characterVersion : ""].filter(Boolean).join("\n");
+    return {
+        id: createMixId("mixmat"),
+        kind: "character",
+        name: card.name,
+        charName: card.name,
+        hook: card.creatorNotes.trim().slice(0, 160) || undefined,
+        author: card.creator || undefined,
+        tags: card.tags,
+        cover,
+        baseInfo: meta || undefined,
+        personality: card.personality || undefined,
+        background: card.description || undefined,
+        plot: card.scenario || undefined,
+        openings: openings.length ? openings : ["（未设置开场白，可在编辑器中补充）"],
+        examples: parseSillyTavernExamples(card.exampleDialogue),
+        extra: extra || undefined,
+        createdAt: now,
+        updatedAt: now,
+    };
+}
+
 /**
  * 解析导入的 JSON 文本。
  * 兼容三种写法：本工具导出的带壳文件、裸材料对象、以及一次多件的数组。
@@ -281,6 +337,9 @@ export function parseMixMaterialsFromJson(text: string): MixMaterial[] {
             throw new Error("这不是一个有效的 JSON 文件。");
         }
     }
+
+    const sillyTavernCard = parseSillyTavernCard(parsed);
+    if (sillyTavernCard) return [sillyTavernCardToMixMaterial(sillyTavernCard)];
 
     const candidates: unknown[] = [];
     const collect = (value: unknown) => {
