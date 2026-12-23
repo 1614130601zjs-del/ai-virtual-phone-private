@@ -388,6 +388,12 @@ export function parseCharacterFromPng(
     post_history_instructions: sillyTavernCard.postHistoryInstructions,
     tags: sillyTavernCard.tags,
     character_book: sillyTavernCard.characterBook ?? undefined,
+    // PNG 的 chara/ccv3 兜底解析也必须把扩展正则传回统一导入器。
+    // 否则 parseSillyTavernCard 已经读到 regex_scripts，重组 JSON 时却丢失，
+    // 最终角色能导入、世界书能导入，但正则组永远不会创建。
+    extensions: sillyTavernCard.regexScripts.length
+      ? { regex_scripts: sillyTavernCard.regexScripts }
+      : undefined,
   }));
 }
 
