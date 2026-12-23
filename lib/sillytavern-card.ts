@@ -51,10 +51,13 @@ export function parseSillyTavernCard(value: unknown): SillyTavernCard | null {
   const alternateGreetings = Array.isArray(data.alternate_greetings)
     ? data.alternate_greetings.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
     : [];
-  const extensionsValue = data.extensions ?? root.extensions;
-  const extensions = extensionsValue && typeof extensionsValue === "object" && !Array.isArray(extensionsValue)
-    ? extensionsValue as Record<string, unknown>
+  const rootExtensions = root.extensions && typeof root.extensions === "object" && !Array.isArray(root.extensions)
+    ? root.extensions as Record<string, unknown>
     : {};
+  const dataExtensions = data.extensions && typeof data.extensions === "object" && !Array.isArray(data.extensions)
+    ? data.extensions as Record<string, unknown>
+    : {};
+  const extensions = { ...rootExtensions, ...dataExtensions };
   let rawRegexScripts: unknown = extensions.regex_scripts ?? extensions.regexScripts;
   if (typeof rawRegexScripts === "string") {
     try { rawRegexScripts = JSON.parse(rawRegexScripts); } catch { rawRegexScripts = null; }
