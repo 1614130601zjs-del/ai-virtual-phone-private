@@ -59,7 +59,6 @@ import { normalizeTimeZone } from "@/lib/character-time";
 import { removeCharacterChatReferences } from "@/lib/character-chat-cleanup";
 import {
   createWorldBookFromSillyTavern,
-  createRegexGroup,
   parseRegexFromJson,
   loadRegexes,
   saveRegexes,
