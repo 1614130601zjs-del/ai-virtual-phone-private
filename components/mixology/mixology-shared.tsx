@@ -16,7 +16,7 @@ import {
     ReceiptText,
     ScrollText,
     Sparkles,
-    UserRound, ListChecks, Minus, Plus } from "lucide-react";
+    UserRound, Check, ListChecks, Minus, Plus } from "lucide-react";
 import type { MixCharacterCard, MixMaterial, MixMaterialKind } from "@/lib/mixology/types";
 import { isMixCardFreeform } from "@/lib/mixology/card-freeform";
 import { findMixConnector } from "@/lib/mixology/storage";
@@ -24,6 +24,7 @@ import { MIX_KIND_LABELS, MIX_PANEL_DEFAULT_LAYOUT, mixEncoreRenderHtml, mixKind
 import { applyMixMacros, MIX_DEFAULT_USER_NAME } from "@/lib/mixology/assembler";
 import { MixPreviewInline } from "./mixology-preview";
 import { MixRichText } from "./rich-text";
+import { useMixLongPress } from "./use-long-press";
 
 const KIND_ICONS: Record<MixMaterialKind, typeof UserRound> = {
     character: UserRound,
@@ -125,7 +126,10 @@ export function MatCard({
     badge,
     author,
     stats,
+    selected,
+    dimmed,
     onClick,
+    onLongPress,
 }: {
     kind: MixMaterialKind;
     name: string;
@@ -137,8 +141,17 @@ export function MatCard({
     badge?: string;
     author?: string;
     stats?: string;
+    /** 多选中：true / false 画出勾选圈，不传就是平常的卡 */
+    selected?: boolean;
+    /** 多选中选不了的件：压暗，不画勾选圈 */
+    dimmed?: boolean;
     onClick: () => void;
+    onLongPress?: () => void;
 }) {
+    const pressProps = useMixLongPress(onLongPress);
+    const mark = selected === undefined ? null : (
+        <span className="mix-select-mark" aria-hidden="true"><i data-on={selected ? "true" : undefined}>{selected ? <Check size={14} strokeWidth={3} /> : null}</i></span>
+    );
     // 封面加载不出来（云端遗留的旧值、桶里的对象没了）就当没有封面：
     // 退回自动缩样或占位图标。不兜这一下的话，卡面会是一块什么都没有的空白。
     const [coverBroken, setCoverBroken] = useState(false);
@@ -156,7 +169,7 @@ export function MatCard({
     const authorInline = author && (flowCover || liveCover);
     if (mixKindHasCover(kind)) {
         return (
-            <div className="mix-mat-card" data-kind={kind} data-poster="true" data-live={liveCover ? "true" : undefined} data-flow={flowCover ? "true" : undefined} onClick={onClick}>
+            <div className="mix-mat-card" data-kind={kind} data-poster="true" data-live={liveCover ? "true" : undefined} data-flow={flowCover ? "true" : undefined} data-selected={selected ? "true" : undefined} data-dimmed={dimmed ? "true" : undefined} onClick={onClick} {...pressProps}>
                 {shownCover ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img className="mix-mat-cover" src={shownCover} alt={name} onError={() => setCoverBroken(true)} />
@@ -175,12 +188,13 @@ export function MatCard({
                     <TagLine tags={tags} className="mix-poster-tags" />
                     {stats ? <div className="mix-poster-stats">{stats}</div> : null}
                 </div>
+                {mark}
             </div>
         );
     }
 
     return (
-        <div className="mix-mat-row" data-kind={kind} onClick={onClick}>
+        <div className="mix-mat-row" data-kind={kind} data-selected={selected ? "true" : undefined} data-dimmed={dimmed ? "true" : undefined} onClick={onClick} {...pressProps}>
             <div className="mix-mat-row-glyph"><MixKindAvatar kind={kind} avatar={kind === "persona" ? cover : undefined} size={22} avatarSize={44} /></div>
             <div className="mix-mat-info">
                 <div className="mix-mat-name">
@@ -195,6 +209,7 @@ export function MatCard({
                     <div className="mix-mat-author">{[author ? `@${author}` : null, stats].filter(Boolean).join(" · ")}</div>
                 ) : null}
             </div>
+            {mark}
         </div>
     );
 }

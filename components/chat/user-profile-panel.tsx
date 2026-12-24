@@ -40,6 +40,7 @@ import { formatWalletAmount, getWalletBalance, loadWalletState, WALLET_UPDATED_E
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
 import { loadChatHomeNickname, saveChatHomeNickname } from "@/lib/moments-display-name";
 import { ThoughtBubbleIcon } from "./thought-bubble-icon";
+import { ChatDecorPage } from "./chat-decor-page";
 import {
     Loader2,
     Bell,
@@ -62,6 +63,7 @@ import {
     Send,
     X,
     SlidersHorizontal,
+    Sparkles,
     Sticker,
     ThumbsUp,
     Trash2,
@@ -160,6 +162,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
     const [showPluginManager, setShowPluginManager] = useState(false);
     const [showCSSEditor, setShowCSSEditor] = useState(false);
     const [showThoughtPrompts, setShowThoughtPrompts] = useState(false);
+    const [showDecor, setShowDecor] = useState(false);
     const [showMomentsSettings, setShowMomentsSettings] = useState(false);
     const [showWalletPanel, setShowWalletPanel] = useState(false);
     const [identity, setIdentity] = useState<UserIdentity | null>(null);
@@ -281,6 +284,14 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
     }
     if (showThoughtPrompts) {
         return <UserThoughtPromptEditor title={userThoughtLabel(identity?.name)} onBack={() => { setShowThoughtPrompts(false); }} />;
+    }
+    if (showDecor) {
+        return (
+            <ChatDecorPage
+                people={[{ key: "char", name: "TA", avatar: null }, { key: "self", name: "我", avatar: identity?.avatarUrl || null }]}
+                onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowDecor(false); }}
+            />
+        );
     }
     if (showStickerManager) {
         return <StickerManager onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowStickerManager(false); }} />;
@@ -479,6 +490,14 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     {/* 高级工具 */}
                     <div className="mx-4 bg-[var(--c-card)] rounded-2xl px-4 py-1 flex flex-col"
                          style={{ boxShadow: "0 8px 24px rgba(0,0,0,0.025)" }}>
+                        <button className="flex items-center gap-3 py-3.5 w-full border-b border-[color-mix(in_srgb,var(--c-card-border)_20%,transparent)]" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowDecor(true); }}>
+                            <Sparkles size={18} className="text-[var(--c-icon)] opacity-70" strokeWidth={1.25} />
+                            <div className="flex flex-col flex-1 text-left gap-0.5">
+                                <span className="ts-14 font-semibold text-[var(--c-text-title)]">气泡和挂件</span>
+                                <span className="ts-11 text-[var(--c-text)] opacity-70">所有聊天共用，单个聊天里可以另外选</span>
+                            </div>
+                            <ChevronRight size={16} className="text-[var(--c-icon)] opacity-50" />
+                        </button>
                         <button className="flex items-center gap-3 py-3.5 w-full border-b border-[color-mix(in_srgb,var(--c-card-border)_20%,transparent)]" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowThoughtPrompts(true); }}>
                             <ThoughtBubbleIcon size={18} className="text-[var(--c-icon)] opacity-70" strokeWidth={1.25} />
                             <div className="flex flex-col flex-1 text-left gap-0.5">

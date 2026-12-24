@@ -14,6 +14,7 @@ import {
     type ChatSession,
 } from "./chat-storage";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
+import { mergeSessionDecor } from "./chat-decor";
 
 const MERGE_DISMISSED_KEY = "ai_phone_session_merge_dismissed_v1";
 registerKvMigration(MERGE_DISMISSED_KEY);
@@ -136,6 +137,8 @@ export function mergeDuplicateSessionGroup(group: DuplicateSessionGroup): void {
                 ...sourceTurns.map(turn => ({ ...turn, sessionId: target.id })),
             ]);
         }
+        // 会话级气泡/挂件设置先并入保留会话，再清理来源会话的其余状态
+        mergeSessionDecor(source.id, target.id);
         // 剩下的空壳连同散装状态一并清掉
         removeChatSessionCompletely(source.id);
     }

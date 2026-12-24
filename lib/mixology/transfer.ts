@@ -15,7 +15,7 @@ import {
     type MixSlotEntry,
 } from "./types";
 import { normalizePartCondition } from "./hall-parts";
-import { getMixMaterial, isMixBuiltinId, loadMixRecipes, MIX_CABINET_UPDATED_EVENT, saveMixMaterial, saveMixRecipe, withKeptMixCover } from "./storage";
+import { getMixMaterial, isMixBuiltinId, loadMixProfile, loadMixRecipes, MIX_CABINET_UPDATED_EVENT, saveMixMaterial, saveMixRecipe, withKeptMixCover } from "./storage";
 import { normalizeMixCardProfile } from "./card-freeform";
 import { stripMixWorldbookLink } from "./library-import";
 import { parseSillyTavernCard, readSillyTavernCardFromPng, type SillyTavernCard } from "../sillytavern-card";
@@ -38,6 +38,13 @@ function safeFileName(name: string): string {
     // 文件名里不能出现的字符统一换成下划线；中文保留
     const cleaned = name.replace(/[\\/:*?"<>|]/g, "_").trim();
     return cleaned || "material";
+}
+
+/** 导出署名：保留别人作品的原作者；自己的作品使用创作者资料中的笔名。 */
+function withMixSignature<T extends { author?: string }>(item: T): T {
+    const own = typeof item.author === "string" ? item.author.trim() : "";
+    const author = own || loadMixProfile().name;
+    return author ? { ...item, author } : item;
 }
 
 
@@ -209,7 +216,7 @@ async function buildCardImage(card: MixMaterial): Promise<Uint8Array> {
  * 与应用市场、主题包、正则组这些导出保持同一种行为。
  */
 export async function exportMixMaterialPng(material: MixMaterial): Promise<void> {
-    const payload: MixTransferFile = { mark: FILE_MARK, version: FILE_VERSION, material: stripMixWorldbookLink(material) };
+    const payload: MixTransferFile = { mark: FILE_MARK, version: FILE_VERSION, material: withMixSignature(stripMixWorldbookLink(material)) };
     const base64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
     const png = insertPngTextChunk(await buildCardImage(material), PNG_KEYWORD, base64);
     const blob = new Blob([png.buffer as ArrayBuffer], { type: "image/png" });
@@ -218,9 +225,27 @@ export async function exportMixMaterialPng(material: MixMaterial): Promise<void>
 
 /** 导出一件材料为 .json 文件（同上：iOS 走系统分享） */
 export async function exportMixMaterial(material: MixMaterial): Promise<void> {
-    const payload: MixTransferFile = { mark: FILE_MARK, version: FILE_VERSION, material: stripMixWorldbookLink(material) };
+    const payload: MixTransferFile = { mark: FILE_MARK, version: FILE_VERSION, material: withMixSignature(stripMixWorldbookLink(material)) };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     await downloadFile(blob, `${safeFileName(material.name)}.json`);
+}
+
+/** 官方材料与他人导入的作品不进入多选导出。 */
+export function canExportMixMaterial(material: MixMaterial): boolean {
+    return !isMixBuiltinId(material.id) && !material.imported;
+}
+
+/** 多件材料合并为一个 JSON 文件，兼容现有材料数组导入格式。 */
+export async function exportMixMaterials(materials: MixMaterial[], fileName: string): Promise<void> {
+    const list = materials.filter(canExportMixMaterial);
+    if (!list.length) throw new Error("没有可以导出的材料。");
+    const payload: MixTransferFile[] = list.map(({ publishedId: _p, publishedAt: _a, ...rest }) => ({
+        mark: FILE_MARK,
+        version: FILE_VERSION,
+        material: withMixSignature(stripMixWorldbookLink(rest as MixMaterial)),
+    }));
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    await downloadFile(blob, `${safeFileName(fileName)}.json`);
 }
 
 function isMixKind(value: unknown): value is MixMaterialKind {
@@ -448,9 +473,9 @@ export async function exportMixRecipeFile(recipe: MixRecipe): Promise<void> {
         .map((id) => getMixMaterial(id))
         .filter((m): m is MixMaterial => Boolean(m) && !isMixBuiltinId(m!.id))
         // 云端关联是导出者自己的，不随文件走；imported 由导入端按来源重新打
-        .map(({ publishedId: _p, publishedAt: _a, imported: _i, ...rest }) => stripMixWorldbookLink(rest as MixMaterial));
+        .map(({ publishedId: _p, publishedAt: _a, imported: _i, ...rest }) => withMixSignature(stripMixWorldbookLink(rest as MixMaterial)));
     const { publishedId: _p, publishedAt: _a, imported: _i, ...cleanRecipe } = recipe;
-    const payload: MixRecipeTransferFile = { mark: RECIPE_FILE_MARK, version: FILE_VERSION, recipe: cleanRecipe as MixRecipe, materials };
+    const payload: MixRecipeTransferFile = { mark: RECIPE_FILE_MARK, version: FILE_VERSION, recipe: withMixSignature(cleanRecipe as MixRecipe), materials };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     await downloadFile(blob, `${safeFileName(recipe.name)}.配方.json`);
 }
