@@ -709,6 +709,101 @@ export function UserIdentitySettings() {
                 );
             })()}
 
+            {folderNameDialog && (
+                <ContentDialog
+                    title={folderNameDialog.mode === "create" ? "新建文件夹" : "重命名文件夹"}
+                    confirmLabel={folderNameDialog.mode === "create" ? "新建" : "保存"}
+                    cancelLabel="取消"
+                    onConfirm={submitFolderName}
+                    onCancel={() => setFolderNameDialog(null)}
+                >
+                    <input
+                        type="text"
+                        value={folderNameDraft}
+                        maxLength={40}
+                        autoFocus
+                        placeholder="文件夹名称"
+                        onChange={(e) => setFolderNameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                                e.preventDefault();
+                                submitFolderName();
+                            }
+                        }}
+                        className="ui-input w-full"
+                    />
+                </ContentDialog>
+            )}
+
+            {confirmDeleteFolderId && (
+                <ConfirmDialog
+                    title="删除文件夹？"
+                    message="只删文件夹，里面的身份不会删除，会回到未分类。"
+                    icon={AlertCircle}
+                    variant="danger"
+                    confirmLabel="删除文件夹"
+                    cancelLabel="取消"
+                    onConfirm={() => {
+                        removeFolder(confirmDeleteFolderId);
+                        setConfirmDeleteFolderId(null);
+                    }}
+                    onCancel={() => setConfirmDeleteFolderId(null)}
+                />
+            )}
+
+            {moveSelection && currentFolder && (() => {
+                const candidates = identities.filter(i => i.folderId !== currentFolder.id);
+                const folderName = (identity: UserIdentity) => folders.find(f => f.id === identity.folderId)?.name ?? "未分类";
+                return (
+                    <BottomSheet title={`移入「${currentFolder.name}」`} onClose={() => setMoveSelection(null)}>
+                        <div className="flex flex-col gap-2">
+                            {candidates.length === 0 ? (
+                                <div className="menu-desc text-center py-6">没有别的身份可以移进来了</div>
+                            ) : (
+                                <div className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
+                                    {candidates.map(identity => {
+                                        const checked = moveSelection.has(identity.id);
+                                        const note = identity.note?.trim();
+                                        return (
+                                            <button
+                                                key={identity.id}
+                                                type="button"
+                                                className="binding-sheet-option"
+                                                data-selected={checked}
+                                                aria-pressed={checked}
+                                                onClick={() => setMoveSelection(prev => {
+                                                    const next = new Set(prev ?? []);
+                                                    if (next.has(identity.id)) next.delete(identity.id); else next.add(identity.id);
+                                                    return next;
+                                                })}
+                                            >
+                                                <span className="binding-sheet-check">{checked && <Check size={15} />}</span>
+                                                <span className="binding-sheet-option-text">
+                                                    {identity.name || "未命名身份"}
+                                                    {note ? <span className="binding-sheet-option-hint">（{note}）</span> : null}
+                                                </span>
+                                                <span className="binding-sheet-option-meta">{folderName(identity)}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <button
+                                type="button"
+                                className="ui-btn ui-btn-primary w-full"
+                                disabled={moveSelection.size === 0}
+                                onClick={() => {
+                                    moveIdentitiesToFolder(moveSelection, currentFolder.id);
+                                    setMoveSelection(null);
+                                }}
+                            >
+                                <FolderInput size={16} /> 移入{moveSelection.size > 0 ? `（${moveSelection.size}）` : ""}
+                            </button>
+                        </div>
+                    </BottomSheet>
+                );
+            })()}
+
             {confirmDeleteId && (
                 <ConfirmDialog
                     title="确认删除？"
