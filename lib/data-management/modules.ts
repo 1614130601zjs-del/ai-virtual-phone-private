@@ -169,6 +169,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_splash_library_v1",
           "chat-app-custom-css",
           "ai_phone_chat_decor_v1",
+          "ai_phone_avatar_frame_workshop_v1",
           "music-custom-css",
           "calendar-custom-css",
           "resource-hub-custom-css",
