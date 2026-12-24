@@ -371,11 +371,11 @@ export async function previewStoryPromptPayload(
   if (!character) {
     throw new ChatEngineError(`Character not found: ${characterId}`);
   }
-  const { apiConfig, preset, regexes, worldBooks } = resolveStoryConfigs(characterId, options?.bindings);
+  const previewSessionId = history[history.length - 1]?.sessionId;
+  const { apiConfig, preset, regexes, worldBooks } = resolveStoryConfigs(characterId, options?.bindings, previewSessionId);
   const effectiveContextExcludedTags = options?.sessionContextExcludedTags?.trim() || DEFAULT_STORY_CONTEXT_EXCLUDED_TAGS;
   const built = await buildStoryPromptMessages(characterId, history, preset, regexes, worldBooks, effectiveContextExcludedTags);
   // 日历、备忘录、经期是真正发请求时由 llm.request 加进去的，预览也跑一遍才和实际一致
-  const previewSessionId = history[history.length - 1]?.sessionId;
   const hooked = await applyLlmRequestHooksForPreview(preset, built, "story", {
     characterId,
     appTags: storyAppTags(options?.extra),
