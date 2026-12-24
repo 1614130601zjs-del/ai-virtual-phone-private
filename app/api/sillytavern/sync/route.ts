@@ -25,8 +25,8 @@ export async function POST(request: Request) {
     const connection = found.ok ? found.data[0] : null;
     if (!connection) return NextResponse.json({ ok: false, error: "connection_revoked_or_unknown" }, { status: 401 });
 
-    const body = await request.json() as { protocol?: string; protocolVersion?: number; action?: string; records?: IncomingRecord[] };
-    if (body.protocol !== "float-sillytavern-bridge" || body.protocolVersion !== 1 || body.action !== "sync.push" || !Array.isArray(body.records)) {
+    const body = await request.json() as { protocol?: string; protocolVersion?: number; action?: string; connectionId?: string; records?: IncomingRecord[] };
+    if (body.protocol !== "float-sillytavern-bridge" || body.protocolVersion !== 1 || body.action !== "sync.push" || body.connectionId !== connection.id || !Array.isArray(body.records)) {
       return NextResponse.json({ ok: false, error: "invalid_sync_envelope" }, { status: 400 });
     }
     if (body.records.length > 100) return NextResponse.json({ ok: false, error: "batch_limit_exceeded" }, { status: 413 });
