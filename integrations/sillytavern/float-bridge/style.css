@@ -1,0 +1,3 @@
+#float-bridge-settings .inline-drawer-content { display: flex; flex-direction: column; gap: 8px; }
+#float-bridge-settings #float-bridge-status { display: block; margin-top: 8px; opacity: .8; }
+#float-bridge-settings #float-bridge-status.error { color: var(--warning); }
