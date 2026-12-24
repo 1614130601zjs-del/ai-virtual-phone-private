@@ -26,7 +26,7 @@ function readConnection(): SavedConnection {
 function readSchedule(): Schedule {
     try {
         const value = JSON.parse(localStorage.getItem(SCHEDULE_KEY) || "{}") as Partial<Schedule>;
-        return { enabled: Boolean(value.enabled), intervalHours: Number(value.intervalHours) || 6, lastSuccess: value.lastSuccess };
+        return { enabled: Boolean(value.enabled), intervalHours: typeof value.intervalHours === "number" && Number.isFinite(value.intervalHours) ? value.intervalHours : 6, lastSuccess: value.lastSuccess };
     } catch { return { enabled: false, intervalHours: 6 }; }
 }
 function formatBytes(bytes: number): string {
