@@ -3,7 +3,7 @@ import { importSource } from "../data-management/idb";
 import type { DataModuleId, ModulePayload } from "../data-management/types";
 import { sha256TextHex } from "../sha256-stream";
 
-export type GithubBackupConfig = { repository: string; branch: string; token: string };
+export type GithubBackupConfig = { repository: string; branch: string; token: string; encryptionPassword: string };
 export type GithubBackupProgress = { percent: number; detail: string; uploadedBytes: number; totalBytes: number };
 export type GithubBackupManifest = {
   format: "float-github-backup";
@@ -75,6 +75,28 @@ async function writeFile(config: GithubBackupConfig, path: string, blob: Blob, m
   if (!response.ok) throw await apiError(response);
   return true;
 }
+async function encryptBlob(blob: Blob, password: string): Promise<Blob> {
+  if (!password || password.length < 10) throw new Error("加密密码至少需要 10 个字符。");
+  if (!globalThis.crypto?.subtle) throw new Error("当前浏览器不支持安全加密。");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, await blob.arrayBuffer()));
+  return new Blob([new Uint8Array([1]), salt, iv, encrypted], { type: "application/octet-stream" });
+}
+async function decryptBlob(blob: Blob, password: string): Promise<Blob> {
+  if (!password) throw new Error("请先输入备份加密密码。");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (bytes.length < 30 || bytes[0] !== 1) throw new Error("备份加密格式无效或版本不受支持。");
+  const salt = bytes.slice(1, 17); const iv = bytes.slice(17, 29); const ciphertext = bytes.slice(29);
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    return new Blob([plain]);
+  } catch { throw new Error("解密失败：密码错误，或备份文件已损坏。"); }
+}
 function splitBlob(blob: Blob): Blob[] {
   const parts: Blob[] = [];
   for (let offset = 0; offset < blob.size; offset += MAX_PART_BYTES) parts.push(blob.slice(offset, offset + MAX_PART_BYTES));
@@ -85,6 +107,7 @@ export async function runGithubBackup(
   config: GithubBackupConfig,
   onProgress: (progress: GithubBackupProgress) => void = () => {},
 ): Promise<GithubBackupManifest> {
+  if (!config.encryptionPassword) throw new Error("请先输入备份加密密码。");
   const modules = getBackupModules();
   const totalSources = Math.max(1, modules.reduce((sum, module) => sum + module.sources.length, 0));
   const manifestModules: GithubBackupManifest["modules"] = [];
@@ -111,10 +134,11 @@ export async function runGithubBackup(
       const rawBytes = new Blob([json]).size;
       onProgress({ percent: base + 8 / totalSources, detail: `压缩 ${module.label} · ${sourceLabel}…`, uploadedBytes, totalBytes });
       const compressed = await gzip(json);
-      const slices = splitBlob(compressed);
+      const encrypted = await encryptBlob(compressed, config.encryptionPassword);
+      const slices = splitBlob(encrypted);
       const parts: string[] = [];
       for (let partIndex = 0; partIndex < slices.length; partIndex += 1) {
-        const path = `data/${hash}.${partIndex}.gz`;
+        const path = `data/${hash}.${partIndex}.enc`;
         onProgress({ percent: base + 12 / totalSources + (72 / totalSources) * ((partIndex + 0.2) / slices.length), detail: `上传 ${module.label} · 分片 ${partIndex + 1}/${slices.length}`, uploadedBytes, totalBytes });
         const didUpload = await writeFile(config, path, slices[partIndex], `backup: upload ${module.id} source ${sourceIndex + 1}`);
         if (didUpload) uploadedBytes += slices[partIndex].size;
@@ -140,26 +164,30 @@ export async function runGithubBackup(
     modules: moduleStats,
   };
   const stamp = manifest.createdAt.replace(/[:.]/g, "-");
-  const manifestBlob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
-  await writeFile(config, `manifests/${stamp}.json`, manifestBlob, "backup: write manifest");
+  const manifestPlain = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
+  const manifestBlob = await encryptBlob(manifestPlain, config.encryptionPassword);
+  await writeFile(config, `manifests/${stamp}.json.enc`, manifestBlob, "backup: write encrypted manifest");
   onProgress({ percent: 100, detail: "备份完成", uploadedBytes, totalBytes });
   return manifest;
 }
 
 export type GithubBackupListItem = { path: string; manifest: GithubBackupManifest };
 export async function listGithubBackups(config: GithubBackupConfig): Promise<GithubBackupListItem[]> {
+  if (!config.encryptionPassword) throw new Error("请先输入备份加密密码。");
   const url = `${API}/repos/${config.repository}/contents/manifests?ref=${encodeURIComponent(config.branch)}`;
   const response = await fetch(url, { headers: headers(config.token), cache: "no-store" });
   if (response.status === 404) return [];
   if (!response.ok) throw await apiError(response);
   const entries = await response.json() as Array<{ name: string; type: string; path: string }>;
-  const files = entries.filter(item => item.type === "file" && item.name.endsWith(".json")).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 30);
+  const files = entries.filter(item => item.type === "file" && item.name.endsWith(".json.enc")).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 30);
   const result: GithubBackupListItem[] = [];
   for (const entry of files) {
     const file = await readFile(config, entry.path);
     if (!file) continue;
     try {
-      const manifest = JSON.parse(new TextDecoder().decode(fromBase64(file.content))) as GithubBackupManifest;
+      const encrypted = new Blob([fromBase64(file.content)]);
+      const plain = await decryptBlob(encrypted, config.encryptionPassword);
+      const manifest = JSON.parse(await plain.text()) as GithubBackupManifest;
       if (manifest.format === "float-github-backup" && manifest.version === 1 && Array.isArray(manifest.modules)) result.push({ path: entry.path, manifest });
     } catch { /* ignore malformed manifest */ }
   }
@@ -171,6 +199,7 @@ export async function restoreGithubBackup(
   item: GithubBackupListItem,
   onProgress: (progress: GithubBackupProgress) => void = () => {},
 ): Promise<{ added: number; skipped: number; overwritten: number; errors: string[] }> {
+  if (!config.encryptionPassword) throw new Error("请先输入备份加密密码。");
   const sources = item.manifest.modules.flatMap(module => module.sources.map(source => ({ moduleId: module.id, moduleLabel: module.label, source })));
   const total = Math.max(1, sources.length);
   const result = { added: 0, skipped: 0, overwritten: 0, errors: [] as string[] };
@@ -184,7 +213,8 @@ export async function restoreGithubBackup(
         if (!file) throw new Error(`云端文件缺失：${path}`);
         blobs.push(new Blob([fromBase64(file.content)]));
       }
-      const compressed = new Blob(blobs);
+      const encrypted = new Blob(blobs);
+      const compressed = await decryptBlob(encrypted, config.encryptionPassword);
       const json = await gunzip(compressed);
       if (await sha256TextHex(json) !== entry.source.hash) throw new Error("完整性校验失败");
       const payload = JSON.parse(json) as ModulePayload;
