@@ -42,11 +42,69 @@ function formatDate(value?: string): string {
     return Number.isNaN(date.getTime()) ? "时间未知" : date.toLocaleString();
 }
 
+const DEVICE_SECRET_DB = "float-device-secrets";
+const DEVICE_SECRET_STORE = "secrets";
+const DEVICE_SECRET_KEY = "github-backup-encryption-password";
+function openDeviceSecretDb(): Promise<IDBDatabase> {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DEVICE_SECRET_DB, 1);
+        request.onupgradeneeded = () => {
+            if (!request.result.objectStoreNames.contains(DEVICE_SECRET_STORE)) request.result.createObjectStore(DEVICE_SECRET_STORE);
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("无法打开本机安全存储。"));
+    });
+}
+async function saveDevicePassword(password: string): Promise<void> {
+    const db = await openDeviceSecretDb();
+    try {
+        const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(password));
+        await new Promise<void>((resolve, reject) => {
+            const tx = db.transaction(DEVICE_SECRET_STORE, "readwrite");
+            const store = tx.objectStore(DEVICE_SECRET_STORE);
+            store.put({ key, iv: Array.from(iv), encrypted: Array.from(new Uint8Array(encrypted)) }, DEVICE_SECRET_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error || new Error("保存本机密码失败。"));
+            tx.onabort = () => reject(tx.error || new Error("保存本机密码失败。"));
+        });
+    } finally { db.close(); }
+}
+async function loadDevicePassword(): Promise<string | null> {
+    const db = await openDeviceSecretDb();
+    try {
+        const record = await new Promise<{ key: CryptoKey; iv: number[]; encrypted: number[] } | undefined>((resolve, reject) => {
+            const tx = db.transaction(DEVICE_SECRET_STORE, "readonly");
+            const request = tx.objectStore(DEVICE_SECRET_STORE).get(DEVICE_SECRET_KEY);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error || new Error("读取本机密码失败。"));
+        });
+        if (!record) return null;
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(record.iv) }, record.key, new Uint8Array(record.encrypted));
+        return new TextDecoder().decode(plain);
+    } finally { db.close(); }
+}
+async function clearDevicePassword(): Promise<void> {
+    const db = await openDeviceSecretDb();
+    try {
+        await new Promise<void>((resolve, reject) => {
+            const tx = db.transaction(DEVICE_SECRET_STORE, "readwrite");
+            tx.objectStore(DEVICE_SECRET_STORE).delete(DEVICE_SECRET_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error || new Error("清除本机密码失败。"));
+            tx.onabort = () => reject(tx.error || new Error("清除本机密码失败。"));
+        });
+    } finally { db.close(); }
+}
+
 export function GithubBackupSettings() {
     const [repository, setRepository] = useState("");
     const [branch, setBranch] = useState("main");
     const [token, setToken] = useState("");
     const [encryptionPassword, setEncryptionPassword] = useState("");
+    const [rememberOnDevice, setRememberOnDevice] = useState(false);
+    const [deviceSecretReady, setDeviceSecretReady] = useState(false);
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<Status | null>(null);
     const [showToken, setShowToken] = useState(false);
@@ -61,6 +119,31 @@ export function GithubBackupSettings() {
         setRepository(saved.repository); setBranch(saved.branch); setToken(saved.token);
         setSchedule(readSchedule());
     }, []);
+
+    useEffect(() => {
+        let active = true;
+        void loadDevicePassword().then(password => {
+            if (!active) return;
+            if (password) {
+                setEncryptionPassword(password);
+                setRememberOnDevice(true);
+            }
+        }).catch(error => {
+            if (active) setStatus({ kind: "error", message: "读取本机记住的密码失败。", detail: error instanceof Error ? error.message : String(error) });
+        }).finally(() => {
+            if (active) setDeviceSecretReady(true);
+        });
+        return () => { active = false; };
+    }, []);
+
+    useEffect(() => {
+        if (!deviceSecretReady) return;
+        if (rememberOnDevice && encryptionPassword) {
+            void saveDevicePassword(encryptionPassword).catch(error => setStatus({ kind: "error", message: "无法在此设备保存加密密码。", detail: error instanceof Error ? error.message : String(error) }));
+        } else if (!rememberOnDevice) {
+            void clearDevicePassword().catch(error => setStatus({ kind: "error", message: "清除本机密码失败。", detail: error instanceof Error ? error.message : String(error) }));
+        }
+    }, [deviceSecretReady, rememberOnDevice, encryptionPassword]);
 
     const currentConfig = useCallback(() => ({
         repository: repository.trim(),
@@ -172,8 +255,10 @@ export function GithubBackupSettings() {
                 <label className="flex flex-col gap-1 ts-12"><span>仓库地址</span><input className="ui-input" value={repository} onChange={event => setRepository(event.target.value)} placeholder="username/float-backup" autoCapitalize="none" autoCorrect="off" /></label>
                 <label className="flex flex-col gap-1 ts-12"><span>分支</span><input className="ui-input" value={branch} onChange={event => setBranch(event.target.value)} placeholder="main" autoCapitalize="none" autoCorrect="off" /></label>
                 <label className="flex flex-col gap-1 ts-12"><span>GitHub Token</span><div className="flex gap-2"><input className="ui-input min-w-0 flex-1" type={showToken ? "text" : "password"} value={token} onChange={event => setToken(event.target.value)} placeholder="github_pat_..." autoComplete="off" autoCapitalize="none" /><button type="button" className="ui-btn ui-btn-outline px-3" onClick={() => setShowToken(value => !value)}>{showToken ? "隐藏" : "显示"}</button></div></label>
-                <label className="flex flex-col gap-1 ts-12"><span>备份加密密码（至少 10 个字符）</span><input className="ui-input" type="password" value={encryptionPassword} onChange={event => setEncryptionPassword(event.target.value)} placeholder="只在当前页面内存中使用" autoComplete="new-password" /></label>
-                <div className="rounded-xl p-3 text-xs" style={{ background: "var(--c-surface-2)", color: "var(--c-text-secondary, var(--c-text-muted))" }}>备份内容使用 AES-256-GCM 加密后才上传。密码不会保存或发送到服务器；刷新页面后需重新输入。忘记密码将无法恢复备份。</div>
+                <label className="flex flex-col gap-1 ts-12"><span>备份加密密码（至少 10 个字符）</span><input className="ui-input" type="password" value={encryptionPassword} onChange={event => setEncryptionPassword(event.target.value)} placeholder="输入备份加密密码" autoComplete="new-password" /></label>
+                <label className="flex items-center justify-between gap-3 ts-13"><span>记住此设备</span><input type="checkbox" checked={rememberOnDevice} onChange={event => setRememberOnDevice(event.target.checked)} /></label>
+                {rememberOnDevice && <button type="button" className="ui-btn ui-btn-ghost self-start" onClick={() => { setRememberOnDevice(false); setEncryptionPassword(""); void clearDevicePassword(); }}>忘记此设备</button>}
+                <div className="rounded-xl p-3 text-xs" style={{ background: "var(--c-surface-2)", color: "var(--c-text-secondary, var(--c-text-muted))" }}>开启后，密码会加密保存在当前浏览器的本机存储中，刷新或重新打开 Float 无需重复输入。其他设备不会同步这份密码；清除浏览器站点数据也会移除它。关闭选项或点击「忘记此设备」即可清除。</div>
                 <div className="rounded-xl p-3 text-xs" style={{ background: "var(--c-surface-2)", color: "var(--c-text-secondary, var(--c-text-muted))" }}>Token 只保存在当前设备浏览器本地存储中，不会发送到 Float 服务器。请只授权目标私有仓库的 Contents: Read and write。</div>
                 <div className="flex flex-wrap gap-2">
                     <button type="button" className="ui-btn ui-btn-primary flex-1" disabled={busy} onClick={() => void testConnection()}>{busy ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}{busy ? "处理中…" : "测试仓库连接"}</button>
