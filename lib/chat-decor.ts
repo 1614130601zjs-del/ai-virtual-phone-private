@@ -181,6 +181,24 @@ export function setSessionDecor(sessionId: string, personKey: string, slot: Deco
 }
 
 /** 聊天删掉时把它单独选的也去掉 */
+/** 合并重复聊天时迁移来源会话的单独装饰；目标会话已有设置时以目标为准。 */
+export function mergeSessionDecor(sourceSessionId: string, targetSessionId: string): void {
+    if (!sourceSessionId || !targetSessionId || sourceSessionId === targetSessionId) return;
+    const state = loadChatDecor();
+    const source = state.sessions[sourceSessionId];
+    if (!source) return;
+
+    const target = state.sessions[targetSessionId] ?? {};
+    const merged: Record<string, DecorPick> = { ...source };
+    for (const [personKey, pick] of Object.entries(target)) {
+        merged[personKey] = { ...source[personKey], ...pick };
+    }
+
+    const sessions = { ...state.sessions, [targetSessionId]: merged };
+    delete sessions[sourceSessionId];
+    saveChatDecor({ ...state, sessions });
+}
+
 export function removeSessionDecor(sessionId: string): void {
     const state = loadChatDecor();
     if (!state.sessions[sessionId]) return;
