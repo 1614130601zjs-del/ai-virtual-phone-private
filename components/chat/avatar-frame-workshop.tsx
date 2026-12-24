@@ -179,7 +179,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
   const customCss = frame.mode === "css" ? cssForFrame(frame.css, "." + scopeClass) : "";
   return (
     <div className={"avf-root " + scopeClass} style={{ position: "relative", display: "inline-flex", overflow: "visible", isolation: "isolate" }}>
-      {children}
+      <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
       {frame.mode === "preset" && frame.preset !== "none" && (
         <span aria-hidden="true" className={`avf-decoration avf-${frame.preset}`} style={{ position: "absolute", pointerEvents: "none", zIndex: frame.layer === "back" ? 0 : 4, opacity: frame.opacity / 100 }} />
       )}
