@@ -1,0 +1,205 @@
+import { buildSingleSourcePayload, getBackupModules } from "../data-management/backup";
+import { importSource } from "../data-management/idb";
+import type { DataModuleId, ModulePayload } from "../data-management/types";
+import { sha256TextHex } from "../sha256-stream";
+
+export type GithubBackupConfig = { repository: string; branch: string; token: string };
+export type GithubBackupProgress = { percent: number; detail: string; uploadedBytes: number; totalBytes: number };
+export type GithubBackupManifest = {
+  format: "float-github-backup";
+  version: 1;
+  createdAt: string;
+  totalBytes: number;
+  totalRecords: number;
+  modules: Array<{
+    id: DataModuleId;
+    label: string;
+    records: number;
+    bytes: number;
+    sources: Array<{ index: number; label: string; records: number; bytes: number; hash: string; parts: string[] }>;
+  }>;
+};
+
+const API = "https://api.github.com";
+const MAX_PART_BYTES = 32 * 1024 * 1024;
+
+function headers(token: string): HeadersInit {
+  return { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" };
+}
+function fileUrl(config: GithubBackupConfig, path: string): string {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return `${API}/repos/${config.repository}/contents/${encoded}?ref=${encodeURIComponent(config.branch)}`;
+}
+async function apiError(response: Response): Promise<Error> {
+  const data = await response.json().catch(() => ({})) as { message?: string };
+  return new Error(data.message || `GitHub HTTP ${response.status}`);
+}
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const size = 0x8000;
+  for (let i = 0; i < bytes.length; i += size) binary += String.fromCharCode(...bytes.subarray(i, i + size));
+  return btoa(binary);
+}
+function fromBase64(value: string): Uint8Array {
+  const binary = atob(value.replace(/\s/g, ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+async function gzip(text: string): Promise<Blob> {
+  const blob = new Blob([text], { type: "application/json" });
+  if (typeof CompressionStream === "undefined") return blob;
+  return new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+}
+async function gunzip(blob: Blob): Promise<string> {
+  if (typeof DecompressionStream === "undefined") return blob.text();
+  return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+async function readFile(config: GithubBackupConfig, path: string): Promise<{ content: string; sha: string } | null> {
+  const response = await fetch(fileUrl(config, path), { headers: headers(config.token), cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw await apiError(response);
+  const data = await response.json() as { content?: string; sha?: string; encoding?: string };
+  if (data.encoding !== "base64" || typeof data.content !== "string" || !data.sha) throw new Error(`无法读取备份文件：${path}`);
+  return { content: data.content, sha: data.sha };
+}
+async function writeFile(config: GithubBackupConfig, path: string, blob: Blob, message: string): Promise<boolean> {
+  const existing = await readFile(config, path);
+  if (existing) return false;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const response = await fetch(fileUrl(config, path), {
+    method: "PUT",
+    headers: { ...headers(config.token), "Content-Type": "application/json" },
+    body: JSON.stringify({ message, content: toBase64(bytes), branch: config.branch }),
+  });
+  if (!response.ok) throw await apiError(response);
+  return true;
+}
+function splitBlob(blob: Blob): Blob[] {
+  const parts: Blob[] = [];
+  for (let offset = 0; offset < blob.size; offset += MAX_PART_BYTES) parts.push(blob.slice(offset, offset + MAX_PART_BYTES));
+  return parts.length ? parts : [new Blob([])];
+}
+
+export async function runGithubBackup(
+  config: GithubBackupConfig,
+  onProgress: (progress: GithubBackupProgress) => void = () => {},
+): Promise<GithubBackupManifest> {
+  const modules = getBackupModules();
+  const totalSources = Math.max(1, modules.reduce((sum, module) => sum + module.sources.length, 0));
+  const manifestModules: GithubBackupManifest["modules"] = [];
+  let totalBytes = 0;
+  let totalRecords = 0;
+  let doneSources = 0;
+  let uploadedBytes = 0;
+
+  onProgress({ percent: 1, detail: "准备 GitHub 仓库…", uploadedBytes, totalBytes: 0 });
+  const moduleStats: Array<{ id: DataModuleId; label: string; records: number; bytes: number; sources: GithubBackupManifest["modules"][number]["sources"] }> = [];
+
+  for (const module of modules) {
+    const sources: GithubBackupManifest["modules"][number]["sources"] = [];
+    let moduleRecords = 0;
+    let moduleBytes = 0;
+    for (let sourceIndex = 0; sourceIndex < module.sources.length; sourceIndex += 1) {
+      const sourceLabel = module.sources[sourceIndex].label ?? `数据源 ${sourceIndex + 1}`;
+      const base = 3 + (doneSources / totalSources) * 90;
+      onProgress({ percent: base, detail: `读取 ${module.label} · ${sourceLabel}…`, uploadedBytes, totalBytes });
+      const built = await buildSingleSourcePayload(module, sourceIndex, { excludeMedia: true });
+      if (built.warnings.length) throw new Error(built.warnings.join("；"));
+      const json = JSON.stringify(built.payload);
+      const hash = await sha256TextHex(json);
+      const rawBytes = new Blob([json]).size;
+      onProgress({ percent: base + 8 / totalSources, detail: `压缩 ${module.label} · ${sourceLabel}…`, uploadedBytes, totalBytes });
+      const compressed = await gzip(json);
+      const slices = splitBlob(compressed);
+      const parts: string[] = [];
+      for (let partIndex = 0; partIndex < slices.length; partIndex += 1) {
+        const path = `data/${hash}.${partIndex}.gz`;
+        onProgress({ percent: base + 12 / totalSources + (72 / totalSources) * ((partIndex + 0.2) / slices.length), detail: `上传 ${module.label} · 分片 ${partIndex + 1}/${slices.length}`, uploadedBytes, totalBytes });
+        const didUpload = await writeFile(config, path, slices[partIndex], `backup: upload ${module.id} source ${sourceIndex + 1}`);
+        if (didUpload) uploadedBytes += slices[partIndex].size;
+        parts.push(path);
+      }
+      sources.push({ index: sourceIndex, label: sourceLabel, records: built.records, bytes: rawBytes, hash, parts });
+      moduleRecords += built.records;
+      moduleBytes += rawBytes;
+      doneSources += 1;
+    }
+    moduleStats.push({ id: module.id, label: module.label, records: moduleRecords, bytes: moduleBytes, sources });
+    totalRecords += moduleRecords;
+    totalBytes += moduleBytes;
+  }
+
+  onProgress({ percent: 95, detail: "写入备份清单…", uploadedBytes, totalBytes });
+  const manifest: GithubBackupManifest = {
+    format: "float-github-backup",
+    version: 1,
+    createdAt: new Date().toISOString(),
+    totalBytes,
+    totalRecords,
+    modules: moduleStats,
+  };
+  const stamp = manifest.createdAt.replace(/[:.]/g, "-");
+  const manifestBlob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
+  await writeFile(config, `manifests/${stamp}.json`, manifestBlob, "backup: write manifest");
+  onProgress({ percent: 100, detail: "备份完成", uploadedBytes, totalBytes });
+  return manifest;
+}
+
+export type GithubBackupListItem = { path: string; manifest: GithubBackupManifest };
+export async function listGithubBackups(config: GithubBackupConfig): Promise<GithubBackupListItem[]> {
+  const url = `${API}/repos/${config.repository}/contents/manifests?ref=${encodeURIComponent(config.branch)}`;
+  const response = await fetch(url, { headers: headers(config.token), cache: "no-store" });
+  if (response.status === 404) return [];
+  if (!response.ok) throw await apiError(response);
+  const entries = await response.json() as Array<{ name: string; type: string; path: string }>;
+  const files = entries.filter(item => item.type === "file" && item.name.endsWith(".json")).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 30);
+  const result: GithubBackupListItem[] = [];
+  for (const entry of files) {
+    const file = await readFile(config, entry.path);
+    if (!file) continue;
+    try {
+      const manifest = JSON.parse(new TextDecoder().decode(fromBase64(file.content))) as GithubBackupManifest;
+      if (manifest.format === "float-github-backup" && manifest.version === 1 && Array.isArray(manifest.modules)) result.push({ path: entry.path, manifest });
+    } catch { /* ignore malformed manifest */ }
+  }
+  return result;
+}
+
+export async function restoreGithubBackup(
+  config: GithubBackupConfig,
+  item: GithubBackupListItem,
+  onProgress: (progress: GithubBackupProgress) => void = () => {},
+): Promise<{ added: number; skipped: number; overwritten: number; errors: string[] }> {
+  const sources = item.manifest.modules.flatMap(module => module.sources.map(source => ({ moduleId: module.id, moduleLabel: module.label, source })));
+  const total = Math.max(1, sources.length);
+  const result = { added: 0, skipped: 0, overwritten: 0, errors: [] as string[] };
+  for (let index = 0; index < sources.length; index += 1) {
+    const entry = sources[index];
+    onProgress({ percent: (index / total) * 95, detail: `下载并校验 ${entry.moduleLabel} · ${entry.source.label}…`, uploadedBytes: index, totalBytes: total });
+    try {
+      const blobs: Blob[] = [];
+      for (const path of entry.source.parts) {
+        const file = await readFile(config, path);
+        if (!file) throw new Error(`云端文件缺失：${path}`);
+        blobs.push(new Blob([fromBase64(file.content)]));
+      }
+      const compressed = new Blob(blobs);
+      const json = await gunzip(compressed);
+      if (await sha256TextHex(json) !== entry.source.hash) throw new Error("完整性校验失败");
+      const payload = JSON.parse(json) as ModulePayload;
+      if (payload.moduleId !== entry.moduleId || !Array.isArray(payload.sources)) throw new Error("数据结构不匹配");
+      for (const source of payload.sources) {
+        const imported = await importSource(source, false);
+        result.added += imported.added;
+        result.skipped += imported.skipped;
+        result.overwritten += imported.overwritten;
+        result.errors.push(...imported.errors);
+      }
+    } catch (error) {
+      result.errors.push(`${entry.moduleLabel} · ${entry.source.label}：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  onProgress({ percent: 100, detail: "恢复完成", uploadedBytes: total, totalBytes: total });
+  return result;
+}
