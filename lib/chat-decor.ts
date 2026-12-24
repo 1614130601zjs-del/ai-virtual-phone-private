@@ -119,7 +119,10 @@ export async function saveAvatarPendant(pendant: AvatarPendant, image?: Blob): P
     const state = loadChatDecor();
     const previous = state.pendants.find(item => item.id === next.id);
     saveChatDecor({ ...state, pendants: upsert(state.pendants, next) });
-    if (previous?.assetId && previous.assetId !== next.assetId) await deleteThemeAsset(previous.assetId).catch(() => undefined);
+    if (previous && pendantImageCacheKey(previous) !== pendantImageCacheKey(next)) {
+        releasePendantImageIfUnused(previous);
+        if (previous.assetId) await deleteThemeAsset(previous.assetId).catch(() => undefined);
+    }
 }
 
 function withoutPicked(pick: DecorPick, slot: DecorSlot, id: string): DecorPick {
@@ -153,7 +156,10 @@ export async function deleteDecorItem(slot: DecorSlot, id: string): Promise<void
         shared: clean(state.shared),
         sessions,
     });
-    if (removed?.assetId) await deleteThemeAsset(removed.assetId).catch(() => undefined);
+    if (removed) {
+        releasePendantImageIfUnused(removed);
+        if (removed.assetId) await deleteThemeAsset(removed.assetId).catch(() => undefined);
+    }
 }
 
 // ── 选哪个 ──
@@ -526,6 +532,20 @@ export function buildPendantCss(pendant: AvatarPendant): string {
 const imageUrls = new Map<string, string>();
 const pendingImages = new Map<string, Promise<string | null>>();
 
+function pendantImageCacheKey(pendant: AvatarPendant): string | undefined {
+    if (pendant.kind === "image") return pendant.assetId;
+    return isSvgCode(pendant.code) ? `svg:${pendant.code}` : undefined;
+}
+
+/** 删除/换图时释放不再被任何挂件引用的 Blob URL，避免长时间编辑后累积占用内存。 */
+function releasePendantImageIfUnused(pendant: AvatarPendant): void {
+    const key = pendantImageCacheKey(pendant);
+    if (!key || loadChatDecor().pendants.some(item => pendantImageCacheKey(item) === key)) return;
+    const url = imageUrls.get(key);
+    if (url) URL.revokeObjectURL(url);
+    imageUrls.delete(key);
+}
+
 /** 每条消息的头像都用同一个 blob 地址，不在页面里重复塞几十份 data: 长串 */
 function dataUrlToBlobUrl(dataUrl: string): string {
     const comma = dataUrl.indexOf(",");
@@ -561,7 +581,7 @@ export function loadPendantImage(pendant: AvatarPendant): Promise<string | null>
     if (running) return running;
     const job = getThemeAssetDataUrl(assetId)
         .then((dataUrl) => {
-            if (!dataUrl) return null;
+            if (!dataUrl || !loadChatDecor().pendants.some(item => item.assetId === assetId)) return null;
             const url = dataUrlToBlobUrl(dataUrl);
             imageUrls.set(assetId, url);
             return url;
