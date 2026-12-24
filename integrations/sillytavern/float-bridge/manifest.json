@@ -1,0 +1,13 @@
+{
+  "display_name": "Float Bridge",
+  "loading_order": 20,
+  "requires": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "Float",
+  "version": "0.1.0",
+  "homePage": "https://github.com/1614130601zjs-del/ai-virtual-phone-private",
+  "hooks": {
+    "activate": "init"
+  }
+}
