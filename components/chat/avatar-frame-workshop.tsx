@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
+import "./avatar-frame-workshop.css";
 import type { ChatSession } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
@@ -188,16 +189,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
       )}
       {frame.mode === "css" && <span aria-hidden="true" className="avf-decoration" style={{ position:"absolute", pointerEvents:"none", zIndex:frame.layer === "back" ? 0 : 5, opacity:frame.opacity/100 }} />}
       {customCss && <style>{customCss + "\n." + scopeClass + " .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
-      <style>{`
-        .avf-decoration{box-sizing:border-box}
-        .avf-cute{inset:-3px;border-radius:30%;border:2px solid transparent;background:linear-gradient(135deg,#FFB5C8,#B5D9FF) border-box;-webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:drop-shadow(0 0 4px rgba(255,145,205,.45))}
-        .avf-root[class*="avf-char-"] .avf-cute{background:linear-gradient(135deg,#FFB5C8,#B5D9FF) border-box}
-        .avf-root[class*="avf-user-"] .avf-cute,.avf-root.avf-user-preview .avf-cute{background:linear-gradient(135deg,#74CCFF,#A69BFF) border-box}
-        .avf-cute::after{content:"✦";position:absolute;right:-3px;bottom:-2px;font-size:11px;line-height:1;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none;z-index:4;color:#FF8FB1}
-        .avf-root[class*="avf-user-"] .avf-cute::after,.avf-root.avf-user-preview .avf-cute::after{color:#36A3FF}
-        .avf-glow{inset:-2px;border:2px solid rgba(255,255,255,.92);border-radius:30%;box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(255,160,190,.65)}
-        .avf-root[class*="avf-user-"] .avf-glow,.avf-root.avf-user-preview .avf-glow{box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 8px rgba(116,204,255,.7)}
-      `}</style>
+
     </div>
   );
 }
