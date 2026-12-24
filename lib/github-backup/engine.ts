@@ -47,6 +47,12 @@ function fromBase64(value: string): Uint8Array {
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
+/** BlobPart 在新版本 TypeScript DOM 类型中要求 ArrayBuffer；复制一份可确保不是 SharedArrayBuffer。 */
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
 async function gzip(text: string): Promise<Blob> {
   const blob = new Blob([text], { type: "application/json" });
   if (typeof CompressionStream === "undefined") return blob;
@@ -186,7 +192,7 @@ export async function listGithubBackups(config: GithubBackupConfig): Promise<Git
     const file = await readFile(config, entry.path);
     if (!file) continue;
     try {
-      const encrypted = new Blob([fromBase64(file.content)]);
+      const encrypted = new Blob([toArrayBuffer(fromBase64(file.content))]);
       const plain = await decryptBlob(encrypted, config.encryptionPassword);
       const manifest = JSON.parse(await plain.text()) as GithubBackupManifest;
       if (manifest.format === "float-github-backup" && manifest.version === 1 && Array.isArray(manifest.modules)) result.push({ path: entry.path, manifest });
@@ -212,7 +218,7 @@ export async function restoreGithubBackup(
       for (const path of entry.source.parts) {
         const file = await readFile(config, path);
         if (!file) throw new Error(`云端文件缺失：${path}`);
-        blobs.push(new Blob([fromBase64(file.content)]));
+        blobs.push(new Blob([toArrayBuffer(fromBase64(file.content))]));
       }
       const encrypted = new Blob(blobs);
       const compressed = await decryptBlob(encrypted, config.encryptionPassword);
