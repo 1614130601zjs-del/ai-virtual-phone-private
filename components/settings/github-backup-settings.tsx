@@ -49,7 +49,7 @@ export function GithubBackupSettings() {
     }, []);
 
     const saveConnection = () => {
-        const normalized = repository.trim().replace(/^https?:\\/\\/github\\.com\\//i, "").replace(/\\.git$/i, "").replace(/\\/$/, "");
+        const normalized = repository.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/$/, "");
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
             repository: normalized,
             branch: branch.trim() || "main",
@@ -60,7 +60,7 @@ export function GithubBackupSettings() {
     };
 
     const testConnection = async () => {
-        const normalized = repository.trim().replace(/^https?:\\/\\/github\\.com\\//i, "").replace(/\\.git$/i, "").replace(/\\/$/, "");
+        const normalized = repository.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/$/, "");
         const [owner, name, ...extra] = normalized.split("/");
         const cleanToken = token.trim();
         const cleanBranch = branch.trim() || "main";
