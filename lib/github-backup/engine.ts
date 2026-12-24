@@ -23,7 +23,7 @@ export type GithubBackupManifest = {
 const API = "https://api.github.com";
 // Keep each Contents API object below 1 MiB so GitHub returns its base64 body on restore.\nconst MAX_PART_BYTES = 700 * 1024;
 
-function headers(token: string): HeadersInit {
+function headers(token: string): Record<string, string> {
   return { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" };
 }
 function fileUrl(config: GithubBackupConfig, path: string): string {
