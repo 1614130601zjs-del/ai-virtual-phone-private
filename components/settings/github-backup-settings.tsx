@@ -104,7 +104,6 @@ export function GithubBackupSettings() {
     const [token, setToken] = useState("");
     const [encryptionPassword, setEncryptionPassword] = useState("");
     const [rememberOnDevice, setRememberOnDevice] = useState(false);
-    const [deviceSecretReady, setDeviceSecretReady] = useState(false);
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<Status | null>(null);
     const [showToken, setShowToken] = useState(false);
@@ -130,20 +129,10 @@ export function GithubBackupSettings() {
             }
         }).catch(error => {
             if (active) setStatus({ kind: "error", message: "读取本机记住的密码失败。", detail: error instanceof Error ? error.message : String(error) });
-        }).finally(() => {
-            if (active) setDeviceSecretReady(true);
         });
         return () => { active = false; };
     }, []);
 
-    useEffect(() => {
-        if (!deviceSecretReady) return;
-        if (rememberOnDevice && encryptionPassword) {
-            void saveDevicePassword(encryptionPassword).catch(error => setStatus({ kind: "error", message: "无法在此设备保存加密密码。", detail: error instanceof Error ? error.message : String(error) }));
-        } else if (!rememberOnDevice) {
-            void clearDevicePassword().catch(error => setStatus({ kind: "error", message: "清除本机密码失败。", detail: error instanceof Error ? error.message : String(error) }));
-        }
-    }, [deviceSecretReady, rememberOnDevice, encryptionPassword]);
 
     const currentConfig = useCallback(() => ({
         repository: repository.trim(),
@@ -229,6 +218,20 @@ export function GithubBackupSettings() {
         setSchedule(next); localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next));
     };
 
+    const handleRememberOnDevice = (checked: boolean) => {
+        setRememberOnDevice(checked);
+        if (checked) {
+            if (encryptionPassword) void saveDevicePassword(encryptionPassword).catch(error => setStatus({ kind: "error", message: "无法在此设备保存加密密码。", detail: error instanceof Error ? error.message : String(error) }));
+        } else {
+            void clearDevicePassword().catch(error => setStatus({ kind: "error", message: "清除本机密码失败。", detail: error instanceof Error ? error.message : String(error) }));
+        }
+    };
+    const handlePasswordBlur = () => {
+        if (rememberOnDevice && encryptionPassword) {
+            void saveDevicePassword(encryptionPassword).catch(error => setStatus({ kind: "error", message: "无法在此设备保存加密密码。", detail: error instanceof Error ? error.message : String(error) }));
+        }
+    };
+
     const restore = async (item: GithubBackupListItem) => {
         if (!encryptionPassword) { setStatus({ kind: "error", message: "请先输入备份加密密码。" }); return; }
         if (!window.confirm(`确定从 ${formatDate(item.manifest.createdAt)} 恢复吗？现有数据会保留，重复记录会跳过。`)) return;
@@ -255,8 +258,8 @@ export function GithubBackupSettings() {
                 <label className="flex flex-col gap-1 ts-12"><span>仓库地址</span><input className="ui-input" value={repository} onChange={event => setRepository(event.target.value)} placeholder="username/float-backup" autoCapitalize="none" autoCorrect="off" /></label>
                 <label className="flex flex-col gap-1 ts-12"><span>分支</span><input className="ui-input" value={branch} onChange={event => setBranch(event.target.value)} placeholder="main" autoCapitalize="none" autoCorrect="off" /></label>
                 <label className="flex flex-col gap-1 ts-12"><span>GitHub Token</span><div className="flex gap-2"><input className="ui-input min-w-0 flex-1" type={showToken ? "text" : "password"} value={token} onChange={event => setToken(event.target.value)} placeholder="github_pat_..." autoComplete="off" autoCapitalize="none" /><button type="button" className="ui-btn ui-btn-outline px-3" onClick={() => setShowToken(value => !value)}>{showToken ? "隐藏" : "显示"}</button></div></label>
-                <label className="flex flex-col gap-1 ts-12"><span>备份加密密码（至少 10 个字符）</span><input className="ui-input" type="password" value={encryptionPassword} onChange={event => setEncryptionPassword(event.target.value)} placeholder="输入备份加密密码" autoComplete="new-password" /></label>
-                <label className="flex items-center justify-between gap-3 ts-13"><span>记住此设备</span><input type="checkbox" checked={rememberOnDevice} onChange={event => setRememberOnDevice(event.target.checked)} /></label>
+                <label className="flex flex-col gap-1 ts-12"><span>备份加密密码（至少 10 个字符）</span><input className="ui-input" type="password" value={encryptionPassword} onChange={event => setEncryptionPassword(event.target.value)} onBlur={handlePasswordBlur} placeholder="输入备份加密密码" autoComplete="new-password" /></label>
+                <label className="flex items-center justify-between gap-3 ts-13"><span>记住此设备</span><input type="checkbox" checked={rememberOnDevice} onChange={event => handleRememberOnDevice(event.target.checked)} /></label>
                 {rememberOnDevice && <button type="button" className="ui-btn ui-btn-ghost self-start" onClick={() => { setRememberOnDevice(false); setEncryptionPassword(""); void clearDevicePassword(); }}>忘记此设备</button>}
                 <div className="rounded-xl p-3 text-xs" style={{ background: "var(--c-surface-2)", color: "var(--c-text-secondary, var(--c-text-muted))" }}>开启后，密码会加密保存在当前浏览器的本机存储中，刷新或重新打开 Float 无需重复输入。其他设备不会同步这份密码；清除浏览器站点数据也会移除它。关闭选项或点击「忘记此设备」即可清除。</div>
                 <div className="rounded-xl p-3 text-xs" style={{ background: "var(--c-surface-2)", color: "var(--c-text-secondary, var(--c-text-muted))" }}>Token 只保存在当前设备浏览器本地存储中，不会发送到 Float 服务器。请只授权目标私有仓库的 Contents: Read and write。</div>
