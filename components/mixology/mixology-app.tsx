@@ -525,15 +525,15 @@ export function MixologyApp({ onClose }: { onClose: () => void }) {
                 setEditor({
                     kind: editor.kind,
                     initial: keep
-                        ? {
+                        ? withKeptMixCover({
                             ...picked,
                             id: keep.id,
                             createdAt: keep.createdAt,
                             publishedId: keep.publishedId,
                             publishedAt: keep.publishedAt,
-                            author: keep.author,
-                            authorAvatar: keep.authorAvatar,
-                        } as MixMaterial
+                            author: keep.author || picked.author,
+                            authorAvatar: keep.authorAvatar ?? picked.authorAvatar,
+                        } as MixMaterial)
                         : picked,
                 });
                 setEditorSeq((n) => n + 1);
