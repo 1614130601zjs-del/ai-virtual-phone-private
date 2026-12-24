@@ -121,7 +121,9 @@ export async function saveAvatarPendant(pendant: AvatarPendant, image?: Blob): P
     saveChatDecor({ ...state, pendants: upsert(state.pendants, next) });
     if (previous && pendantImageCacheKey(previous) !== pendantImageCacheKey(next)) {
         releasePendantImageIfUnused(previous);
-        if (previous.assetId) await deleteThemeAsset(previous.assetId).catch(() => undefined);
+        if (previous.assetId && !loadChatDecor().pendants.some(item => item.assetId === previous.assetId)) {
+            await deleteThemeAsset(previous.assetId).catch(() => undefined);
+        }
     }
 }
 
@@ -158,7 +160,9 @@ export async function deleteDecorItem(slot: DecorSlot, id: string): Promise<void
     });
     if (removed) {
         releasePendantImageIfUnused(removed);
-        if (removed.assetId) await deleteThemeAsset(removed.assetId).catch(() => undefined);
+        if (removed.assetId && !loadChatDecor().pendants.some(item => item.assetId === removed.assetId)) {
+            await deleteThemeAsset(removed.assetId).catch(() => undefined);
+        }
     }
 }
 
