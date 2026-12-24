@@ -225,7 +225,7 @@ export async function exportMixMaterialPng(material: MixMaterial): Promise<void>
 
 /** 导出一件材料为 .json 文件（同上：iOS 走系统分享） */
 export async function exportMixMaterial(material: MixMaterial): Promise<void> {
-    const payload: MixTransferFile = { mark: FILE_MARK, version: FILE_VERSION, material: stripMixWorldbookLink(material) };
+    const payload: MixTransferFile = { mark: FILE_MARK, version: FILE_VERSION, material: withMixSignature(stripMixWorldbookLink(material)) };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     await downloadFile(blob, `${safeFileName(material.name)}.json`);
 }
