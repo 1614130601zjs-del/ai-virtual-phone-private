@@ -60,3 +60,22 @@ $$;
 
 revoke all on function public.float_st_consume_pairing(text,text,jsonb,text[]) from public, anon, authenticated;
 grant execute on function public.float_st_consume_pairing(text,text,jsonb,text[]) to service_role;
+
+create table if not exists public.float_st_records (
+  id uuid primary key default gen_random_uuid(),
+  connection_id uuid not null references public.float_st_connections(id) on delete cascade,
+  kind text not null,
+  source_id text not null,
+  source_updated_at timestamptz,
+  source_hash text,
+  raw_payload jsonb not null,
+  normalized jsonb,
+  extensions jsonb,
+  received_at timestamptz not null default now(),
+  unique(connection_id, kind, source_id)
+);
+create index if not exists float_st_records_connection_kind_idx
+  on public.float_st_records(connection_id, kind, received_at desc);
+alter table public.float_st_records enable row level security;
+revoke all on public.float_st_records from anon, authenticated;
+grant all on public.float_st_records to service_role;
