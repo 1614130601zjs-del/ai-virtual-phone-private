@@ -20,6 +20,7 @@ import { BindingManager } from "./settings/binding-manager";
 import { WeixinSettings } from "./settings/weixin-settings";
 import { CloudServicesPage } from "./settings/cloud-services-setup";
 import { GithubBackupSettings } from "./settings/github-backup-settings";
+import { SillyTavernBridgeSettings } from "./settings/sillytavern-bridge-settings";
 import { ToolboxSettings } from "./settings/toolbox-settings";
 import { ModerationCenter } from "./settings/moderation-center";
 import { AgentComputerSettings } from "./settings/agent-computer-settings";
@@ -57,6 +58,7 @@ type SubPage =
     | "identity"
     | "cloud"
     | "githubBackup"
+    | "sillytavernBridge"
     | "weixin"
     | "toolbox"
     | "agentComputer"
@@ -75,6 +77,7 @@ const SETTINGS_MENU = [
     { id: "binding", icon: Link2, label: "角色绑定", desc: "查看并管理角色绑定的世界书、正则与预设", iconColor: BINDING_ACCENTS.identity , glass: "binding" },
     { id: "cloud", icon: CloudUpload, label: "云服务部署", desc: "备份 / 微信 / 推送一站配置", iconColor: BINDING_ACCENTS.api , glass: "" },
     { id: "githubBackup", icon: CloudUpload, label: "Git 云备份", desc: "GitHub 私有仓库备份与恢复", iconColor: BINDING_ACCENTS.api, glass: "" },
+    { id: "sillytavernBridge", icon: Link2, label: "SillyTavern 连接", desc: "连接酒馆并同步角色卡与聊天", iconColor: BINDING_ACCENTS.identity, glass: "" },
     { id: "weixin", icon: MessageSquare, label: "微信接入", desc: "iLink Bot", iconColor: CONTENT_APP_ACCENTS.chat , glass: "weixin" },
     { id: "toolbox", icon: Wrench, label: "聊天工具箱", desc: "外部工具调用", iconColor: BINDING_ACCENTS.voice , glass: "toolbox" },
     { id: "agentComputer", icon: Laptop, label: "角色电脑", desc: "云端小电脑（自部署）", iconColor: BINDING_ACCENTS.memory , glass: "agent-computer" },
@@ -346,6 +349,8 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                 return <CloudServicesPage />;
             case "githubBackup":
                 return <GithubBackupSettings />;
+            case "sillytavernBridge":
+                return <SillyTavernBridgeSettings />;
             case "weixin":
                 return <WeixinSettings onOpenCloudServices={() => setCurrentPage("cloud")} />;
             case "toolbox":
@@ -455,7 +460,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             </div>
                             <div className="mt-[10px]">
                                 <CardGrid
-                                    items={SETTINGS_MENU.filter(item => ["githubBackup", "weixin", "toolbox"].includes(item.id)).map(makeCardItem)}
+                                    items={SETTINGS_MENU.filter(item => ["githubBackup", "sillytavernBridge", "weixin", "toolbox"].includes(item.id)).map(makeCardItem)}
                                 />
                             </div>
                             <div className="mt-[10px]">
