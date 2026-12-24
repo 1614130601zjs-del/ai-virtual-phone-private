@@ -113,7 +113,7 @@ async function disconnect() {
     const value = settings();
     if (!value.accessToken) return status("当前没有已保存的连接。");
     try {
-        const response = await fetch(`${value.floatUrl.replace(/\\/+$/, "")}/api/sillytavern/revoke`, {
+        const response = await fetch(`${value.floatUrl.replace(/\/+$/, "")}/api/sillytavern/revoke`, {
             method: "POST",
             headers: { "Authorization": `Bearer ${value.accessToken}` },
         });
@@ -145,7 +145,8 @@ function renderSettings() {
                     <input id="float-bridge-code" class="text_pole" type="text" maxlength="10" autocomplete="off" />
                     <div class="flex-container">
                         <button id="float-bridge-pair" class="menu_button">配对 Float</button>
-                        <button id="float-bridge-sync" class="menu_button">同步角色卡</button>\n                        <button id="float-bridge-disconnect" class="menu_button">断开连接</button>
+                        <button id="float-bridge-sync" class="menu_button">同步角色卡</button>
+                        <button id="float-bridge-disconnect" class="menu_button">断开连接</button>
                     </div>
                     <small id="float-bridge-status">尚未连接。</small>
                 </div>
@@ -154,7 +155,8 @@ function renderSettings() {
     document.querySelector("#extensions_settings")?.insertAdjacentHTML("beforeend", html);
     document.getElementById("float-bridge-url").value = value.floatUrl;
     document.getElementById("float-bridge-pair").addEventListener("click", pair);
-    document.getElementById("float-bridge-sync").addEventListener("click", syncCharacters);\n    document.getElementById("float-bridge-disconnect").addEventListener("click", disconnect);
+    document.getElementById("float-bridge-sync").addEventListener("click", syncCharacters);
+    document.getElementById("float-bridge-disconnect").addEventListener("click", disconnect);
     document.getElementById("float-bridge-url").addEventListener("change", event => {
         value.floatUrl = event.target.value.trim() || DEFAULT_FLOAT_URL;
         saveSettingsDebounced();
