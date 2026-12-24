@@ -1348,7 +1348,7 @@ export function MixologyApp({ onClose }: { onClose: () => void }) {
                     title={moving.title}
                     folders={folderNamesOf(moving.items.map((item) => item.scope)).map((name) => {
                         const ids = folders.filter((f) => f.name === name && moving.items.some((item) => item.scope === f.scope)).map((f) => f.id);
-                        return { name, count: [...cabinet, ...recipes].filter((item) => ids.includes(places[item.id])).length };
+                        return { name, count: [...cabinet, ...recipes, ...sessions].filter((item) => ids.includes(places[item.id])).length };
                     })}
                     from={moving.items.map((item) => folderNameOf(item.id))}
                     onMove={handleMove}
