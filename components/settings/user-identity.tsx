@@ -25,11 +25,22 @@ export type UserIdentity = {
     folderId?: string;
 };
 
+/** 在当前列表里生成不会撞车的身份 id；连续点击新增/复制也不会覆盖旧身份。 */
+function createUserIdentityId(identities: UserIdentity[]): string {
+    const base = `identity-${Date.now()}`;
+    let id = base;
+    let suffix = 1;
+    while (identities.some((item) => item.id === id)) {
+        id = `${base}-${suffix++}`;
+    }
+    return id;
+}
+
 /** 复制一份放在原来那份后面（同一个文件夹）：内容全照抄，id 是新的，所以不带角色绑定 */
 export function makeUserIdentityCopy(identities: UserIdentity[], identity: UserIdentity): { next: UserIdentity[]; copy: UserIdentity } {
     const copy: UserIdentity = {
         ...identity,
-        id: `identity-${Date.now()}`,
+        id: createUserIdentityId(identities),
         name: `${identity.name || "未命名身份"} 副本`,
     };
     const index = identities.findIndex(i => i.id === identity.id);
@@ -102,7 +113,7 @@ export function UserIdentitySettings() {
 
     const addIdentity = useCallback(() => {
         const newIdentity: UserIdentity = {
-            id: `identity-${Date.now()}`,
+            id: createUserIdentityId(identities),
             name: "新身份",
             bio: "",
             gender: "保密",
