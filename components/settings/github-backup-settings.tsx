@@ -46,6 +46,7 @@ export function GithubBackupSettings() {
     const [repository, setRepository] = useState("");
     const [branch, setBranch] = useState("main");
     const [token, setToken] = useState("");
+    const [encryptionPassword, setEncryptionPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<Status | null>(null);
     const [showToken, setShowToken] = useState(false);
@@ -65,13 +66,18 @@ export function GithubBackupSettings() {
         repository: repository.trim(),
         branch: branch.trim() || "main",
         token: token.trim(),
-    }), [repository, branch, token]);
+        encryptionPassword,
+    }), [repository, branch, token, encryptionPassword]);
 
     const runBackup = useCallback(async (automatic = false) => {
         if (running.current) return;
         const config = currentConfig();
         if (!config.repository || !config.token) {
             if (!automatic) setStatus({ kind: "error", message: "请先完成 GitHub 连接测试。" });
+            return;
+        }
+        if (!config.encryptionPassword) {
+            if (!automatic) setStatus({ kind: "error", message: "请先输入备份加密密码。" });
             return;
         }
         running.current = true;
@@ -92,7 +98,7 @@ export function GithubBackupSettings() {
 
     const refreshHistory = useCallback(async () => {
         const config = currentConfig();
-        if (!config.repository || !config.token) return;
+        if (!config.repository || !config.token || !config.encryptionPassword) return;
         setHistoryBusy(true);
         try { setHistory(await listGithubBackups(config)); }
         catch (error) { setStatus({ kind: "error", message: "读取备份历史失败。", detail: error instanceof Error ? error.message : String(error) }); }
@@ -100,7 +106,7 @@ export function GithubBackupSettings() {
     }, [currentConfig]);
 
     useEffect(() => {
-        if (!schedule.enabled || schedule.intervalHours <= 0) return;
+        if (!schedule.enabled || schedule.intervalHours <= 0 || !encryptionPassword) return;
         const check = () => {
             const last = schedule.lastSuccess ? Date.parse(schedule.lastSuccess) : 0;
             if (Date.now() - last >= schedule.intervalHours * 60 * 60 * 1000) void runBackup(true);
@@ -110,7 +116,7 @@ export function GithubBackupSettings() {
         document.addEventListener("visibilitychange", onVisible);
         check();
         return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-    }, [schedule.enabled, schedule.intervalHours, schedule.lastSuccess, runBackup]);
+    }, [schedule.enabled, schedule.intervalHours, schedule.lastSuccess, runBackup, encryptionPassword]);
 
     const testConnection = async () => {
         const normalized = repository.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/$/, "");
@@ -141,6 +147,7 @@ export function GithubBackupSettings() {
     };
 
     const restore = async (item: GithubBackupListItem) => {
+        if (!encryptionPassword) { setStatus({ kind: "error", message: "请先输入备份加密密码。" }); return; }
         if (!window.confirm(`确定从 ${formatDate(item.manifest.createdAt)} 恢复吗？现有数据会保留，重复记录会跳过。`)) return;
         setBusy(true); setProgress({ percent: 0, detail: "准备恢复…", uploadedBytes: 0, totalBytes: 0 }); setStatus(null);
         try {
@@ -165,6 +172,8 @@ export function GithubBackupSettings() {
                 <label className="flex flex-col gap-1 ts-12"><span>仓库地址</span><input className="ui-input" value={repository} onChange={event => setRepository(event.target.value)} placeholder="username/float-backup" autoCapitalize="none" autoCorrect="off" /></label>
                 <label className="flex flex-col gap-1 ts-12"><span>分支</span><input className="ui-input" value={branch} onChange={event => setBranch(event.target.value)} placeholder="main" autoCapitalize="none" autoCorrect="off" /></label>
                 <label className="flex flex-col gap-1 ts-12"><span>GitHub Token</span><div className="flex gap-2"><input className="ui-input min-w-0 flex-1" type={showToken ? "text" : "password"} value={token} onChange={event => setToken(event.target.value)} placeholder="github_pat_..." autoComplete="off" autoCapitalize="none" /><button type="button" className="ui-btn ui-btn-outline px-3" onClick={() => setShowToken(value => !value)}>{showToken ? "隐藏" : "显示"}</button></div></label>
+                <label className="flex flex-col gap-1 ts-12"><span>备份加密密码（至少 10 个字符）</span><input className="ui-input" type="password" value={encryptionPassword} onChange={event => setEncryptionPassword(event.target.value)} placeholder="只在当前页面内存中使用" autoComplete="new-password" /></label>
+                <div className="rounded-xl p-3 text-xs" style={{ background: "var(--c-surface-2)", color: "var(--c-text-secondary, var(--c-text-muted))" }}>备份内容使用 AES-256-GCM 加密后才上传。密码不会保存或发送到服务器；刷新页面后需重新输入。忘记密码将无法恢复备份。</div>
                 <div className="rounded-xl p-3 text-xs" style={{ background: "var(--c-surface-2)", color: "var(--c-text-secondary, var(--c-text-muted))" }}>Token 只保存在当前设备浏览器本地存储中，不会发送到 Float 服务器。请只授权目标私有仓库的 Contents: Read and write。</div>
                 <div className="flex flex-wrap gap-2">
                     <button type="button" className="ui-btn ui-btn-primary flex-1" disabled={busy} onClick={() => void testConnection()}>{busy ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}{busy ? "处理中…" : "测试仓库连接"}</button>
@@ -188,7 +197,7 @@ export function GithubBackupSettings() {
                 <div className="flex items-center justify-between"><h3 className="font-semibold">云端备份历史</h3><button type="button" className="ui-btn ui-btn-outline" disabled={historyBusy || busy} onClick={() => void refreshHistory()}>{historyBusy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}刷新</button></div>
                 {history.length === 0 ? <p className="ts-12 opacity-60">尚未读取备份记录。连接成功后点击刷新。</p> : history.map(item => <div key={item.path} className="flex items-center gap-3 border-t pt-3" style={{ borderColor: "var(--c-border)" }}><div className="min-w-0 flex-1"><div className="text-sm font-medium">{formatDate(item.manifest.createdAt)}</div><div className="ts-12 opacity-60">{item.manifest.totalRecords.toLocaleString()} 条记录 · {formatBytes(item.manifest.totalBytes)}</div></div><button type="button" className="ui-btn ui-btn-outline" disabled={busy} onClick={() => void restore(item)}>恢复</button></div>)}
             </section>
-            <section className="app-card p-4"><p className="ts-12 opacity-65">备份内容会写入你指定的 GitHub 仓库。数据文件按内容哈希命名并压缩，未变化的文件会复用；恢复采用合并导入，重复记录默认跳过，不会清空当前数据。Token 未加密保存在本机，请勿在公共设备保存。</p></section>
+            <section className="app-card p-4"><p className="ts-12 opacity-65">备份内容会先压缩再加密，GitHub 仓库只保存密文。恢复时必须使用创建备份时的相同密码。旧版未加密备份不会显示在新历史列表中；确认新加密备份可正常恢复后，再清理旧文件。</p></section>
         </div>
     );
 }
