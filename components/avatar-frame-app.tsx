@@ -37,9 +37,9 @@ export function AvatarFrameApp({ initialSession, onClose }: Props) {
   }
 
   return (
-    <div className="absolute inset-0 z-[100]">
+    <div className="absolute inset-0 z-[100] flex flex-col bg-[var(--c-page-bg)]">
       {sessions.length > 1 && (
-        <div className="absolute left-3 right-3 top-2 z-[120] flex justify-end pointer-events-none">
+        <div className="relative z-[120] flex shrink-0 justify-end px-4 pt-3 pointer-events-none">
           <select
             aria-label="选择聊天会话"
             value={sessionId}
@@ -53,7 +53,7 @@ export function AvatarFrameApp({ initialSession, onClose }: Props) {
           </select>
         </div>
       )}
-      <AvatarFrameWorkshop key={session.id} session={session} onClose={onClose} />
+      <AvatarFrameWorkshop key={session.id} session={session} onClose={onClose} embedded />
     </div>
   );
 }
