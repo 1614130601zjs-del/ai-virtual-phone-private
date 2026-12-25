@@ -77,6 +77,7 @@ const MDI_PATHS: Record<IconId, string> = {
   characters: mdiAccount,
   dwelling: mdiHome,
   realitybridge: mdiBridge,
+  avatar_frame: mdiCamera,
 };
 
 export function IconGlyph({ id, className }: IconGlyphProps) {
