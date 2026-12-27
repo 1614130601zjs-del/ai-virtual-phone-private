@@ -304,7 +304,7 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
     const defaults = {
         enabled: false, sliceTop: 32, sliceRight: 32, sliceBottom: 32, sliceLeft: 32,
         borderWidthY: 12, borderWidthX: 16, padTop: 0, padRight: 2, padBottom: 0, padLeft: 2,
-        textOffsetX: 0, textOffsetY: 0, repeatMode: "stretch" as const,
+        textOffsetX: 0, textOffsetY: 0, repeatMode: "stretch" as "stretch" | "round" | "repeat",
     };
     const [name, setName] = useState(initial.name);
     const [css, setCss] = useState(initial.css);
