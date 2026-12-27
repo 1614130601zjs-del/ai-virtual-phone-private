@@ -311,6 +311,7 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
     const [nineSlice, setNineSlice] = useState({ ...defaults, ...initial.nineSlice });
     const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
     const [storedImageUrl, setStoredImageUrl] = useState<string | null>(null);
+    const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
     const [saving, setSaving] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -336,6 +337,7 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
         const url = URL.createObjectURL(file);
         const probe = new Image();
         probe.onload = () => {
+            setImageSize({ width: probe.naturalWidth || 1, height: probe.naturalHeight || 1 });
             setImage(previous => { if (previous?.url) URL.revokeObjectURL(previous.url); return { blob: file, url }; });
             setStoredImageUrl(null);
             patchNine({ enabled: true });
@@ -396,8 +398,8 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
                         <button type="button" className="ui-btn ui-btn-outline flex-1" onClick={() => fileRef.current?.click()}>{imageUrl ? "更换气泡图片" : "上传 PNG / WebP / GIF"}</button>
                         <button type="button" className="ui-btn ui-btn-outline" disabled={!imageUrl} onClick={flipImage}>水平翻转</button>
                     </div>
-                    {imageUrl && <div className="relative mx-auto w-full max-w-[280px] aspect-square rounded-lg overflow-hidden" style={{ backgroundImage: "linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%)", backgroundSize: "16px 16px", backgroundPosition: "0 0,0 8px,8px -8px,-8px 0" }}>
-                        <img src={imageUrl} alt="九宫格切线预览" className="w-full h-full object-contain"/>
+                    {imageUrl && <div className="relative mx-auto w-full max-w-[280px] rounded-lg overflow-hidden" style={{ aspectRatio: imageSize.width / imageSize.height, backgroundImage: "linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%)", backgroundSize: "16px 16px", backgroundPosition: "0 0,0 8px,8px -8px,-8px 0" }}>
+                        <img src={imageUrl} alt="九宫格切线预览" className="w-full h-full object-contain" onLoad={event => setImageSize({ width: event.currentTarget.naturalWidth || 1, height: event.currentTarget.naturalHeight || 1 })}/>
                         <span className="absolute inset-0 pointer-events-none">
                             <i className="absolute left-0 right-0 border-t-2 border-red-500" style={{top: nineSlice.sliceTop + "%"}}/>
                             <i className="absolute left-0 right-0 border-t-2 border-red-500" style={{bottom: nineSlice.sliceBottom + "%"}}/>
