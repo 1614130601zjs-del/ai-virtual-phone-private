@@ -17,6 +17,9 @@ import {
     resolveDecor,
     saveAvatarPendant,
     saveBubbleSkin,
+    saveChatLayout,
+    resolveChatLayout,
+    type ChatLayoutConfig,
     setSessionDecor,
     setSharedDecor,
     sharedDecorKey,
@@ -122,6 +125,21 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const decor = useChatDecor();
     const [personKey, setPersonKey] = useState(people[0]?.key ?? "self");
     const [editing, setEditing] = useState<Editing | null>(null);
+    const [layout, setLayout] = useState<ChatLayoutConfig>(() => resolveChatLayout(decor, sessionId));
+    useEffect(() => setLayout(resolveChatLayout(decor, sessionId)), [sessionId]);
+    const patchLayout = (patch: Partial<ChatLayoutConfig>) => {
+        setLayout(current => {
+            const next = { ...current, ...patch };
+            saveChatLayout(sessionId, next);
+            return next;
+        });
+    };
+    const layoutSlider = (label: string, key: keyof ChatLayoutConfig, min: number, max: number, suffix = "") => (
+        <label key={key} className="block min-w-0 text-xs">
+            <span className="mb-1 flex justify-between gap-2"><span>{label}</span><span className="tabular-nums">{layout[key]}{suffix}</span></span>
+            <input className="w-full" type="range" min={min} max={max} step={1} value={layout[key]} onChange={event => patchLayout({ [key]: Number(event.target.value) })} />
+        </label>
+    );
 
     const person = people.find(item => item.key === personKey) ?? people[0];
     const sharedKey = sharedDecorKey(person.key);
@@ -220,6 +238,33 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                         <Plus size={20} strokeWidth={1.6} />
                     </Tile>
                 </div>
+
+                <div className="chat-decor-heading">聊天布局与位置</div>
+                <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
+                    <p className="text-xs opacity-65">{sessionId ? "仅作用于当前聊天" : "作用于全部聊天"}。这些参数与气泡作品一起独立保存，不会改变头像原图。</p>
+                    <div className="text-xs font-medium">头像</div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                        {layoutSlider("头像大小", "avatarSize", 28, 64, "px")}
+                        {layoutSlider("头像圆角", "avatarRadius", 0, 50, "%")}
+                        {layoutSlider("头像上下偏移", "avatarOffsetY", -36, 36, "px")}
+                    </div>
+                    <div className="text-xs font-medium">整体与气泡</div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                        {layoutSlider("整体缩放（头像＋气泡）", "msgScale", 65, 135, "%")}
+                        {layoutSlider("独立气泡缩放", "bubbleScale", 65, 135, "%")}
+                        {layoutSlider("头像与气泡间距", "rowGap", 4, 28, "px")}
+                        {layoutSlider("气泡水平偏移", "bubbleOffsetX", -40, 40, "px")}
+                        {layoutSlider("气泡垂直偏移", "bubbleOffsetY", -36, 36, "px")}
+                    </div>
+                    <div className="text-xs font-medium">昵称与时间</div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                        {layoutSlider("昵称水平偏移", "nameOffsetX", -36, 36, "px")}
+                        {layoutSlider("昵称垂直偏移", "nameOffsetY", -28, 28, "px")}
+                        {layoutSlider("时间水平偏移", "metaOffsetX", -28, 28, "px")}
+                        {layoutSlider("时间垂直偏移", "metaOffsetY", -28, 28, "px")}
+                    </div>
+                    <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => patchLayout({ avatarSize:40, avatarRadius:50, msgScale:100, bubbleScale:100, rowGap:10, bubbleOffsetX:0, bubbleOffsetY:0, avatarOffsetY:0, nameOffsetX:0, nameOffsetY:0, metaOffsetX:0, metaOffsetY:0 })}>重置布局参数</button>
+                </section>
 
                 <div className="chat-decor-heading">头像挂件</div>
                 <div className="chat-decor-grid" data-slot="pendant">
