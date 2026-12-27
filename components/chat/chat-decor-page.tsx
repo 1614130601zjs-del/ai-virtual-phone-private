@@ -33,6 +33,7 @@ import { ChatDecorStyles, PendantLayer } from "@/components/chat/chat-decor";
 import { ChatFallbackAvatar } from "@/components/chat/chat-fallback-avatar";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageShell } from "@/components/ui/page-shell";
+import { readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
 
 export type DecorPerson = { key: string; name: string; avatar: string | null };
 
@@ -125,6 +126,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const decor = useChatDecor();
     const [personKey, setPersonKey] = useState(people[0]?.key ?? "self");
     const [editing, setEditing] = useState<Editing | null>(null);
+    const [frameStore, setFrameStore] = useState(() => readAvatarFrameStore());
     const [layout, setLayout] = useState<ChatLayoutConfig>(() => resolveChatLayout(decor, sessionId));
     useEffect(() => setLayout(resolveChatLayout(decor, sessionId)), [sessionId]);
     const patchLayout = (patch: Partial<ChatLayoutConfig>) => {
@@ -190,6 +192,29 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const bubblePicked = pickedOf("bubble");
     const pendantPicked = pickedOf("pendant");
     const sampleText = side === "right" ? "好呀" : "在干嘛";
+    const applyFramePreset = (preset: AvatarFramePreset) => {
+        const frame: AvatarFrameConfig = { ...preset.frame };
+        const next = {
+            ...frameStore,
+            user: personKey === "self" ? frame : frameStore.user,
+            charById: personKey !== "self" ? { ...frameStore.charById, [personKey]: frame } : frameStore.charById,
+            npcById: personKey !== "self" ? { ...frameStore.npcById, [personKey]: frame } : frameStore.npcById,
+        };
+        writeAvatarFrameStore(next);
+        setFrameStore(next);
+        window.dispatchEvent(new Event("avatar-frame-store-updated"));
+    };
+    const clearAppliedFrame = () => {
+        const next = {
+            ...frameStore,
+            user: personKey === "self" ? { ...frameStore.user, mode: "preset" as const, preset: "none" as const } : frameStore.user,
+            charById: personKey !== "self" ? { ...frameStore.charById, [personKey]: { ...frameStore.charById[personKey], mode: "preset" as const, preset: "none" as const } } : frameStore.charById,
+            npcById: personKey !== "self" ? { ...frameStore.npcById, [personKey]: { ...frameStore.npcById[personKey], mode: "preset" as const, preset: "none" as const } } : frameStore.npcById,
+        };
+        writeAvatarFrameStore(next);
+        setFrameStore(next);
+        window.dispatchEvent(new Event("avatar-frame-store-updated"));
+    };
 
     return (
         <PageShell title="气泡和挂件" onBack={onBack}>
@@ -264,6 +289,22 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                         {layoutSlider("时间垂直偏移", "metaOffsetY", -28, 28, "px")}
                     </div>
                     <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => patchLayout({ avatarSize:40, avatarRadius:50, msgScale:100, bubbleScale:100, rowGap:10, bubbleOffsetX:0, bubbleOffsetY:0, avatarOffsetY:0, nameOffsetX:0, nameOffsetY:0, metaOffsetX:0, metaOffsetY:0 })}>重置布局参数</button>
+                </section>
+
+                <div className="chat-decor-heading">头像框作品库</div>
+                <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
+                    <p className="text-xs opacity-65">工坊只负责制作和收藏；在这里把作品应用给当前选中的对象。左右两侧在使用时自动按聊天位置呈现。</p>
+                    {frameStore.presets.length ? (
+                        <div className="grid grid-cols-2 gap-2">
+                            {frameStore.presets.map(preset => (
+                                <div key={preset.id} className="rounded-xl border border-[var(--c-border)] p-2 space-y-2">
+                                    <div className="text-xs font-medium truncate">{preset.name}</div>
+                                    <button type="button" className="ui-btn ui-btn-soft-action w-full" onClick={() => applyFramePreset(preset)}>应用到{person.name}</button>
+                                </div>
+                            ))}
+                        </div>
+                    ) : <p className="text-xs opacity-55">头像框库还是空的，先到桌面「头像框工坊」制作并保存作品。</p>}
+                    <button type="button" className="ui-btn ui-btn-outline w-full" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
                 </section>
 
                 <div className="chat-decor-heading">头像挂件</div>
