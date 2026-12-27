@@ -206,6 +206,7 @@ export async function deleteDecorItem(slot: DecorSlot, id: string): Promise<void
         if (Object.keys(next).length > 0) sessions[sessionId] = next;
     }
     const removed = slot === "pendant" ? state.pendants.find(item => item.id === id) : undefined;
+    const removedBubble = slot === "bubble" ? state.bubbles.find(item => item.id === id) : undefined;
     saveChatDecor({
         bubbles: slot === "bubble" ? state.bubbles.filter(item => item.id !== id) : state.bubbles,
         pendants: slot === "pendant" ? state.pendants.filter(item => item.id !== id) : state.pendants,
@@ -217,6 +218,13 @@ export async function deleteDecorItem(slot: DecorSlot, id: string): Promise<void
         if (removed.assetId && !loadChatDecor().pendants.some(item => item.assetId === removed.assetId)) {
             await deleteThemeAsset(removed.assetId).catch(() => undefined);
         }
+    }
+    const bubbleAssetId = removedBubble?.nineSlice?.assetId;
+    if (bubbleAssetId && !loadChatDecor().bubbles.some(item => item.nineSlice?.assetId === bubbleAssetId)) {
+        const url = bubbleImageUrls.get(bubbleAssetId);
+        if (url) URL.revokeObjectURL(url);
+        bubbleImageUrls.delete(bubbleAssetId);
+        await deleteThemeAsset(bubbleAssetId).catch(() => undefined);
     }
 }
 
