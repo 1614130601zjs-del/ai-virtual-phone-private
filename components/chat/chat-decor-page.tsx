@@ -219,7 +219,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
 
     return (
         <PageShell title="气泡和挂件" onBack={onBack}>
-            <ChatDecorStyles decor={decor} />
+            <ChatDecorStyles decor={decor} sessionId={sessionId} />
             <div className="chat-decor-page">
                 <div className="chat-decor-people hide-scrollbar">
                     {people.map(item => (
