@@ -613,9 +613,9 @@ ${target}{
   border-image-width:${skin.nineSlice.borderWidthY}px ${skin.nineSlice.borderWidthX}px !important;
   border-image-outset:0 !important;
   border-image-repeat:${skin.nineSlice.repeatMode} !important;
+  padding:${skin.nineSlice.padTop}px ${skin.nineSlice.padRight}px ${skin.nineSlice.padBottom}px ${skin.nineSlice.padLeft}px !important;
 }
-${target} > *{
-  margin:${skin.nineSlice.padTop}px ${skin.nineSlice.padRight}px ${skin.nineSlice.padBottom}px ${skin.nineSlice.padLeft}px !important;
+${inner.map(item => `${target} ${item}`).join(",")}{
   transform:translate(${skin.nineSlice.textOffsetX}px,${skin.nineSlice.textOffsetY}px) !important;
 }
 ` : "",
