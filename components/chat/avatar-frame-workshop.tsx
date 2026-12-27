@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
 import "./avatar-frame-workshop.css";
 import type { ChatSession } from "@/lib/chat-storage";
-import { loadCharacters } from "@/lib/character-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { describeAssetSaveError } from "@/lib/theme-storage";
 import {
-  DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, resolveAvatarFrame,
+  DEFAULT_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, resolveAvatarFrame,
   type AvatarFrameConfig, type AvatarFramePreset, type AvatarFrameStore,
 } from "@/lib/avatar-frame-storage";
 
