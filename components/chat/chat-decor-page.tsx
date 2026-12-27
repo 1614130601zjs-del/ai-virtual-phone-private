@@ -33,7 +33,7 @@ import { ChatDecorStyles, PendantLayer } from "@/components/chat/chat-decor";
 import { ChatFallbackAvatar } from "@/components/chat/chat-fallback-avatar";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageShell } from "@/components/ui/page-shell";
-import { readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
+import { DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
 
 export type DecorPerson = { key: string; name: string; avatar: string | null };
 
@@ -192,13 +192,14 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const bubblePicked = pickedOf("bubble");
     const pendantPicked = pickedOf("pendant");
     const sampleText = side === "right" ? "好呀" : "在干嘛";
+    const isSelfPerson = personKey === "self" || personKey.startsWith("self:");
     const applyFramePreset = (preset: AvatarFramePreset) => {
         const frame: AvatarFrameConfig = { ...preset.frame };
         const next = {
             ...frameStore,
-            user: personKey === "self" ? frame : frameStore.user,
-            charById: personKey !== "self" ? { ...frameStore.charById, [personKey]: frame } : frameStore.charById,
-            npcById: personKey !== "self" ? { ...frameStore.npcById, [personKey]: frame } : frameStore.npcById,
+            user: isSelfPerson ? frame : frameStore.user,
+            charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: frame } : frameStore.charById,
+            npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: frame } : frameStore.npcById,
         };
         writeAvatarFrameStore(next);
         setFrameStore(next);
@@ -207,9 +208,9 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const clearAppliedFrame = () => {
         const next = {
             ...frameStore,
-            user: personKey === "self" ? { ...frameStore.user, mode: "preset" as const, preset: "none" as const } : frameStore.user,
-            charById: personKey !== "self" ? { ...frameStore.charById, [personKey]: { ...frameStore.charById[personKey], mode: "preset" as const, preset: "none" as const } } : frameStore.charById,
-            npcById: personKey !== "self" ? { ...frameStore.npcById, [personKey]: { ...frameStore.npcById[personKey], mode: "preset" as const, preset: "none" as const } } : frameStore.npcById,
+            user: isSelfPerson ? { ...frameStore.user, mode: "preset" as const, preset: "none" as const } : frameStore.user,
+            charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: { ...(frameStore.charById[personKey] || DEFAULT_AVATAR_FRAME), mode: "preset" as const, preset: "none" as const } } : frameStore.charById,
+            npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: { ...(frameStore.npcById[personKey] || DEFAULT_NPC_AVATAR_FRAME), mode: "preset" as const, preset: "none" as const } } : frameStore.npcById,
         };
         writeAvatarFrameStore(next);
         setFrameStore(next);
