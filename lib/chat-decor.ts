@@ -246,6 +246,7 @@ export async function deleteDecorItem(slot: DecorSlot, id: string): Promise<void
         pendants: slot === "pendant" ? state.pendants.filter(item => item.id !== id) : state.pendants,
         shared: clean(state.shared),
         sessions,
+        layouts: state.layouts || {},
     });
     if (removed) {
         releasePendantImageIfUnused(removed);
