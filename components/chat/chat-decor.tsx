@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import {
     buildBubbleSkinCss,
     buildPendantCss,
+    loadBubbleSkinImage,
     loadPendantImage,
     peekPendantImage,
     resolveDecor,
@@ -16,9 +17,19 @@ import {
 
 /** 做好的气泡和挂件的样式。选择器只认自己的 id，没人用时不影响任何东西 */
 export function ChatDecorStyles({ decor }: { decor: ChatDecorState }) {
+    const [bubbleImages, setBubbleImages] = useState<Record<string, string>>({});
+    useEffect(() => {
+        let cancelled = false;
+        void Promise.all(decor.bubbles.map(async skin => [skin.id, await loadBubbleSkinImage(skin)] as const))
+            .then(entries => {
+                if (cancelled) return;
+                setBubbleImages(Object.fromEntries(entries.filter((entry): entry is readonly [string, string] => !!entry[1])));
+            });
+        return () => { cancelled = true; };
+    }, [decor.bubbles]);
     const css = useMemo(
-        () => [...decor.bubbles.map(buildBubbleSkinCss), ...decor.pendants.map(buildPendantCss)].filter(Boolean).join("\n"),
-        [decor.bubbles, decor.pendants],
+        () => [...decor.bubbles.map(skin => buildBubbleSkinCss(skin, bubbleImages[skin.id])), ...decor.pendants.map(buildPendantCss)].filter(Boolean).join("\n"),
+        [decor.bubbles, decor.pendants, bubbleImages],
     );
     return css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null;
 }
