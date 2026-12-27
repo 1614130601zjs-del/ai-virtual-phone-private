@@ -6482,7 +6482,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
             <SessionCustomCSS css={liveCSS || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
-            <ChatDecorStyles decor={decor} />
+            <ChatDecorStyles decor={decor} sessionId={session.id} />
 
             {/* 全屏特效层（表情雨/礼花），不拦截任何触摸操作 */}
             <ChatScreenEffectOverlay active={activeScreenEffect} onDone={() => setActiveScreenEffect(null)} />
