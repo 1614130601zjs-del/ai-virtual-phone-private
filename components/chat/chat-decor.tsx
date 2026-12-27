@@ -44,7 +44,7 @@ export function ChatDecorStyles({ decor, sessionId }: { decor: ChatDecorState; s
             layout.nameOffsetX || layout.nameOffsetY ? `${scope} .chat-group-sender-name,${scope} .chat-msg-meta-name{position:relative !important;left:${px(layout.nameOffsetX)} !important;top:${px(layout.nameOffsetY)} !important}` : "",
             layout.metaOffsetX || layout.metaOffsetY ? `${scope} .chat-msg-meta-time{position:relative !important;left:${px(layout.metaOffsetX)} !important;top:${px(layout.metaOffsetY)} !important}` : "",
         ].filter(Boolean);
-        return rules.join("\\n");
+        return rules.join("\n");
     }, [sessionId, layout]);
     const css = useMemo(
         () => [...decor.bubbles.map(skin => buildBubbleSkinCss(skin, bubbleImages[skin.id])), ...decor.pendants.map(buildPendantCss), layoutCss].filter(Boolean).join("\n"),
