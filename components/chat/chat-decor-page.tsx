@@ -159,6 +159,12 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
         if (sessionId) setSessionDecor(sessionId, person.key, slot, value);
         else setSharedDecor(sharedKey, slot, value);
     };
+    const pickBubble = (value: string | undefined) => {
+        pick("bubble", value);
+        const targetId = value === undefined && sessionId ? sharedResolvedBubbleId : value;
+        const selected = decor.bubbles.find(item => item.id === targetId);
+        if (selected?.layout) patchLayout(selected.layout);
+    };
 
     if (editing?.slot === "bubble") {
         return (
@@ -189,6 +195,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     }
 
     const sharedResolved = resolveDecor({ ...decor, sessions: {} }, "", sharedKey === "self" ? "self" : "char");
+    const sharedResolvedBubbleId = sharedResolved.bubble;
     const bubblePicked = pickedOf("bubble");
     const pendantPicked = pickedOf("pendant");
     const sampleText = side === "right" ? "好呀" : "在干嘛";
@@ -239,11 +246,11 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                 <div className="chat-decor-heading">气泡</div>
                 <div className="chat-decor-grid" data-slot="bubble">
                     {sessionId && (
-                        <Tile label="跟随全部聊天" selected={!bubblePicked} onPick={() => pick("bubble", undefined)}>
+                        <Tile label="跟随全部聊天" selected={!bubblePicked} onPick={() => pickBubble(undefined)}>
                             <DecorBubble skinId={sharedResolved.bubble} side={side}>{sampleText}</DecorBubble>
                         </Tile>
                     )}
-                    <Tile label="不换" selected={bubblePicked === DECOR_NONE} onPick={() => pick("bubble", DECOR_NONE)}>
+                    <Tile label="不换" selected={bubblePicked === DECOR_NONE} onPick={() => pickBubble(DECOR_NONE)}>
                         <DecorBubble side={side}>{sampleText}</DecorBubble>
                     </Tile>
                     {bubbles.map(skin => (
@@ -251,15 +258,15 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                             key={skin.id}
                             label={skin.name}
                             selected={bubblePicked === skin.id}
-                            onPick={() => pick("bubble", skin.id)}
-                            onEdit={() => setEditing({ slot: "bubble", item: skin, isNew: false })}
+                            onPick={() => pickBubble(skin.id)}
+                            onEdit={() => setEditing({ slot: "bubble", item: { ...skin, layout }, isNew: false })}
                         >
                             <DecorBubble skinId={skin.id} side={side}>{sampleText}</DecorBubble>
                         </Tile>
                     ))}
                     <Tile
                         label="做一个"
-                        onPick={() => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: sharedKey, name: `气泡 ${bubbles.length + 1}`, css: "" } })}
+                        onPick={() => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: sharedKey, name: `气泡 ${bubbles.length + 1}`, css: "", layout } })}
                     >
                         <Plus size={20} strokeWidth={1.6} />
                     </Tile>
