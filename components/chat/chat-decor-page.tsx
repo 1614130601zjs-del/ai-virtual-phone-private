@@ -152,6 +152,8 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const pendants = decor.pendants.filter(item => item.owner === sharedKey);
 
     const sharedPick = decor.shared[sharedKey] ?? {};
+    const sharedResolved = resolveDecor({ ...decor, sessions: {} }, "", sharedKey === "self" ? "self" : "char");
+    const sharedResolvedBubbleId = sharedResolved.bubble;
     const pickedOf = (slot: DecorSlot): string | undefined => (
         sessionId ? decor.sessions[sessionId]?.[person.key]?.[slot] : sharedPick[slot] ?? DECOR_NONE
     );
@@ -194,8 +196,6 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
         );
     }
 
-    const sharedResolved = resolveDecor({ ...decor, sessions: {} }, "", sharedKey === "self" ? "self" : "char");
-    const sharedResolvedBubbleId = sharedResolved.bubble;
     const bubblePicked = pickedOf("bubble");
     const pendantPicked = pickedOf("pendant");
     const sampleText = side === "right" ? "好呀" : "在干嘛";
