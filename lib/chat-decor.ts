@@ -22,6 +22,7 @@ export type SharedDecorKey = "char" | "self";
 export type BubbleNineSlice = {
     enabled: boolean;
     assetId?: string;
+    assetType?: string;
     sliceTop: number;
     sliceRight: number;
     sliceBottom: number;
@@ -164,7 +165,7 @@ export async function saveBubbleSkin(skin: BubbleSkin, image?: Blob): Promise<vo
     let next = skin;
     if (image) {
         const assetId = await saveThemeAssetRaw(image, "chat_bg");
-        next = { ...skin, nineSlice: { ...skin.nineSlice!, enabled: true, assetId } };
+        next = { ...skin, nineSlice: { ...skin.nineSlice!, enabled: true, assetId, assetType: image.type || "application/octet-stream" } };
     }
     const state = loadChatDecor();
     const previous = state.bubbles.find(item => item.id === next.id);
