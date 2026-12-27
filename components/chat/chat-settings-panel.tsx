@@ -487,7 +487,6 @@ export function ChatSettingsPanel({
     const [showSearch, setShowSearch] = useState(false);
     // TA 的电脑：翻看角色云端电脑（连接了角色电脑才显示入口）
     const [showComputer, setShowComputer] = useState(false);
-    const [showAvatarFrameWorkshop, setShowAvatarFrameWorkshop] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [submittedSearchQuery, setSubmittedSearchQuery] = useState("");
     const [searchHistoryMessages, setSearchHistoryMessages] = useState<ChatMessage[]>([]);
@@ -995,7 +994,7 @@ export function ChatSettingsPanel({
                         <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
                         <div className="menu-right"><ChevronRight size={16} /></div>
                     </button>
-                    <button className="menu-item" onClick={() => setShowAvatarFrameWorkshop(true)}>
+                    <button className="menu-item" onClick={() => window.dispatchEvent(new CustomEvent("open-app", { detail: { appId: "avatar_frame", sessionId: session.id } }))}>
                         <ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.preset} />
                         <div className="menu-label-group">
                             <span className="menu-label">头像框工坊</span>
@@ -2308,9 +2307,6 @@ export function ChatSettingsPanel({
                         </div>
                     </div>
                 </div>
-            )}
-            {showAvatarFrameWorkshop && (
-                <AvatarFrameWorkshop session={session} onClose={() => setShowAvatarFrameWorkshop(false)} />
             )}
         </PageShell>
     );

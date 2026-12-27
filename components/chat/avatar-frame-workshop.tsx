@@ -13,7 +13,7 @@ import {
 } from "@/lib/avatar-frame-storage";
 
 type Side = "user" | "char" | "npc-default" | "npc";
-type Props = { session: ChatSession; onClose: () => void };
+type Props = { session: ChatSession; onClose: () => void; embedded?: boolean };
 
 function cloneFrame(frame: AvatarFrameConfig): AvatarFrameConfig { return { ...frame }; }
 
@@ -194,7 +194,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
   );
 }
 
-export function AvatarFrameWorkshop({ session, onClose }: Props) {
+export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Props) {
   const characters = useMemo(() => {
     const all = loadCharacters();
     const ids = session.isGroup ? (session.participantIds || []) : [session.contactId];
@@ -307,8 +307,8 @@ export function AvatarFrameWorkshop({ session, onClose }: Props) {
   };
   const selectedLabel = side === "user" ? "User" : side === "char" ? "Char" : side === "npc" ? "NPC 独立" : "NPC 通用兜底";
   return (
-    <div className="fixed inset-0 z-[240] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" onClick={onClose}>
-      <section className="w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--c-card)] text-[var(--c-text)] p-4 space-y-4" onClick={e => e.stopPropagation()}>
+    <div className={embedded ? "relative min-h-0 flex-1 overflow-y-auto bg-[var(--c-page-bg)] p-3 sm:p-5" : "fixed inset-0 z-[240] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"} onClick={embedded ? undefined : onClose}>
+      <section className={embedded ? "mx-auto min-h-full w-full max-w-3xl bg-[var(--c-card)] text-[var(--c-text)] p-4 sm:p-5 space-y-4" : "w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--c-card)] text-[var(--c-text)] p-4 space-y-4"} onClick={e => e.stopPropagation()}>
         <header className="flex items-center justify-between"><div><h2 className="text-base font-semibold">头像框工坊</h2><p className="text-xs opacity-65 mt-1">独立于聊天头像保存，不修改原头像</p></div><button onClick={onClose} aria-label="关闭"><X size={20}/></button></header>
         <div className="grid grid-cols-2 gap-2">
           {(["char","user","npc-default","npc"] as Side[]).map(value => <button key={value} onClick={() => setSide(value)} className={`rounded-lg border px-3 py-2 text-sm ${side===value?"border-[var(--c-accent)] bg-[var(--c-accent)]/10":"border-[var(--c-border)]"}`}>{value==="char"?"Char（角色）":value==="user"?"User（用户）":value==="npc-default"?"NPC 通用兜底":"NPC 独立"}</button>)}
