@@ -12,6 +12,7 @@ import {
     DECOR_NONE,
     deleteDecorItem,
     isSvgCode,
+    loadBubbleSkinImage,
     PENDANT_MAX_BYTES,
     resolveDecor,
     saveAvatarPendant,
@@ -300,61 +301,143 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
     onClose: () => void;
     onSaved: (skin: BubbleSkin) => void;
 }) {
+    const defaults = {
+        enabled: false, sliceTop: 32, sliceRight: 32, sliceBottom: 32, sliceLeft: 32,
+        borderWidthY: 12, borderWidthX: 16, padTop: 0, padRight: 2, padBottom: 0, padLeft: 2,
+        textOffsetX: 0, textOffsetY: 0, repeatMode: "stretch" as const,
+    };
     const [name, setName] = useState(initial.name);
     const [css, setCss] = useState(initial.css);
+    const [nineSlice, setNineSlice] = useState({ ...defaults, ...initial.nineSlice });
+    const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
+    const [storedImageUrl, setStoredImageUrl] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const previewId = `${initial.id}-draft`;
-    const previewCss = useMemo(() => buildBubbleSkinCss({ ...initial, id: previewId, css }), [initial, previewId, css]);
+    const fileRef = useRef<HTMLInputElement>(null);
+    const previewId = initial.id + "-draft";
     const side = initial.owner === "self" ? "right" : "left";
+    const imageUrl = image?.url ?? storedImageUrl;
+    const previewSkin = { ...initial, id: previewId, css, nineSlice: { ...nineSlice, enabled: nineSlice.enabled && !!imageUrl } };
+    const previewCss = useMemo(() => buildBubbleSkinCss(previewSkin, imageUrl), [initial, previewId, css, nineSlice, imageUrl]);
+
+    useEffect(() => {
+        let cancelled = false;
+        if (initial.nineSlice?.assetId) {
+            void loadBubbleSkinImage(initial).then(url => { if (!cancelled) setStoredImageUrl(url); });
+        }
+        return () => { cancelled = true; };
+    }, [initial]);
+    useEffect(() => () => { if (image?.url) URL.revokeObjectURL(image.url); }, [image]);
+
+    const patchNine = (patch: Partial<typeof defaults>) => setNineSlice(current => ({ ...current, ...patch }));
+    const chooseImage = (file?: File) => {
+        if (!file || !file.type.startsWith("image/")) return;
+        if (file.type === "image/gif" && file.size > 3 * 1024 * 1024) return;
+        const url = URL.createObjectURL(file);
+        const probe = new Image();
+        probe.onload = () => {
+            setImage(previous => { if (previous?.url) URL.revokeObjectURL(previous.url); return { blob: file, url }; });
+            setStoredImageUrl(null);
+            patchNine({ enabled: true });
+        };
+        probe.onerror = () => URL.revokeObjectURL(url);
+        probe.src = url;
+    };
+    const flipImage = () => {
+        if (!imageUrl) return;
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+            ctx.translate(canvas.width, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0);
+            canvas.toBlob(blob => {
+                if (!blob) return;
+                const url = URL.createObjectURL(blob);
+                setImage(previous => { if (previous?.url) URL.revokeObjectURL(previous.url); return { blob, url }; });
+                setStoredImageUrl(null);
+                setNineSlice(current => ({ ...current, sliceLeft: current.sliceRight, sliceRight: current.sliceLeft, padLeft: current.padRight, padRight: current.padLeft, textOffsetX: -current.textOffsetX }));
+            }, "image/png");
+        };
+        img.src = imageUrl;
+    };
+    const save = async () => {
+        setSaving(true);
+        const skin: BubbleSkin = { ...initial, name: name.trim() || initial.name, css, nineSlice: { ...nineSlice, enabled: nineSlice.enabled && !!imageUrl } };
+        try {
+            await saveBubbleSkin(skin, image?.blob);
+            onSaved(skin);
+        } finally { setSaving(false); }
+    };
+    const range = (label: string, key: keyof typeof defaults, min: number, max: number, suffix = "") => (
+        <label className="block text-xs">
+            <span className="flex justify-between"><span>{label}</span><span>{String(nineSlice[key])}{suffix}</span></span>
+            <input type="range" min={min} max={max} step={1} value={Number(nineSlice[key])} onChange={event => patchNine({ [key]: Number(event.target.value) })} className="w-full" />
+        </label>
+    );
 
     return (
-        <PageShell title={`${isNew ? "做" : "编辑"}${ownerName(initial.owner)}的气泡`} onBack={onClose}>
+        <PageShell title={isNew ? "制作气泡" : "编辑气泡"} onBack={onClose}>
             <style dangerouslySetInnerHTML={{ __html: previewCss }} />
-            <div className="chat-decor-page">
+            <div className="chat-decor-page space-y-3">
                 <div className="chat-decor-preview" data-slot="bubble" data-side={side}>
                     {PREVIEW_TEXTS[side].map(text => <DecorBubble key={text} skinId={previewId} side={side}>{text}</DecorBubble>)}
                 </div>
-                <input className="ui-input" value={name} maxLength={20} aria-label="名字" placeholder="名字" onChange={event => setName(event.target.value)} />
-                <textarea
-                    className="ui-textarea font-mono ts-13 leading-relaxed"
-                    style={{ minHeight: 260, resize: "vertical" }}
-                    value={css}
-                    aria-label="气泡的 CSS"
-                    placeholder={".bubble {\n  background: #fff0f5;\n  border-radius: 18px;\n}"}
-                    spellCheck={false}
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    onChange={event => setCss(event.target.value)}
-                />
-                <button type="button" className="ui-btn ui-btn-outline" onClick={() => setCss(bubbleExample(side))}>示例</button>
-                <EditorFooter
-                    isNew={isNew}
-                    disabled={!css.trim()}
-                    onDelete={() => setConfirmDelete(true)}
-                    onSave={() => {
-                        const skin = { ...initial, name: name.trim() || initial.name, css };
-                        saveBubbleSkin(skin);
-                        onSaved(skin);
-                    }}
-                />
+                <input className="ui-input" value={name} maxLength={20} aria-label="名字" placeholder="给这套气泡起名" onChange={event => setName(event.target.value)} />
+                <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <div><div className="text-sm font-medium">PNG 九宫格气泡</div><div className="text-xs opacity-60">四角保持形状，中间随文字长度伸缩</div></div>
+                        <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={nineSlice.enabled} disabled={!imageUrl} onChange={event => patchNine({ enabled: event.target.checked })}/>启用</label>
+                    </div>
+                    <input ref={fileRef} type="file" accept="image/png,image/webp,image/gif" className="hidden" onChange={event => { chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                    <div className="flex gap-2">
+                        <button type="button" className="ui-btn ui-btn-outline flex-1" onClick={() => fileRef.current?.click()}>{imageUrl ? "更换气泡图片" : "上传 PNG / WebP / GIF"}</button>
+                        <button type="button" className="ui-btn ui-btn-outline" disabled={!imageUrl} onClick={flipImage}>水平翻转</button>
+                    </div>
+                    {imageUrl && <div className="relative mx-auto w-full max-w-[280px] aspect-square rounded-lg overflow-hidden" style={{ backgroundImage: "linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%)", backgroundSize: "16px 16px", backgroundPosition: "0 0,0 8px,8px -8px,-8px 0" }}>
+                        <img src={imageUrl} alt="九宫格切线预览" className="w-full h-full object-contain"/>
+                        <span className="absolute inset-0 pointer-events-none">
+                            <i className="absolute left-0 right-0 border-t-2 border-red-500" style={{top: nineSlice.sliceTop + "%"}}/>
+                            <i className="absolute left-0 right-0 border-t-2 border-red-500" style={{bottom: nineSlice.sliceBottom + "%"}}/>
+                            <i className="absolute top-0 bottom-0 border-l-2 border-blue-500" style={{left: nineSlice.sliceLeft + "%"}}/>
+                            <i className="absolute top-0 bottom-0 border-l-2 border-blue-500" style={{right: nineSlice.sliceRight + "%"}}/>
+                        </span>
+                    </div>}
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                        {range("上切线", "sliceTop", 2, 48, "%")}
+                        {range("下切线", "sliceBottom", 2, 48, "%")}
+                        {range("左切线", "sliceLeft", 2, 48, "%")}
+                        {range("右切线", "sliceRight", 2, 48, "%")}
+                        {range("上下边框厚度", "borderWidthY", 0, 36, "px")}
+                        {range("左右边框厚度", "borderWidthX", 0, 40, "px")}
+                    </div>
+                    <div className="text-xs font-medium">文字留白与位置</div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                        {range("上留白", "padTop", -20, 24, "px")}
+                        {range("下留白", "padBottom", -20, 24, "px")}
+                        {range("左留白", "padLeft", -24, 28, "px")}
+                        {range("右留白", "padRight", -24, 28, "px")}
+                        {range("文字水平偏移", "textOffsetX", -24, 24, "px")}
+                        {range("文字垂直偏移", "textOffsetY", -24, 24, "px")}
+                    </div>
+                    <label className="block text-xs">边缘适配方式
+                        <select className="ui-input mt-1" value={nineSlice.repeatMode} onChange={event => patchNine({ repeatMode: event.target.value as "stretch" | "round" | "repeat" })}>
+                            <option value="stretch">平滑拉伸</option><option value="round">无缝平铺适应</option><option value="repeat">重复平铺</option>
+                        </select>
+                    </label>
+                </section>
+                <section className="space-y-2">
+                    <div className="text-sm font-medium">CSS 气泡样式（可选）</div>
+                    <textarea className="ui-textarea font-mono ts-13 leading-relaxed" style={{ minHeight: 180, resize: "vertical" }} value={css} aria-label="气泡的 CSS" placeholder={".bubble {\n  background: #fff0f5;\n  border-radius: 18px;\n}"} spellCheck={false} autoCapitalize="off" autoCorrect="off" onChange={event => setCss(event.target.value)}/>
+                    <button type="button" className="ui-btn ui-btn-outline" onClick={() => setCss(bubbleExample(side))}>CSS 示例</button>
+                </section>
+                <EditorFooter isNew={isNew} disabled={!css.trim() && !(nineSlice.enabled && !!imageUrl)} saving={saving} onDelete={() => setConfirmDelete(true)} onSave={() => void save()}/>
             </div>
-            {confirmDelete && (
-                <ConfirmDialog
-                    title={`删除「${initial.name}」？`}
-                    message="用着它的聊天会变回原来的气泡。"
-                    confirmLabel="删除"
-                    variant="danger"
-                    onCancel={() => setConfirmDelete(false)}
-                    onConfirm={() => {
-                        void deleteDecorItem("bubble", initial.id);
-                        onClose();
-                    }}
-                />
-            )}
+            {confirmDelete && <ConfirmDialog title={"删除「" + initial.name + "」？"} message="用着它的聊天会变回原来的气泡。" confirmLabel="删除" variant="danger" onCancel={() => setConfirmDelete(false)} onConfirm={() => { void deleteDecorItem("bubble", initial.id); onClose(); }}/>}
         </PageShell>
     );
 }
-
 const STAGE_AVATAR = 96;
 
 /** 从「文件」里选的 svg / apng，系统有时不给类型，按后缀补上，不然图显示不出来 */
