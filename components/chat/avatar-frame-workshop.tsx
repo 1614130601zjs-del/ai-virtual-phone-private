@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
+import { ImagePlus, Trash2, X, Copy, RotateCcw } from "lucide-react";
 import "./avatar-frame-workshop.css";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { describeAssetSaveError } from "@/lib/theme-storage";
