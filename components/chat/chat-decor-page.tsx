@@ -433,7 +433,7 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
         probe.src = url;
     };
     const flipImage = () => {
-        if (!imageUrl) return;
+        if (!imageUrl || image?.blob.type === "image/gif" || initial.nineSlice?.assetType === "image/gif") return;
         const img = new Image();
         img.onload = () => {
             const canvas = document.createElement("canvas");
@@ -483,7 +483,7 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
                     <input ref={fileRef} type="file" accept="image/png,image/webp,image/gif" className="hidden" onChange={event => { chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
                     <div className="flex gap-2">
                         <button type="button" className="ui-btn ui-btn-outline flex-1" onClick={() => fileRef.current?.click()}>{imageUrl ? "更换气泡图片" : "上传 PNG / WebP / GIF"}</button>
-                        <button type="button" className="ui-btn ui-btn-outline" disabled={!imageUrl} onClick={flipImage}>水平翻转</button>
+                        <button type="button" className="ui-btn ui-btn-outline" disabled={!imageUrl || image?.blob.type === "image/gif" || initial.nineSlice?.assetType === "image/gif"} onClick={flipImage}>水平翻转</button>
                     </div>
                     {imageUrl && <div className="relative mx-auto w-full max-w-[280px] rounded-lg overflow-hidden" style={{ aspectRatio: imageSize.width / imageSize.height, backgroundImage: "linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%)", backgroundSize: "16px 16px", backgroundPosition: "0 0,0 8px,8px -8px,-8px 0" }}>
                         <img src={imageUrl} alt="九宫格切线预览" className="w-full h-full object-contain" onLoad={event => setImageSize({ width: event.currentTarget.naturalWidth || 1, height: event.currentTarget.naturalHeight || 1 })}/>
