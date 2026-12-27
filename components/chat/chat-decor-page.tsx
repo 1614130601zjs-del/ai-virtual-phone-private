@@ -370,10 +370,11 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
             onSaved(skin);
         } finally { setSaving(false); }
     };
-    const range = (label: string, key: keyof typeof defaults, min: number, max: number, suffix = "") => (
+    type NineSliceNumericKey = "sliceTop" | "sliceRight" | "sliceBottom" | "sliceLeft" | "borderWidthY" | "borderWidthX" | "padTop" | "padRight" | "padBottom" | "padLeft" | "textOffsetX" | "textOffsetY";
+    const range = (label: string, key: NineSliceNumericKey, min: number, max: number, suffix = "") => (
         <label className="block text-xs">
             <span className="flex justify-between"><span>{label}</span><span>{String(nineSlice[key])}{suffix}</span></span>
-            <input type="range" min={min} max={max} step={1} value={Number(nineSlice[key])} onChange={event => patchNine({ [key]: Number(event.target.value) })} className="w-full" />
+            <input type="range" min={min} max={max} step={1} value={Number(nineSlice[key])} onChange={event => patchNine({ [key]: Number(event.target.value) } as Partial<typeof defaults>)} className="w-full" />
         </label>
     );
 
