@@ -41,8 +41,8 @@ export function ChatDecorStyles({ decor, sessionId }: { decor: ChatDecorState; s
             layout.avatarOffsetY ? `${scope} .chat-msg-avatar{transform:translateY(${px(layout.avatarOffsetY)}) !important}` : "",
             layout.bubbleScale !== 100 ? `${scope} .chat-msg-content-wrap .chat-bubble-role-assistant,${scope} .chat-msg-content-wrap .chat-bubble-role-user,${scope} .chat-msg-content-wrap .chat-stream-bubble,${scope} .voice-msg-text-bubble{zoom:${(layout.bubbleScale / 100).toFixed(2)} !important}` : "",
             layout.bubbleOffsetX || layout.bubbleOffsetY ? `${scope} .chat-msg-content-wrap > .chat-bubble-role-assistant,${scope} .chat-msg-content-wrap > .chat-bubble-role-user,${scope} .chat-msg-content-wrap > .chat-stream-bubble{position:relative !important;left:${px(layout.bubbleOffsetX)} !important;top:${px(layout.bubbleOffsetY)} !important}` : "",
-            layout.nameOffsetX || layout.nameOffsetY ? `${scope} .chat-group-sender-name{position:relative !important;left:${px(layout.nameOffsetX)} !important;top:${px(layout.nameOffsetY)} !important}` : "",
-            layout.metaOffsetX || layout.metaOffsetY ? `${scope} .chat-msg-meta,${scope} .chat-msg-meta-name,${scope} .chat-msg-meta-time{position:relative !important;left:${px(layout.metaOffsetX)} !important;top:${px(layout.metaOffsetY)} !important}` : "",
+            layout.nameOffsetX || layout.nameOffsetY ? `${scope} .chat-group-sender-name,${scope} .chat-msg-meta-name{position:relative !important;left:${px(layout.nameOffsetX)} !important;top:${px(layout.nameOffsetY)} !important}` : "",
+            layout.metaOffsetX || layout.metaOffsetY ? `${scope} .chat-msg-meta-time{position:relative !important;left:${px(layout.metaOffsetX)} !important;top:${px(layout.metaOffsetY)} !important}` : "",
         ].filter(Boolean);
         return rules.join("\\n");
     }, [sessionId, layout]);
