@@ -65,14 +65,34 @@ export type AvatarPendant = {
 export type DecorPick = { bubble?: string; pendant?: string };
 export type DecorSlot = keyof DecorPick;
 
+export type ChatLayoutConfig = {
+    avatarSize: number;
+    avatarRadius: number;
+    msgScale: number;
+    bubbleScale: number;
+    rowGap: number;
+    bubbleOffsetX: number;
+    bubbleOffsetY: number;
+    avatarOffsetY: number;
+    nameOffsetX: number;
+    nameOffsetY: number;
+    metaOffsetX: number;
+    metaOffsetY: number;
+};
+export const DEFAULT_CHAT_LAYOUT: ChatLayoutConfig = {
+    avatarSize: 40, avatarRadius: 50, msgScale: 100, bubbleScale: 100, rowGap: 10,
+    bubbleOffsetX: 0, bubbleOffsetY: 0, avatarOffsetY: 0,
+    nameOffsetX: 0, nameOffsetY: 0, metaOffsetX: 0, metaOffsetY: 0,
+};
 export type ChatDecorState = {
     bubbles: BubbleSkin[];
     pendants: AvatarPendant[];
     shared: Partial<Record<SharedDecorKey, DecorPick>>;
     sessions: Record<string, Record<string, DecorPick>>;
+    layouts: Record<string, ChatLayoutConfig>;
 };
 
-const EMPTY: ChatDecorState = { bubbles: [], pendants: [], shared: {}, sessions: {} };
+const EMPTY: ChatDecorState = { bubbles: [], pendants: [], shared: {}, sessions: {}, layouts: {} };
 
 let cacheRaw: string | null | undefined;
 let cache: ChatDecorState = EMPTY;
@@ -90,6 +110,7 @@ export function loadChatDecor(): ChatDecorState {
             pendants: Array.isArray(parsed.pendants) ? parsed.pendants : [],
             shared: parsed.shared && typeof parsed.shared === "object" ? parsed.shared : {},
             sessions: parsed.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {},
+            layouts: parsed.layouts && typeof parsed.layouts === "object" ? parsed.layouts : {},
         };
     } catch {
         cache = EMPTY;
@@ -99,10 +120,20 @@ export function loadChatDecor(): ChatDecorState {
 
 function saveChatDecor(next: ChatDecorState): void {
     const empty = next.bubbles.length === 0 && next.pendants.length === 0
-        && Object.keys(next.shared).length === 0 && Object.keys(next.sessions).length === 0;
+        && Object.keys(next.shared).length === 0 && Object.keys(next.sessions).length === 0 && Object.keys(next.layouts || {}).length === 0;
     if (empty) kvRemove(CHAT_DECOR_KEY);
     else kvSet(CHAT_DECOR_KEY, JSON.stringify(next));
     window.dispatchEvent(new CustomEvent(CHAT_DECOR_CHANGED_EVENT));
+}
+
+export function resolveChatLayout(state: ChatDecorState, sessionId?: string): ChatLayoutConfig {
+    const raw = sessionId ? state.layouts?.[sessionId] : state.layouts?.shared;
+    return { ...DEFAULT_CHAT_LAYOUT, ...(raw || {}) };
+}
+export function saveChatLayout(sessionId: string | undefined, layout: ChatLayoutConfig): void {
+    const state = loadChatDecor();
+    const key = sessionId || "shared";
+    saveChatDecor({ ...state, layouts: { ...(state.layouts || {}), [key]: { ...DEFAULT_CHAT_LAYOUT, ...layout } } });
 }
 
 function subscribe(callback: () => void): () => void {
