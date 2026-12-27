@@ -19,12 +19,32 @@ export const PENDANT_MAX_BYTES = 3 * 1024 * 1024;
 
 export type SharedDecorKey = "char" | "self";
 
+export type BubbleNineSlice = {
+    enabled: boolean;
+    assetId?: string;
+    sliceTop: number;
+    sliceRight: number;
+    sliceBottom: number;
+    sliceLeft: number;
+    borderWidthY: number;
+    borderWidthX: number;
+    padTop: number;
+    padRight: number;
+    padBottom: number;
+    padLeft: number;
+    textOffsetX: number;
+    textOffsetY: number;
+    repeatMode: "stretch" | "round" | "repeat";
+};
+
 export type BubbleSkin = {
     id: string;
     /** 归谁：TA（所有角色）还是我 */
     owner: SharedDecorKey;
     name: string;
     css: string;
+    /** 可选 PNG/WebP/GIF 九宫格背景；旧版 CSS 气泡无需迁移 */
+    nineSlice?: BubbleNineSlice;
 };
 
 export type AvatarPendant = {
@@ -106,9 +126,43 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
         : [...list, item];
 }
 
-export function saveBubbleSkin(skin: BubbleSkin): void {
+const bubbleImageUrls = new Map<string, string>();
+const pendingBubbleImages = new Map<string, Promise<string | null>>();
+
+export async function saveBubbleSkin(skin: BubbleSkin, image?: Blob): Promise<void> {
+    let next = skin;
+    if (image) {
+        const assetId = await saveThemeAssetRaw(image, "chat_bg");
+        next = { ...skin, nineSlice: { ...skin.nineSlice!, enabled: true, assetId } };
+    }
     const state = loadChatDecor();
-    saveChatDecor({ ...state, bubbles: upsert(state.bubbles, skin) });
+    const previous = state.bubbles.find(item => item.id === next.id);
+    saveChatDecor({ ...state, bubbles: upsert(state.bubbles, next) });
+    if (previous?.nineSlice?.assetId && previous.nineSlice.assetId !== next.nineSlice?.assetId
+        && !loadChatDecor().bubbles.some(item => item.nineSlice?.assetId === previous.nineSlice?.assetId)) {
+        const oldId = previous.nineSlice.assetId;
+        const oldUrl = bubbleImageUrls.get(oldId);
+        if (oldUrl) URL.revokeObjectURL(oldUrl);
+        bubbleImageUrls.delete(oldId);
+        await deleteThemeAsset(oldId).catch(() => undefined);
+    }
+}
+
+export async function loadBubbleSkinImage(skin: BubbleSkin): Promise<string | null> {
+    const assetId = skin.nineSlice?.assetId;
+    if (!assetId) return null;
+    const cached = bubbleImageUrls.get(assetId);
+    if (cached) return cached;
+    const pending = pendingBubbleImages.get(assetId);
+    if (pending) return pending;
+    const job = getThemeAssetDataUrl(assetId).then(dataUrl => {
+        if (!dataUrl || !loadChatDecor().bubbles.some(item => item.nineSlice?.assetId === assetId)) return null;
+        const url = dataUrlToBlobUrl(dataUrl);
+        bubbleImageUrls.set(assetId, url);
+        return url;
+    }).catch(() => null).finally(() => pendingBubbleImages.delete(assetId));
+    pendingBubbleImages.set(assetId, job);
+    return job;
 }
 
 /** image 是新选的图；没换图就不传。换掉的旧图一起删 */
@@ -472,7 +526,7 @@ const PSEUDO_RESET = [
  *   .chat-bubble-role-assistant / user  从别的美化里抄来的写法也认
  *   什么选择器都不写      就是气泡本身
  */
-export function buildBubbleSkinCss(skin: BubbleSkin): string {
+export function buildBubbleSkinCss(skin: BubbleSkin, imageUrl?: string | null): string {
     const target = `${attr("data-bubble-skin", skin.id)}${BOOST}`;
     const animated = collectAnimations(cleanCss(skin.css), "").plain;
     // 动画在改的那几样不清：带 !important 的清零会把动画压住
@@ -503,6 +557,28 @@ export function buildBubbleSkinCss(skin: BubbleSkin): string {
         `${target} .chat-quote-message > :last-child::before,${target} .chat-quote-message > :last-child::after{content:none !important}`,
         hasColor ? `${inner.map(item => `${target} ${item}`).join(",")}{color:inherit !important}` : "",
         rewriteCss(skin.css, skin.id, { selector, root: target }),
+        skin.nineSlice?.enabled && imageUrl ? `
+${target}{
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  border-radius:0 !important;
+  border-style:solid !important;
+  border-color:transparent !important;
+  border-width:${skin.nineSlice.borderWidthY}px ${skin.nineSlice.borderWidthX}px !important;
+  padding:0 !important;
+  border-image-source:url("${imageUrl}") !important;
+  border-image-slice:${skin.nineSlice.sliceTop}% ${skin.nineSlice.sliceRight}% ${skin.nineSlice.sliceBottom}% ${skin.nineSlice.sliceLeft}% fill !important;
+  border-image-width:${skin.nineSlice.borderWidthY}px ${skin.nineSlice.borderWidthX}px !important;
+  border-image-outset:0 !important;
+  border-image-repeat:${skin.nineSlice.repeatMode} !important;
+}
+${target} > *{
+  margin:${skin.nineSlice.padTop}px ${skin.nineSlice.padRight}px ${skin.nineSlice.padBottom}px ${skin.nineSlice.padLeft}px !important;
+  transform:translate(${skin.nineSlice.textOffsetX}px,${skin.nineSlice.textOffsetY}px) !important;
+}
+` : "",
     ].filter(Boolean).join("\n");
 }
 
