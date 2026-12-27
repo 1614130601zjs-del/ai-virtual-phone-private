@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
 import "./avatar-frame-workshop.css";
-import type { ChatSession } from "@/lib/chat-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { describeAssetSaveError } from "@/lib/theme-storage";
 import {
@@ -11,7 +10,7 @@ import {
   type AvatarFrameConfig, type AvatarFramePreset, type AvatarFrameStore,
 } from "@/lib/avatar-frame-storage";
 
-type Props = { session?: ChatSession; onClose: () => void; embedded?: boolean };
+type Props = { onClose: () => void; embedded?: boolean };
 
 function cloneFrame(frame: AvatarFrameConfig): AvatarFrameConfig { return { ...frame }; }
 
@@ -193,7 +192,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
   );
 }
 
-export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Props) {
+export function AvatarFrameWorkshop({ onClose, embedded = false }: Props) {
   const [store, setStore] = useState<AvatarFrameStore>(() => readAvatarFrameStore());
   const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(DEFAULT_AVATAR_FRAME));
   const [presetName, setPresetName] = useState("");
@@ -278,8 +277,8 @@ export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Prop
       <section className={embedded ? "mx-auto min-h-full w-full max-w-3xl bg-[var(--c-card)] text-[var(--c-text)] p-4 sm:p-5 space-y-4" : "w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--c-card)] text-[var(--c-text)] p-4 space-y-4"} onClick={e => e.stopPropagation()}>
         <header className="flex items-center justify-between"><div><h2 className="text-base font-semibold">头像框工坊</h2><p className="text-xs opacity-65 mt-1">独立于聊天头像保存，不修改原头像</p></div><button onClick={onClose} aria-label="关闭"><X size={20}/></button></header>
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
-          <div className={"avf-root avf-preview relative w-10 h-10 shrink-0 overflow-visible flex items-center justify-center"} style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-pink-300 to-violet-400"/>
+          <div className={"avf-root avf-preview relative w-24 h-24 shrink-0 overflow-visible flex items-center justify-center"} style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
+            <div className="w-20 h-20 rounded-[28%] bg-gradient-to-br from-pink-300 to-violet-400"/>
             {draft.mode === "preset" && draft.preset !== "none" ? <span className={"absolute inset-[-4px] rounded-[30%] pointer-events-none " + (draft.preset === "glow" ? "border-2 border-pink-200 shadow-[0_0_10px_#f9a]" : "border-2 border-violet-300")} style={{opacity:draft.opacity/100}}/> : null}
             {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:draft.sizePct+"%",height:draft.sizePct+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+draft.offsetX+"px,"+draft.offsetY+"px) rotate("+draft.rotate+"deg) scaleX("+(draft.flipX?-1:1)+")",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
             {draft.mode === "css" ? <><span className="avf-decoration absolute inset-[-4px] rounded-[30%] pointer-events-none"/><style>{cssForFrame(draft.css, ".avf-preview")}</style></> : null}
