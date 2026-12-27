@@ -46,6 +46,8 @@ export type BubbleSkin = {
     css: string;
     /** 可选 PNG/WebP/GIF 九宫格背景；旧版 CSS 气泡无需迁移 */
     nineSlice?: BubbleNineSlice;
+    /** v59-style layout snapshot restored when this bubble preset is selected */
+    layout?: ChatLayoutConfig;
 };
 
 export type AvatarPendant = {
