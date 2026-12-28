@@ -301,7 +301,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
 
                 <div className="chat-decor-heading">头像框作品库</div>
                 <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
-                    <p className="text-xs opacity-65">在这里管理并应用已保存的头像框作品。左右两侧会按聊天位置自动适配。</p>
+                    <p className="text-xs opacity-65">头像框作品库左右通用，只需保存一次；左侧使用原版，右侧自动镜像翻转。</p>
                     {frameStore.presets.length ? (
                         <div className="grid grid-cols-2 gap-2">
                             {frameStore.presets.map(preset => (
