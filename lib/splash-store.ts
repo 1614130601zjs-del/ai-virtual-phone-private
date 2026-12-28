@@ -36,6 +36,8 @@ export type SplashLibrary = {
     /** 搭配 id → 随机池；没有这一项就是跟随日间 */
     pools: Record<string, string[]>;
     autoEnter: boolean;
+    /** 跳过 React 接管前的静态开屏底色封面，动画主体仍正常播放 */
+    hideIntroCover: boolean;
     fonts: SplashFontFile[];
 };
 
@@ -46,7 +48,7 @@ export type SplashBootPlan =
 const MOTIONS: SplashMotion[] = ["none", "fade", "zoom", "settle", "bright"];
 
 function emptyLibrary(): SplashLibrary {
-    return { splashes: [], floatRemoved: false, pools: { [DAY_SET_ID]: [SPLASH_FLOAT_ID] }, autoEnter: false, fonts: [] };
+    return { splashes: [], floatRemoved: false, pools: { [DAY_SET_ID]: [SPLASH_FLOAT_ID] }, autoEnter: false, hideIntroCover: false, fonts: [] };
 }
 
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
@@ -103,6 +105,7 @@ function parseLibrary(json: string | null): SplashLibrary {
             floatRemoved: raw.floatRemoved === true,
             pools,
             autoEnter: raw.autoEnter === true,
+            hideIntroCover: raw.hideIntroCover === true,
             fonts: Array.isArray(raw.fonts) ? raw.fonts.filter((font) => font && typeof font.id === "string" && typeof font.assetId === "string") : [],
         };
     } catch {
@@ -218,6 +221,11 @@ export function setSplashFollowDay(setId: string, follow: boolean): void {
 
 export function setSplashAutoEnter(autoEnter: boolean): void {
     saveLibrary({ ...loadSplashLibrary(), autoEnter });
+}
+
+/** 跳过 React 接管前的静态封面底色；开屏动画本身不受影响 */
+export function setSplashHideIntroCover(hideIntroCover: boolean): void {
+    saveLibrary({ ...loadSplashLibrary(), hideIntroCover });
 }
 
 /** 搭配配置页那一行右边的字 */
