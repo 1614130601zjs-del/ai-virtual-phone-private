@@ -139,7 +139,6 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
 
     // 气泡作品库左右通用；挂件仍按对象分别管理。
     const bubbles = decor.bubbles;
-    const pendants = decor.pendants.filter(item => item.owner === sharedKey);
 
     const sharedPick = decor.shared[sharedKey] ?? {};
     const sharedResolved = resolveDecor({ ...decor, sessions: {} }, "", sharedKey === "self" ? "self" : "char");
@@ -200,7 +199,6 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     }
 
     const bubblePicked = pickedOf("bubble");
-    const pendantPicked = pickedOf("pendant");
     const sampleText = side === "right" ? "好呀" : "在干嘛";
     const isSelfPerson = personKey === "self" || personKey.startsWith("self:");
     const applyFrameConfig = (frame: AvatarFrameConfig) => {
@@ -328,38 +326,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                     <button type="button" className="ui-btn ui-btn-outline text-xs" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
                 </div>
 
-                <div className="chat-decor-heading">头像挂件</div>
-                <div className="chat-decor-grid" data-slot="pendant">
-                    {sessionId && (
-                        <Tile label="跟随全部" selected={!pendantPicked} onPick={() => pick("pendant", undefined)}>
-                            <DecorAvatar src={person.avatar} size={44} pendant={decor.pendants.find(item => item.id === sharedResolved.pendant)} />
-                        </Tile>
-                    )}
-                    <Tile label="不戴" selected={pendantPicked === DECOR_NONE} onPick={() => pick("pendant", DECOR_NONE)}>
-                        <DecorAvatar src={person.avatar} size={44} />
-                    </Tile>
-                    {pendants.map(pendant => (
-                        <Tile
-                            key={pendant.id}
-                            label={pendant.name}
-                            selected={pendantPicked === pendant.id}
-                            onPick={() => pick("pendant", pendant.id)}
-                            onEdit={() => setEditing({ slot: "pendant", item: pendant, isNew: false })}
-                        >
-                            <DecorAvatar src={person.avatar} size={44} pendant={pendant} />
-                        </Tile>
-                    ))}
-                    <Tile
-                        label="做一个"
-                        onPick={() => setEditing({
-                            slot: "pendant",
-                            isNew: true,
-                            item: { id: createDecorId("pendant"), owner: sharedKey, name: `挂件 ${pendants.length + 1}`, kind: "image", scale: 1.4, x: 0, y: 0 },
-                        })}
-                    >
-                        <Plus size={20} strokeWidth={1.6} />
-                    </Tile>
-                </div>
+
             </div>
         </PageShell>
     );
