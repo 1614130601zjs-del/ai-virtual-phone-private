@@ -301,7 +301,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
 
                 <div className="chat-decor-heading">头像框作品库</div>
                 <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
-                    <p className="text-xs opacity-65">工坊只负责制作和收藏；在这里把作品应用给当前选中的对象。左右两侧在使用时自动按聊天位置呈现。</p>
+                    <p className="text-xs opacity-65">在这里管理并应用已保存的头像框作品。左右两侧会按聊天位置自动适配。</p>
                     {frameStore.presets.length ? (
                         <div className="grid grid-cols-2 gap-2">
                             {frameStore.presets.map(preset => (
@@ -311,7 +311,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                                 </div>
                             ))}
                         </div>
-                    ) : <p className="text-xs opacity-55">头像框库还是空的，先到桌面「头像框工坊」制作并保存作品。</p>}
+                    ) : <p className="text-xs opacity-55">头像框库还是空的。</p>}
                     <button type="button" className="ui-btn ui-btn-outline w-full" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
                 </section>
 
