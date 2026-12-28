@@ -14,6 +14,7 @@ type Props = {
   onClose: () => void;
   embedded?: boolean;
   initialPreset?: AvatarFramePreset;
+  avatar?: string | null;
   onSavePreset?: (preset: AvatarFramePreset) => void;
 };
 
@@ -203,7 +204,7 @@ export function AvatarFrameOverlay({ side, targetId, children, frameOverride }: 
   );
 }
 
-export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, onSavePreset }: Props) {
+export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, avatar, onSavePreset }: Props) {
   const [store, setStore] = useState<AvatarFrameStore>(() => readAvatarFrameStore());
   const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(initialPreset?.frame || DEFAULT_AVATAR_FRAME));
   const [presetName, setPresetName] = useState(initialPreset?.name || "");
@@ -293,7 +294,7 @@ export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, 
         <header className="flex items-center justify-between"><div><h2 className="text-base font-semibold">{onSavePreset ? "头像框编辑" : "头像框工坊"}</h2><p className="text-xs opacity-65 mt-1">调整外观与位置，保存后回到共用作品库</p></div><button onClick={onClose} aria-label="关闭"><X size={20}/></button></header>
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
           <div className={"avf-root avf-preview relative w-24 h-24 shrink-0 overflow-visible flex items-center justify-center"} style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
-            <div className="w-20 h-20 rounded-[28%] bg-gradient-to-br from-pink-300 to-violet-400"/>
+            <div className="w-20 h-20 overflow-hidden rounded-[28%] bg-[var(--c-input)] border border-[var(--c-border)]">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" draggable={false}/> : <div className="flex h-full w-full items-center justify-center text-xs opacity-45">头像</div>}</div>
             {draft.mode === "preset" && draft.preset !== "none" ? <span className={"absolute inset-[-4px] rounded-[30%] pointer-events-none " + (draft.preset === "glow" ? "border-2 border-pink-200 shadow-[0_0_10px_#f9a]" : "border-2 border-violet-300")} style={{opacity:draft.opacity/100}}/> : null}
             {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:draft.sizePct+"%",height:draft.sizePct+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+draft.offsetX+"px,"+draft.offsetY+"px) rotate("+draft.rotate+"deg) scaleX("+(draft.flipX?-1:1)+")",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
             {draft.mode === "css" ? <><span className="avf-decoration absolute inset-[-4px] rounded-[30%] pointer-events-none"/><style>{cssForFrame(draft.css, ".avf-preview")}</style></> : null}
