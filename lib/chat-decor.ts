@@ -587,7 +587,7 @@ export function buildBubbleSkinCss(skin: BubbleSkin, imageUrl?: string | null): 
     };
     // 有的美化把字的颜色写在气泡里面的文字层上，气泡自己写了 color 也传不进去
     const hasColor = /(^|[;{\s])color\s*:/i.test(skin.css);
-    const inner = "> .chat-markdown,> .chat-stream-text,> .chat-bilingual-block,.chat-markdown-paragraph,.chat-quote-message > :last-child"
+    const inner = "> span,> .chat-markdown,> .chat-stream-text,> .chat-bilingual-block,.chat-markdown-paragraph,.chat-quote-message > :last-child"
         .split(",");
     return [
         `${target}{${important(BUBBLE_RESET)}}`,
