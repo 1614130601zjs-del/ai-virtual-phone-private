@@ -174,10 +174,10 @@ export function SplashLibraryPage({ initialSet, onNotice }: { initialSet: string
             <div className="splash-card">
                 <div className="splash-row">
                     <span className="splash-row-text">
-                        <span className="menu-label">隐藏前置静态封面</span>
-                        <span className="menu-desc">跳过动画开始前的静态底色，后续动画照常播放</span>
+                        <span className="menu-label">跳过开屏动画</span>
+                        <span className="menu-desc">开启后直接进入桌面，不播放开屏动画</span>
                     </span>
-                    <Switch on={library.hideIntroCover} label="隐藏前置静态封面" onChange={setSplashHideIntroCover} />
+                    <Switch on={library.hideIntroCover} label="跳过开屏动画" onChange={setSplashHideIntroCover} />
                 </div>
                 <div className="splash-row">
                     <span className="splash-row-text">
