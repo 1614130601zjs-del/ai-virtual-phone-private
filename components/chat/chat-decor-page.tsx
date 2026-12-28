@@ -153,8 +153,6 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const pickBubble = (value: string | undefined) => {
         pick("bubble", value);
         const targetId = value === undefined && sessionId ? sharedResolvedBubbleId : value;
-        const selected = decor.bubbles.find(item => item.id === targetId);
-        if (selected?.layout) patchLayout(selected.layout);
     };
 
     if (editing?.slot === "bubble") {
@@ -278,8 +276,8 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                         getId={skin => skin.id}
                         getName={skin => skin.name}
                         onPick={skin => pickBubble(skin.id)}
-                        onEdit={skin => setEditing({ slot: "bubble", item: { ...skin, layout }, isNew: false })}
-                        onCreate={() => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: sharedKey, name: `气泡 ${bubbles.length + 1}`, css: "", layout } })}
+                        onEdit={skin => setEditing({ slot: "bubble", item: skin, isNew: false })}
+                        onCreate={() => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: sharedKey, name: `气泡 ${bubbles.length + 1}`, css: "" } })}
                         renderPreview={skin => <DecorBubble skinId={skin.id} side={side}>{sampleText}</DecorBubble>}
                     />
                 </div>
