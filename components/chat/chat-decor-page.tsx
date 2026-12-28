@@ -272,55 +272,42 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                     <Tile label="不换" selected={bubblePicked === DECOR_NONE} onPick={() => pickBubble(DECOR_NONE)}>
                         <DecorBubble side={side}>{sampleText}</DecorBubble>
                     </Tile>
-                    {bubbles.map(skin => (
-                        <Tile
-                            key={skin.id}
-                            label={skin.name}
-                            selected={bubblePicked === skin.id}
-                            onPick={() => pickBubble(skin.id)}
-                            onEdit={() => setEditing({ slot: "bubble", item: { ...skin, layout }, isNew: false })}
-                        >
-                            <DecorBubble skinId={skin.id} side={side}>{sampleText}</DecorBubble>
-                        </Tile>
-                    ))}
-                    <Tile
-                        label="做一个"
-                        onPick={() => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: sharedKey, name: `气泡 ${bubbles.length + 1}`, css: "", layout } })}
-                    >
-                        <Plus size={20} strokeWidth={1.6} />
-                    </Tile>
+                    <WorkLibrary
+                        items={bubbles}
+                        selectedId={bubblePicked}
+                        getId={skin => skin.id}
+                        getName={skin => skin.name}
+                        onPick={skin => pickBubble(skin.id)}
+                        onEdit={skin => setEditing({ slot: "bubble", item: { ...skin, layout }, isNew: false })}
+                        onCreate={() => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: sharedKey, name: `气泡 ${bubbles.length + 1}`, css: "", layout } })}
+                        renderPreview={skin => <DecorBubble skinId={skin.id} side={side}>{sampleText}</DecorBubble>}
+                    />
                 </div>
 
                 <div className="chat-decor-heading">头像框 <span className="text-xs font-normal opacity-60">作品库共用</span></div>
                 <p className="mb-2 text-xs opacity-60">保存一次，user 和 char 都能使用；两边可分别选择，char 自动镜像。</p>
                 <div className="chat-decor-grid" data-slot="avatar-frame">
-                    {frameStore.presets.map(preset => {
-                        const currentFrame = isSelfPerson ? frameStore.user : (frameStore.charById[personKey] || DEFAULT_AVATAR_FRAME);
-                        const selected = JSON.stringify(currentFrame) === JSON.stringify(preset.frame);
-                        return (
-                            <Tile
-                                key={preset.id}
-                                label={preset.name}
-                                selected={selected}
-                                onPick={() => applyFramePreset(preset)}
-                                onEdit={() => setEditingFrame({ preset, isNew: false })}
-                            >
-                                <span className="relative inline-flex h-12 w-12 items-center justify-center overflow-visible">
-                                    <AvatarFrameOverlay side={isSelfPerson ? "user" : "char"} targetId={personKey} frameOverride={preset.frame}>
-                                        <span className="block h-10 w-10 overflow-hidden rounded-[28%] border border-[var(--c-border)]">
-                                            <AvatarPicture src={person.avatar} />
-                                        </span>
-                                    </AvatarFrameOverlay>
-                                </span>
-                            </Tile>
-                        );
-                    })}
-                    <Tile label="做一个" onPick={() => setEditingFrame({
-                        isNew: true,
-                        preset: { id: `frame_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, name: `头像框 ${frameStore.presets.length + 1}`, frame: { ...DEFAULT_AVATAR_FRAME } },
-                    })}>
-                        <Plus size={20} strokeWidth={1.6} />
-                    </Tile>
+                    <WorkLibrary
+                        items={frameStore.presets}
+                        selectedId={frameStore.presets.find(preset => JSON.stringify(isSelfPerson ? frameStore.user : (frameStore.charById[personKey] || DEFAULT_AVATAR_FRAME)) === JSON.stringify(preset.frame))?.id}
+                        getId={preset => preset.id}
+                        getName={preset => preset.name}
+                        onPick={applyFramePreset}
+                        onEdit={preset => setEditingFrame({ preset, isNew: false })}
+                        onCreate={() => setEditingFrame({
+                            isNew: true,
+                            preset: { id: `frame_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, name: `头像框 ${frameStore.presets.length + 1}`, frame: { ...DEFAULT_AVATAR_FRAME } },
+                        })}
+                        renderPreview={preset => (
+                            <span className="relative inline-flex h-12 w-12 items-center justify-center overflow-visible">
+                                <AvatarFrameOverlay side={isSelfPerson ? "user" : "char"} targetId={personKey} frameOverride={preset.frame}>
+                                    <span className="block h-10 w-10 overflow-hidden rounded-[28%] border border-[var(--c-border)]">
+                                        <AvatarPicture src={person.avatar} />
+                                    </span>
+                                </AvatarFrameOverlay>
+                            </span>
+                        )}
+                    />
                 </div>
                 <div className="mt-2 flex justify-end">
                     <button type="button" className="ui-btn ui-btn-outline text-xs" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
@@ -438,6 +425,41 @@ function Tile({ label, selected, onPick, onEdit, children }: {
                 </button>
             )}
         </div>
+    );
+}
+
+
+function WorkLibrary<T>({ items, selectedId, getId, getName, onPick, onEdit, onCreate, createLabel = "做一个", renderPreview }: {
+    items: T[];
+    selectedId?: string;
+    getId: (item: T) => string;
+    getName: (item: T) => string;
+    onPick: (item: T) => void;
+    onEdit: (item: T) => void;
+    onCreate: () => void;
+    createLabel?: string;
+    renderPreview: (item: T) => React.ReactNode;
+}) {
+    return (
+        <>
+            {items.map(item => {
+                const id = getId(item);
+                return (
+                    <Tile
+                        key={id}
+                        label={getName(item)}
+                        selected={selectedId === id}
+                        onPick={() => onPick(item)}
+                        onEdit={() => onEdit(item)}
+                    >
+                        {renderPreview(item)}
+                    </Tile>
+                );
+            })}
+            <Tile label={createLabel} onPick={onCreate}>
+                <Plus size={20} strokeWidth={1.6} />
+            </Tile>
+        </>
     );
 }
 
