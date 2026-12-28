@@ -32,6 +32,7 @@ import { ConfirmDialog } from "@/components/ui/modal";
 import { PageShell } from "@/components/ui/page-shell";
 import { DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
 import { AvatarFrameOverlay, AvatarFrameWorkshop } from "@/components/chat/avatar-frame-workshop";
+import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 
 export type DecorPerson = { key: string; name: string; avatar: string | null };
 
