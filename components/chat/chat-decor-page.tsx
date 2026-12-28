@@ -147,8 +147,8 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const sharedKey = sharedDecorKey(person.key);
     const side = sharedKey === "self" ? "right" : "left";
 
-    // TA 和我各有一份，改一边的不会动到另一边
-    const bubbles = decor.bubbles.filter(item => item.owner === sharedKey);
+    // 气泡作品库左右通用；挂件仍按对象分别管理。
+    const bubbles = decor.bubbles;
     const pendants = decor.pendants.filter(item => item.owner === sharedKey);
 
     const sharedPick = decor.shared[sharedKey] ?? {};
@@ -243,7 +243,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                     ))}
                 </div>
 
-                <div className="chat-decor-heading">气泡</div>
+                <div className="chat-decor-heading">气泡 <span className="text-xs font-normal opacity-60">左右通用</span></div>
                 <div className="chat-decor-grid" data-slot="bubble">
                     {sessionId && (
                         <Tile label="跟随全部聊天" selected={!bubblePicked} onPick={() => pickBubble(undefined)}>
@@ -502,10 +502,10 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
                         </span>
                     </div>}
                     <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                        {range("上切线", "sliceTop", 2, 48, "%")}
-                        {range("下切线", "sliceBottom", 2, 48, "%")}
-                        {range("左切线", "sliceLeft", 2, 48, "%")}
-                        {range("右切线", "sliceRight", 2, 48, "%")}
+                        {range("上切线", "sliceTop", 0, 100, "%")}
+                        {range("下切线", "sliceBottom", 0, 100, "%")}
+                        {range("左切线", "sliceLeft", 0, 100, "%")}
+                        {range("右切线", "sliceRight", 0, 100, "%")}
                         {range("上下边框厚度", "borderWidthY", 0, 36, "px")}
                         {range("左右边框厚度", "borderWidthX", 0, 40, "px")}
                     </div>
