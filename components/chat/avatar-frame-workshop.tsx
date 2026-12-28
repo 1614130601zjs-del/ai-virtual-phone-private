@@ -158,10 +158,16 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
 export function AvatarFrameOverlay({ side, targetId, children }: {
   side: "user" | "char" | "npc"; targetId?: string; children: ReactNode;
 }) {
-  const [frame, setFrame] = useState<AvatarFrameConfig>(() => resolveAvatarFrame(readAvatarFrameStore(), side, targetId));
+  const [frame, setFrame] = useState<AvatarFrameConfig>(() => {
+    const resolved = resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+    return side === "char" ? mirrorFrame(resolved) : resolved;
+  });
   const [image, setImage] = useState("");
   useEffect(() => {
-    const refresh = () => setFrame(resolveAvatarFrame(readAvatarFrameStore(), side, targetId));
+      const refresh = () => {
+      const resolved = resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+      setFrame(side === "char" ? mirrorFrame(resolved) : resolved);
+    };
     window.addEventListener("avatar-frame-store-updated", refresh);
     return () => window.removeEventListener("avatar-frame-store-updated", refresh);
   }, [side, targetId]);
