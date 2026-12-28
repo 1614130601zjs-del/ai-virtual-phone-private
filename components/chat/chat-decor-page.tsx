@@ -325,7 +325,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                     ) : <p className="text-xs opacity-55">头像框库还是空的。</p>}
                     {editingFramePresetId && (() => {
                         const preset = frameStore.presets.find(item => item.id === editingFramePresetId);
-                        return preset ? <AvatarFrameInlineEditor key={preset.id} preset={preset} onCancel={() => setEditingFramePresetId(null)} onSave={saveFramePreset} /> : null;
+                        return preset ? <AvatarFrameInlineEditor key={preset.id} preset={preset} avatar={person.avatar} onCancel={() => setEditingFramePresetId(null)} onSave={saveFramePreset} /> : null;
                     })()}
                     <button type="button" className="ui-btn ui-btn-outline w-full" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
                 </section>
@@ -367,8 +367,9 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     );
 }
 
-function AvatarFrameInlineEditor({ preset, onCancel, onSave }: {
+function AvatarFrameInlineEditor({ preset, avatar, onCancel, onSave }: {
     preset: AvatarFramePreset;
+    avatar: string | null;
     onCancel: () => void;
     onSave: (id: string, name: string, frame: AvatarFrameConfig) => void;
 }) {
@@ -415,12 +416,19 @@ function AvatarFrameInlineEditor({ preset, onCancel, onSave }: {
                     {(["none", "cute", "glow"] as const).map(value => <button key={value} type="button" className="ui-btn ui-btn-outline" onClick={() => patch({ preset: value })}>{value === "none" ? "无" : value === "cute" ? "渐变环" : "柔光环"}</button>)}
                 </div>
             )}
+            <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
+                <div className="relative h-20 w-20 shrink-0 overflow-visible rounded-[28%]">
+                    {avatar ? <img src={avatar} alt="" className="h-full w-full rounded-[28%] object-cover" /> : <div className="h-full w-full rounded-[28%] bg-[var(--c-border)]" />}
+                    {draft.mode === "preset" && draft.preset !== "none" && <span className="pointer-events-none absolute inset-[-4px] rounded-[32%]" style={{ border: "2px solid " + (draft.preset === "glow" ? "#f3b4d2" : "#a9a4e8"), boxShadow: draft.preset === "glow" ? "0 0 12px #f3b4d2" : "none", opacity: draft.opacity / 100 }} />}
+                    {draft.mode === "image" && imagePreview && <img src={imagePreview} alt="" className="pointer-events-none absolute left-1/2 top-1/2 max-w-none object-contain" style={{ width: draft.sizePct + "%", height: draft.sizePct + "%", transform: "translate(-50%,-50%) translate(" + draft.offsetX + "px," + draft.offsetY + "px) rotate(" + draft.rotate + "deg) scaleX(" + (draft.flipX ? -1 : 1) + ")", opacity: draft.opacity / 100, zIndex: draft.layer === "back" ? 0 : 5 }} />}
+                </div>
+                <div className="min-w-0 text-xs opacity-70">实时预览 · {draft.mode === "css" ? "CSS 样式" : draft.mode === "image" ? "图片头像框" : "内置样式"}<div className="mt-1">调整后保存会同步更新当前对象。</div></div>
+            </div>
             {draft.mode === "image" && (
                 <div className="space-y-2">
                     <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={event => { void upload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
                     <button type="button" className="ui-btn ui-btn-outline w-full" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? "正在保存图片…" : "上传头像框图片"}</button>
                     <input className="ui-input" value={draft.imageUrl} placeholder="或粘贴图片链接" onChange={event => patch({ imageUrl: event.target.value, imageId: "" })} />
-                    {imagePreview && <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-xl bg-[var(--c-input)] p-2"><img src={imagePreview} alt="头像框预览" className="h-full w-full object-contain" /></div>}
                 </div>
             )}
             {draft.mode === "css" && <textarea className="ui-input min-h-28 font-mono text-xs" value={draft.css} onChange={event => patch({ css: event.target.value })} placeholder="输入头像框 CSS" />}
