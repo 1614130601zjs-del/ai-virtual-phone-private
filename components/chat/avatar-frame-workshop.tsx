@@ -10,7 +10,12 @@ import {
   type AvatarFrameConfig, type AvatarFramePreset, type AvatarFrameStore,
 } from "@/lib/avatar-frame-storage";
 
-type Props = { onClose: () => void; embedded?: boolean };
+type Props = {
+  onClose: () => void;
+  embedded?: boolean;
+  initialPreset?: AvatarFramePreset;
+  onSavePreset?: (preset: AvatarFramePreset) => void;
+};
 
 function cloneFrame(frame: AvatarFrameConfig): AvatarFrameConfig { return { ...frame }; }
 
@@ -155,22 +160,22 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
   });
 }
 
-export function AvatarFrameOverlay({ side, targetId, children }: {
-  side: "user" | "char" | "npc"; targetId?: string; children: ReactNode;
+export function AvatarFrameOverlay({ side, targetId, children, frameOverride }: {
+  side: "user" | "char" | "npc"; targetId?: string; children: ReactNode; frameOverride?: AvatarFrameConfig;
 }) {
   const [frame, setFrame] = useState<AvatarFrameConfig>(() => {
-    const resolved = resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+    const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
     return side === "char" ? mirrorFrame(resolved) : resolved;
   });
   const [image, setImage] = useState("");
   useEffect(() => {
       const refresh = () => {
-      const resolved = resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+      const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
       setFrame(side === "char" ? mirrorFrame(resolved) : resolved);
     };
     window.addEventListener("avatar-frame-store-updated", refresh);
     return () => window.removeEventListener("avatar-frame-store-updated", refresh);
-  }, [side, targetId]);
+  }, [side, targetId, frameOverride]);
   useEffect(() => {
     let alive = true;
     if (frame.imageId) {
@@ -198,10 +203,10 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
   );
 }
 
-export function AvatarFrameWorkshop({ onClose, embedded = false }: Props) {
+export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, onSavePreset }: Props) {
   const [store, setStore] = useState<AvatarFrameStore>(() => readAvatarFrameStore());
-  const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(DEFAULT_AVATAR_FRAME));
-  const [presetName, setPresetName] = useState("");
+  const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(initialPreset?.frame || DEFAULT_AVATAR_FRAME));
+  const [presetName, setPresetName] = useState(initialPreset?.name || "");
   const [status, setStatus] = useState("");
   const [previewImage, setPreviewImage] = useState("");
   const [cropSource, setCropSource] = useState("");
@@ -254,6 +259,10 @@ export function AvatarFrameWorkshop({ onClose, embedded = false }: Props) {
   const savePreset = () => {
     const name = presetName.trim();
     if (!name) { setStatus("先填写方案名称"); return; }
+    if (onSavePreset) {
+      onSavePreset({ id: initialPreset?.id || crypto.randomUUID(), name, frame: cloneFrame(draft) });
+      return;
+    }
     const existing = store.presets.find(p => p.name === name);
     const presets = existing
       ? store.presets.map(p => p.id === existing.id ? { ...p, side: undefined, frame: cloneFrame(draft) } : p)
@@ -324,11 +333,23 @@ export function AvatarFrameWorkshop({ onClose, embedded = false }: Props) {
           <button onClick={() => setDraft(cloneFrame(DEFAULT_AVATAR_FRAME))} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
         </div>
         {status && <p className="text-xs opacity-75" role="status">{status}</p>}
-        <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
-          <div className="text-sm font-medium">头像框预设库</div>
-          <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-input)] px-3 text-sm">保存方案</button></div>
-          {store.presets.map(p => <div key={p.id} className="flex items-center gap-2 text-sm"><button className="min-w-0 flex-1 truncate text-left" onClick={()=>applyPreset(p)}>{p.name}</button><button className="rounded bg-[var(--c-input)] px-2 py-1 text-xs" onClick={()=>overwritePreset(p.id)}>覆盖</button><button onClick={()=>removePreset(p.id)} aria-label="删除方案"><Trash2 size={15}/></button></div>)}
-        </div>
+        {onSavePreset ? (
+          <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
+            <label className="block text-xs opacity-70">作品名称</label>
+            <input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="给头像框起个名字" maxLength={40} className="w-full rounded-lg border border-[var(--c-border)] bg-transparent px-3 py-2 text-sm"/>
+            {status && <p className="text-xs opacity-70" role="status">{status}</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm">取消</button>
+              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm font-medium">保存并应用</button>
+            </div>
+          </div>
+        ) : (
+          <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
+            <div className="text-sm font-medium">头像框预设库</div>
+            <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-input)] px-3 text-sm">保存方案</button></div>
+            {store.presets.map(p => <div key={p.id} className="flex items-center gap-2 text-sm"><button className="min-w-0 flex-1 truncate text-left" onClick={()=>applyPreset(p)}>{p.name}</button><button className="rounded bg-[var(--c-input)] px-2 py-1 text-xs" onClick={()=>overwritePreset(p.id)}>覆盖</button><button onClick={()=>removePreset(p.id)} aria-label="删除方案"><Trash2 size={15}/></button></div>)}
+          </div>
+        )}
       </section>
       {cropSource && <AvatarFrameCropper source={cropSource} isGif={cropIsGif} onCancel={() => {setCropSource("");setCropOriginalFile(null);}} onConfirm={value => void finishCrop(value)} />}
     </div>
