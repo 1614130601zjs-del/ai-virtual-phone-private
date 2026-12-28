@@ -188,6 +188,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
             <PageShell title={editingFrame.isNew ? "新建头像框" : "编辑头像框"} onBack={() => setEditingFrame(null)}>
                 <AvatarFrameWorkshop
                     embedded
+                    avatar={person.avatar}
                     initialPreset={editingFrame.preset}
                     onClose={() => setEditingFrame(null)}
                     onSavePreset={(preset) => saveFramePreset(preset.id, preset.name, preset.frame, editingFrame.isNew)}
