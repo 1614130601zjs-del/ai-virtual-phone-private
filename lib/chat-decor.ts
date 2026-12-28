@@ -1,7 +1,7 @@
 "use client";
 
 // 聊天里的气泡和头像挂件：叠在当前美化上面的一层。
-// 做好的气泡、挂件都存在这里，TA 和我各有一份（owner），改一边的不会动到另一边。选哪个分两层：
+// 做好的气泡作品保存在同一份全局库，user 和 char 都能看到；owner 仅保留旧作品来源信息，不参与气泡库过滤。挂件仍按对象区分。选哪个分两层：
 //   shared    全部聊天共用的，只分 TA / 我
 //   sessions  某个聊天单独选的，按人记（key 和换头像的 avatarOverrides 同一套："self" / self:身份id / 角色 id）
 // 单独选的那格没写就是跟随共用的；写 DECOR_NONE 是这里不用。都没选时聊天窗和原来一模一样。
@@ -40,7 +40,7 @@ export type BubbleNineSlice = {
 
 export type BubbleSkin = {
     id: string;
-    /** 归谁：TA（所有角色）还是我 */
+    /** 旧作品来源标记；气泡作品库已改为 user / char 共用，不按 owner 过滤 */
     owner: SharedDecorKey;
     name: string;
     css: string;
