@@ -125,7 +125,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const [personKey, setPersonKey] = useState(people[0]?.key ?? "self");
     const [editing, setEditing] = useState<Editing | null>(null);
     const [frameStore, setFrameStore] = useState(() => readAvatarFrameStore());
-    const [editingFramePresetId, setEditingFramePresetId] = useState<string | null>(null);
+    const [editingFrame, setEditingFrame] = useState<{ preset: AvatarFramePreset; isNew: boolean } | null>(null);
     useEffect(() => {
         const refresh = () => setFrameStore(readAvatarFrameStore());
         window.addEventListener("avatar-frame-store-updated", refresh);
@@ -185,6 +185,21 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
             />
         );
     }
+    if (editingFrame) {
+        return (
+            <PageShell title={editingFrame.isNew ? "新建头像框" : "编辑头像框"} onBack={() => setEditingFrame(null)}>
+                <div className="chat-decor-page">
+                    <AvatarFrameInlineEditor
+                        key={editingFrame.preset.id}
+                        preset={editingFrame.preset}
+                        avatar={person.avatar}
+                        onCancel={() => setEditingFrame(null)}
+                        onSave={(id, name, frame) => saveFramePreset(id, name, frame, editingFrame.isNew)}
+                    />
+                </div>
+            </PageShell>
+        );
+    }
 
     const bubblePicked = pickedOf("bubble");
     const pendantPicked = pickedOf("pendant");
@@ -202,13 +217,15 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
         window.dispatchEvent(new Event("avatar-frame-store-updated"));
     };
     const applyFramePreset = (preset: AvatarFramePreset) => applyFrameConfig(preset.frame);
-    const saveFramePreset = (presetId: string, name: string, frame: AvatarFrameConfig) => {
-        // 作品库是全局共用的；编辑作品时同时更新当前对象的佩戴配置。
-        // 必须一次性合并写入，不能再调用闭包里旧 frameStore 的 applyFrameConfig，
-        // 否则第二次写入会把刚保存的 presets 覆盖回旧版本。
+    const saveFramePreset = (presetId: string, name: string, frame: AvatarFrameConfig, isNew = false) => {
+        const savedPreset: AvatarFramePreset = { id: presetId, name, frame: { ...frame } };
+        const exists = frameStore.presets.some(item => item.id === presetId);
+        const presets = isNew || !exists
+            ? [...frameStore.presets, savedPreset]
+            : frameStore.presets.map(item => item.id === presetId ? savedPreset : item);
         const next = {
             ...frameStore,
-            presets: frameStore.presets.map(item => item.id === presetId ? { ...item, name, frame: { ...frame } } : item),
+            presets,
             user: isSelfPerson ? { ...frame } : frameStore.user,
             charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: { ...frame } } : frameStore.charById,
             npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: { ...frame } } : frameStore.npcById,
@@ -216,7 +233,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
         writeAvatarFrameStore(next);
         setFrameStore(next);
         window.dispatchEvent(new Event("avatar-frame-store-updated"));
-        setEditingFramePresetId(null);
+        setEditingFrame(null);
     };
     const clearAppliedFrame = () => {
         const next = {
@@ -278,26 +295,41 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                     </Tile>
                 </div>
 
-                <div className="chat-decor-heading">头像框作品库</div>
-                <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
-                    <p className="text-xs opacity-65">头像框作品库左右通用，只需保存一次；左侧使用原版，右侧自动镜像翻转。</p>
-                    {frameStore.presets.length ? (
-                        <div className="grid grid-cols-2 gap-2">
-                            {frameStore.presets.map(preset => (
-                                <div key={preset.id} className="rounded-xl border border-[var(--c-border)] p-2 space-y-2">
-                                    <div className="text-xs font-medium truncate">{preset.name}</div>
-                                    <button type="button" className="ui-btn ui-btn-soft-action w-full" onClick={() => applyFramePreset(preset)}>应用到{person.name}</button>
-                                    <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setEditingFramePresetId(current => current === preset.id ? null : preset.id)}>{editingFramePresetId === preset.id ? "收起调整" : "就在这里调整"}</button>
-                                </div>
-                            ))}
-                        </div>
-                    ) : <p className="text-xs opacity-55">头像框库还是空的。</p>}
-                    {editingFramePresetId && (() => {
-                        const preset = frameStore.presets.find(item => item.id === editingFramePresetId);
-                        return preset ? <AvatarFrameInlineEditor key={preset.id} preset={preset} avatar={person.avatar} onCancel={() => setEditingFramePresetId(null)} onSave={saveFramePreset} /> : null;
-                    })()}
-                    <button type="button" className="ui-btn ui-btn-outline w-full" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
-                </section>
+                <div className="chat-decor-heading">头像框 <span className="text-xs font-normal opacity-60">作品库共用</span></div>
+                <p className="mb-2 text-xs opacity-60">保存一次，user 和 char 都能使用；两边可分别选择，char 自动镜像。</p>
+                <div className="chat-decor-grid" data-slot="avatar-frame">
+                    {frameStore.presets.map(preset => {
+                        const currentFrame = isSelfPerson ? frameStore.user : (frameStore.charById[personKey] || DEFAULT_AVATAR_FRAME);
+                        const selected = JSON.stringify(currentFrame) === JSON.stringify(preset.frame);
+                        return (
+                            <Tile
+                                key={preset.id}
+                                label={preset.name}
+                                selected={selected}
+                                onPick={() => applyFramePreset(preset)}
+                                onEdit={() => setEditingFrame({ preset, isNew: false })}
+                            >
+                                <span className="relative inline-flex h-12 w-12 items-center justify-center">
+                                    <span className="h-10 w-10 overflow-hidden rounded-[28%] border border-[var(--c-border)]">
+                                        <AvatarPicture src={person.avatar} />
+                                    </span>
+                                    {preset.frame.mode === "preset" && preset.frame.preset !== "none" && <span className="pointer-events-none absolute inset-0 rounded-[32%]" style={{ border: "2px solid var(--c-accent)", opacity: preset.frame.opacity / 100 }} />}
+                                    {preset.frame.mode === "image" && <span className="pointer-events-none absolute inset-0 rounded-[32%] border-2 border-[var(--c-border)]" />}
+                                    {preset.frame.mode === "css" && <span className="pointer-events-none absolute inset-0 rounded-[32%] border border-dashed border-[var(--c-muted)]" />}
+                                </span>
+                            </Tile>
+                        );
+                    })}
+                    <Tile label="做一个" onPick={() => setEditingFrame({
+                        isNew: true,
+                        preset: { id: createDecorId("frame"), name: `头像框 ${frameStore.presets.length + 1}`, frame: { ...DEFAULT_AVATAR_FRAME } },
+                    })}>
+                        <Plus size={20} strokeWidth={1.6} />
+                    </Tile>
+                </div>
+                <div className="mt-2 flex justify-end">
+                    <button type="button" className="ui-btn ui-btn-outline text-xs" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
+                </div>
 
                 <div className="chat-decor-heading">头像挂件</div>
                 <div className="chat-decor-grid" data-slot="pendant">
