@@ -191,7 +191,25 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                     avatar={person.avatar}
                     initialPreset={editingFrame.preset}
                     onClose={() => setEditingFrame(null)}
-                    onSavePreset={(preset) => saveFramePreset(preset.id, preset.name, preset.frame, editingFrame.isNew)}
+                    onSavePreset={(preset) => {
+                        const self = personKey === "self" || personKey.startsWith("self:");
+                        const savedPreset: AvatarFramePreset = { id: preset.id, name: preset.name, frame: { ...preset.frame } };
+                        const exists = frameStore.presets.some(item => item.id === preset.id);
+                        const presets = editingFrame.isNew || !exists
+                            ? [...frameStore.presets, savedPreset]
+                            : frameStore.presets.map(item => item.id === preset.id ? savedPreset : item);
+                        const next = {
+                            ...frameStore,
+                            presets,
+                            user: self ? { ...preset.frame } : frameStore.user,
+                            charById: !self ? { ...frameStore.charById, [personKey]: { ...preset.frame } } : frameStore.charById,
+                            npcById: !self ? { ...frameStore.npcById, [personKey]: { ...preset.frame } } : frameStore.npcById,
+                        };
+                        writeAvatarFrameStore(next);
+                        setFrameStore(next);
+                        window.dispatchEvent(new Event("avatar-frame-store-updated"));
+                        setEditingFrame(null);
+                    }}
                 />
             </PageShell>
         );
