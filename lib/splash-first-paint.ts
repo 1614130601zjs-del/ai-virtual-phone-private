@@ -18,7 +18,7 @@ export const SPLASH_BOOT_PICK_GLOBAL = "__floatSplashBootPick";
 // 挑哪套和 splash-store 的 splashBootPlan、night-mode 的 lookSetAtBoot 是同一套规则，改那边要一起改这里
 export const SPLASH_FIRST_PAINT_SCRIPT = `(function(){try{
 var ls=window.localStorage,lib=JSON.parse(ls.getItem(${JSON.stringify(SPLASH_MIRROR_KEY)})||"null");
-if(!lib||!Array.isArray(lib.splashes)||lib.hideIntroCover===true)return;
+if(!lib||!Array.isArray(lib.splashes))return;if(lib.hideIntroCover===true){document.documentElement.setAttribute("data-splash-skip","");return;}
 var st=JSON.parse(ls.getItem(${JSON.stringify(NIGHT_STATE_MIRROR_KEY)})||"{}"),set=typeof st.active==="string"?st.active:"day",now=new Date();
 if(st.auto==="time"&&Array.isArray(st.points)&&st.points.length){
 if(!(typeof st.manualUntil==="number"&&now.getTime()<st.manualUntil)){
