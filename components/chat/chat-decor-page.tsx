@@ -34,6 +34,7 @@ import { ChatFallbackAvatar } from "@/components/chat/chat-fallback-avatar";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageShell } from "@/components/ui/page-shell";
 import { DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
+import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 
 export type DecorPerson = { key: string; name: string; avatar: string | null };
 
@@ -127,6 +128,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const [personKey, setPersonKey] = useState(people[0]?.key ?? "self");
     const [editing, setEditing] = useState<Editing | null>(null);
     const [frameStore, setFrameStore] = useState(() => readAvatarFrameStore());
+    const [editingFramePresetId, setEditingFramePresetId] = useState<string | null>(null);
     const [layout, setLayout] = useState<ChatLayoutConfig>(() => resolveChatLayout(decor, sessionId));
     useEffect(() => setLayout(resolveChatLayout(decor, sessionId)), [sessionId]);
     const patchLayout = (patch: Partial<ChatLayoutConfig>) => {
@@ -200,17 +202,25 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const pendantPicked = pickedOf("pendant");
     const sampleText = side === "right" ? "好呀" : "在干嘛";
     const isSelfPerson = personKey === "self" || personKey.startsWith("self:");
-    const applyFramePreset = (preset: AvatarFramePreset) => {
-        const frame: AvatarFrameConfig = { ...preset.frame };
+    const applyFrameConfig = (frame: AvatarFrameConfig) => {
         const next = {
             ...frameStore,
-            user: isSelfPerson ? frame : frameStore.user,
-            charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: frame } : frameStore.charById,
-            npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: frame } : frameStore.npcById,
+            user: isSelfPerson ? { ...frame } : frameStore.user,
+            charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: { ...frame } } : frameStore.charById,
+            npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: { ...frame } } : frameStore.npcById,
         };
         writeAvatarFrameStore(next);
         setFrameStore(next);
         window.dispatchEvent(new Event("avatar-frame-store-updated"));
+    };
+    const applyFramePreset = (preset: AvatarFramePreset) => applyFrameConfig(preset.frame);
+    const saveFramePreset = (presetId: string, name: string, frame: AvatarFrameConfig) => {
+        const presets = frameStore.presets.map(item => item.id === presetId ? { ...item, name, frame: { ...frame } } : item);
+        const next = { ...frameStore, presets };
+        writeAvatarFrameStore(next);
+        setFrameStore(next);
+        applyFrameConfig(frame);
+        setEditingFramePresetId(null);
     };
     const clearAppliedFrame = () => {
         const next = {
@@ -308,10 +318,15 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                                 <div key={preset.id} className="rounded-xl border border-[var(--c-border)] p-2 space-y-2">
                                     <div className="text-xs font-medium truncate">{preset.name}</div>
                                     <button type="button" className="ui-btn ui-btn-soft-action w-full" onClick={() => applyFramePreset(preset)}>应用到{person.name}</button>
+                                    <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setEditingFramePresetId(current => current === preset.id ? null : preset.id)}>{editingFramePresetId === preset.id ? "收起调整" : "就在这里调整"}</button>
                                 </div>
                             ))}
                         </div>
                     ) : <p className="text-xs opacity-55">头像框库还是空的。</p>}
+                    {editingFramePresetId && (() => {
+                        const preset = frameStore.presets.find(item => item.id === editingFramePresetId);
+                        return preset ? <AvatarFrameInlineEditor key={preset.id} preset={preset} onCancel={() => setEditingFramePresetId(null)} onSave={saveFramePreset} /> : null;
+                    })()}
                     <button type="button" className="ui-btn ui-btn-outline w-full" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
                 </section>
 
@@ -349,6 +364,85 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                 </div>
             </div>
         </PageShell>
+    );
+}
+
+function AvatarFrameInlineEditor({ preset, onCancel, onSave }: {
+    preset: AvatarFramePreset;
+    onCancel: () => void;
+    onSave: (id: string, name: string, frame: AvatarFrameConfig) => void;
+}) {
+    const [name, setName] = useState(preset.name);
+    const [draft, setDraft] = useState<AvatarFrameConfig>({ ...preset.frame });
+    const [imagePreview, setImagePreview] = useState("");
+    const [busy, setBusy] = useState(false);
+    const fileRef = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        let alive = true;
+        if (draft.imageId) {
+            void getChatImageFromIndexedDB(draft.imageId).then(value => { if (alive) setImagePreview(value || ""); });
+        } else setImagePreview(draft.imageUrl || "");
+        return () => { alive = false; };
+    }, [draft.imageId, draft.imageUrl]);
+    const patch = (value: Partial<AvatarFrameConfig>) => setDraft(current => ({ ...current, ...value }));
+    const upload = async (file?: File) => {
+        if (!file || !file.type.startsWith("image/")) return;
+        setBusy(true);
+        try {
+            const imageId = await saveChatImageToIndexedDB(file);
+            patch({ mode: "image", imageId, imageUrl: "" });
+        } finally { setBusy(false); }
+    };
+    const range = (label: string, key: "sizePct" | "offsetX" | "offsetY" | "rotate" | "opacity", min: number, max: number, suffix: string) => (
+        <label className="block min-w-0 text-xs">
+            <span className="mb-1 flex justify-between gap-2"><span>{label}</span><span className="tabular-nums">{draft[key]}{suffix}</span></span>
+            <input className="w-full" type="range" min={min} max={max} value={draft[key]} onChange={event => patch({ [key]: Number(event.target.value) })} />
+        </label>
+    );
+    return (
+        <div className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
+            <div className="text-sm font-medium">调整这件头像框</div>
+            <input className="ui-input" value={name} maxLength={40} onChange={event => setName(event.target.value)} aria-label="头像框名称" />
+            <div className="flex flex-wrap gap-2">
+                {(["preset", "image", "css"] as const).map(mode => (
+                    <button key={mode} type="button" className={`ui-btn ${draft.mode === mode ? "ui-btn-soft-action" : "ui-btn-outline"}`} onClick={() => patch({ mode })}>
+                        {mode === "preset" ? "内置样式" : mode === "image" ? "图片" : "CSS"}
+                    </button>
+                ))}
+            </div>
+            {draft.mode === "preset" && (
+                <div className="flex flex-wrap gap-2">
+                    {(["none", "cute", "glow"] as const).map(value => <button key={value} type="button" className="ui-btn ui-btn-outline" onClick={() => patch({ preset: value })}>{value === "none" ? "无" : value === "cute" ? "渐变环" : "柔光环"}</button>)}
+                </div>
+            )}
+            {draft.mode === "image" && (
+                <div className="space-y-2">
+                    <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={event => { void upload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                    <button type="button" className="ui-btn ui-btn-outline w-full" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? "正在保存图片…" : "上传头像框图片"}</button>
+                    <input className="ui-input" value={draft.imageUrl} placeholder="或粘贴图片链接" onChange={event => patch({ imageUrl: event.target.value, imageId: "" })} />
+                    {imagePreview && <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-xl bg-[var(--c-input)] p-2"><img src={imagePreview} alt="头像框预览" className="h-full w-full object-contain" /></div>}
+                </div>
+            )}
+            {draft.mode === "css" && <textarea className="ui-input min-h-28 font-mono text-xs" value={draft.css} onChange={event => patch({ css: event.target.value })} placeholder="输入头像框 CSS" />}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                {range("大小", "sizePct", 40, 240, "%")}
+                {range("透明度", "opacity", 0, 100, "%")}
+                {range("水平偏移", "offsetX", -80, 80, "px")}
+                {range("垂直偏移", "offsetY", -80, 80, "px")}
+                {range("旋转", "rotate", -180, 180, "°")}
+                <label className="block text-xs">图层
+                    <select className="ui-input mt-1" value={draft.layer} onChange={event => patch({ layer: event.target.value as "front" | "back" })}><option value="front">头像框在前</option><option value="back">头像框在后</option></select>
+                </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+                <button type="button" className="ui-btn ui-btn-outline" onClick={() => patch({ flipX: !draft.flipX })}>左右翻转：{draft.flipX ? "已开启" : "关闭"}</button>
+                <button type="button" className="ui-btn ui-btn-outline" onClick={() => setDraft({ ...preset.frame })}>恢复原方案</button>
+            </div>
+            <div className="flex gap-2">
+                <button type="button" className="ui-btn ui-btn-outline flex-1" onClick={onCancel}>取消</button>
+                <button type="button" className="ui-btn ui-btn-soft-action flex-1" disabled={busy} onClick={() => onSave(preset.id, name.trim() || preset.name, draft)}>保存并应用</button>
+            </div>
+        </div>
     );
 }
 
