@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { AccountGate } from "@/components/auth/account-gate";
@@ -261,11 +261,6 @@ export function MainApp() {
   const [kvHydrateFailed, setKvHydrateFailed] = useState(false);
   const [initAttempt, setInitAttempt] = useState(0);
 
-  // 读取开屏跳过设置；只决定是否显示动画，不绕过账号校验和本机数据库初始化。
-  useLayoutEffect(() => {
-    if (loadSplashLibrary().hideIntroCover) setSplashDismissed(true);
-  }, []);
-
   useEffect(() => {
     let cancelled = false;
 
@@ -308,6 +303,9 @@ export function MainApp() {
       if (cancelled) return;
       setPreparedDesktopTheme(nextPreparedTheme);
       setHydrated(true);
+      // 必须等 IndexedDB 水合完成并同步设置镜像后再跳过开屏；
+      // 提前切换会让用户只看到加载底色，初始化稍慢时看起来像白屏卡死。
+      if (loadSplashLibrary().hideIntroCover) setSplashDismissed(true);
       if (hasPendingMcpOAuthCallback()) {
         setSplashDismissed(true);
       }
