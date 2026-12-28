@@ -34,6 +34,7 @@ import { ChatFallbackAvatar } from "@/components/chat/chat-fallback-avatar";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageShell } from "@/components/ui/page-shell";
 import { DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
+import { AvatarFrameWorkshop } from "@/components/chat/avatar-frame-workshop";
 
 export type DecorPerson = { key: string; name: string; avatar: string | null };
 
@@ -127,6 +128,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const [personKey, setPersonKey] = useState(people[0]?.key ?? "self");
     const [editing, setEditing] = useState<Editing | null>(null);
     const [frameStore, setFrameStore] = useState(() => readAvatarFrameStore());
+    const [showFrameWorkshop, setShowFrameWorkshop] = useState(false);
     const [layout, setLayout] = useState<ChatLayoutConfig>(() => resolveChatLayout(decor, sessionId));
     useEffect(() => setLayout(resolveChatLayout(decor, sessionId)), [sessionId]);
     const patchLayout = (patch: Partial<ChatLayoutConfig>) => {
@@ -167,6 +169,13 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
         const selected = decor.bubbles.find(item => item.id === targetId);
         if (selected?.layout) patchLayout(selected.layout);
     };
+
+    if (showFrameWorkshop) {
+        return <AvatarFrameWorkshop onClose={() => {
+            setShowFrameWorkshop(false);
+            setFrameStore(readAvatarFrameStore());
+        }} />;
+    }
 
     if (editing?.slot === "bubble") {
         return (
@@ -301,7 +310,8 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
 
                 <div className="chat-decor-heading">头像框作品库</div>
                 <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
-                    <p className="text-xs opacity-65">头像框作品库左右通用，只需保存一次；左侧使用原版，右侧自动镜像翻转。</p>
+                    <p className="text-xs opacity-65">user 和 char 共用同一份头像框作品库。作品只制作、保存一次；user 使用原版，char 自动镜像翻转。两侧可分别选择当前使用的作品。</p>
+                    <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setShowFrameWorkshop(true)}>打开头像框工坊：制作、裁切与调整</button>
                     {frameStore.presets.length ? (
                         <div className="grid grid-cols-2 gap-2">
                             {frameStore.presets.map(preset => (
