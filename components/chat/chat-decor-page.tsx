@@ -175,6 +175,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
             <BubbleEditor
                 initial={editing.item}
                 isNew={editing.isNew}
+                previewSide={side}
                 onClose={() => setEditing(null)}
                 onSaved={(skin) => {
                     if (editing.isNew) pick("bubble", skin.id);
@@ -491,9 +492,10 @@ function EditorFooter({ isNew, disabled, saving, onDelete, onSave }: {
     );
 }
 
-function BubbleEditor({ initial, isNew, onClose, onSaved }: {
+function BubbleEditor({ initial, isNew, previewSide, onClose, onSaved }: {
     initial: BubbleSkin;
     isNew: boolean;
+    previewSide: "left" | "right";
     onClose: () => void;
     onSaved: (skin: BubbleSkin) => void;
 }) {
@@ -512,7 +514,7 @@ function BubbleEditor({ initial, isNew, onClose, onSaved }: {
     const [confirmDelete, setConfirmDelete] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
     const previewId = initial.id + "-draft";
-    const side = initial.owner === "self" ? "right" : "left";
+    const side = previewSide;
     const imageUrl = image?.url ?? storedImageUrl;
     const previewSkin = { ...initial, id: previewId, css, nineSlice: { ...nineSlice, enabled: nineSlice.enabled && !!imageUrl } };
     const previewCss = useMemo(() => buildBubbleSkinCss(previewSkin, imageUrl), [initial, previewId, css, nineSlice, imageUrl]);
