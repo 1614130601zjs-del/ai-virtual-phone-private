@@ -322,7 +322,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                     })}
                     <Tile label="做一个" onPick={() => setEditingFrame({
                         isNew: true,
-                        preset: { id: createDecorId("frame"), name: `头像框 ${frameStore.presets.length + 1}`, frame: { ...DEFAULT_AVATAR_FRAME } },
+                        preset: { id: `frame_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, name: `头像框 ${frameStore.presets.length + 1}`, frame: { ...DEFAULT_AVATAR_FRAME } },
                     })}>
                         <Plus size={20} strokeWidth={1.6} />
                     </Tile>
