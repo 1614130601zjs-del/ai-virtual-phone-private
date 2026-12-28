@@ -6,6 +6,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -90,7 +91,9 @@ class MainActivity : AppCompatActivity() {
         // 不设的话短音频没在播时按键调的是铃声，用户感觉"音量键无效、声音巨大"
         volumeControlStream = AudioManager.STREAM_MUSIC
 
+        // WebView 首帧尚未绘制时沿用原生启动底色，避免透明启动画面结束后闪白。
         webView = WebView(this)
+        webView.setBackgroundColor(Color.rgb(241, 242, 246))
         setContentView(webView)
 
         webView.settings.apply {
