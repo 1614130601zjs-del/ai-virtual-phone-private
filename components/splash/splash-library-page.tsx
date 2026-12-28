@@ -18,6 +18,7 @@ import {
     renameSplash,
     restoreFloatSplash,
     setSplashAutoEnter,
+    setSplashHideIntroCover,
     setSplashFollowDay,
     splashPool,
     toggleSplashInPool,
@@ -171,6 +172,13 @@ export function SplashLibraryPage({ initialSet, onNotice }: { initialSet: string
 
             <h3 className="appearance-menu-section-title">设置</h3>
             <div className="splash-card">
+                <div className="splash-row">
+                    <span className="splash-row-text">
+                        <span className="menu-label">隐藏前置静态封面</span>
+                        <span className="menu-desc">跳过动画开始前的静态底色，后续动画照常播放</span>
+                    </span>
+                    <Switch on={library.hideIntroCover} label="隐藏前置静态封面" onChange={setSplashHideIntroCover} />
+                </div>
                 <div className="splash-row">
                     <span className="splash-row-text">
                         <span className="menu-label">播完自动进入</span>
