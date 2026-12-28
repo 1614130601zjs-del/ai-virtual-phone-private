@@ -31,7 +31,7 @@ import { ChatFallbackAvatar } from "@/components/chat/chat-fallback-avatar";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageShell } from "@/components/ui/page-shell";
 import { DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
-import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
+import { AvatarFrameOverlay, AvatarFrameWorkshop } from "@/components/chat/avatar-frame-workshop";
 
 export type DecorPerson = { key: string; name: string; avatar: string | null };
 
@@ -188,15 +188,12 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     if (editingFrame) {
         return (
             <PageShell title={editingFrame.isNew ? "新建头像框" : "编辑头像框"} onBack={() => setEditingFrame(null)}>
-                <div className="chat-decor-page">
-                    <AvatarFrameInlineEditor
-                        key={editingFrame.preset.id}
-                        preset={editingFrame.preset}
-                        avatar={person.avatar}
-                        onCancel={() => setEditingFrame(null)}
-                        onSave={(id, name, frame) => saveFramePreset(id, name, frame, editingFrame.isNew)}
-                    />
-                </div>
+                <AvatarFrameWorkshop
+                    embedded
+                    initialPreset={editingFrame.preset}
+                    onClose={() => setEditingFrame(null)}
+                    onSavePreset={(preset) => saveFramePreset(preset.id, preset.name, preset.frame, editingFrame.isNew)}
+                />
             </PageShell>
         );
     }
@@ -309,13 +306,12 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                                 onPick={() => applyFramePreset(preset)}
                                 onEdit={() => setEditingFrame({ preset, isNew: false })}
                             >
-                                <span className="relative inline-flex h-12 w-12 items-center justify-center">
-                                    <span className="h-10 w-10 overflow-hidden rounded-[28%] border border-[var(--c-border)]">
-                                        <AvatarPicture src={person.avatar} />
-                                    </span>
-                                    {preset.frame.mode === "preset" && preset.frame.preset !== "none" && <span className="pointer-events-none absolute inset-0 rounded-[32%]" style={{ border: "2px solid var(--c-accent)", opacity: preset.frame.opacity / 100 }} />}
-                                    {preset.frame.mode === "image" && <span className="pointer-events-none absolute inset-0 rounded-[32%] border-2 border-[var(--c-border)]" />}
-                                    {preset.frame.mode === "css" && <span className="pointer-events-none absolute inset-0 rounded-[32%] border border-dashed border-[var(--c-muted)]" />}
+                                <span className="relative inline-flex h-12 w-12 items-center justify-center overflow-visible">
+                                    <AvatarFrameOverlay side={isSelfPerson ? "user" : "char"} targetId={personKey} frameOverride={preset.frame}>
+                                        <span className="block h-10 w-10 overflow-hidden rounded-[28%] border border-[var(--c-border)]">
+                                            <AvatarPicture src={person.avatar} />
+                                        </span>
+                                    </AvatarFrameOverlay>
                                 </span>
                             </Tile>
                         );
