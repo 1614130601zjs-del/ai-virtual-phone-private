@@ -341,13 +341,13 @@ export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, 
             {status && <p className="text-xs opacity-70" role="status">{status}</p>}
             <div className="flex gap-2">
               <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm">取消</button>
-              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm font-medium">保存并应用</button>
+              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 py-2 text-sm font-semibold shadow-sm">保存并应用</button>
             </div>
           </div>
         ) : (
           <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
             <div className="text-sm font-medium">头像框预设库</div>
-            <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-input)] px-3 text-sm">保存方案</button></div>
+            <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 text-sm font-semibold shadow-sm">保存方案</button></div>
             {store.presets.map(p => <div key={p.id} className="flex items-center gap-2 text-sm"><button className="min-w-0 flex-1 truncate text-left" onClick={()=>applyPreset(p)}>{p.name}</button><button className="rounded bg-[var(--c-input)] px-2 py-1 text-xs" onClick={()=>overwritePreset(p.id)}>覆盖</button><button onClick={()=>removePreset(p.id)} aria-label="删除方案"><Trash2 size={15}/></button></div>)}
           </div>
         )}
