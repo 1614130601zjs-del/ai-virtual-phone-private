@@ -261,6 +261,11 @@ export function MainApp() {
   const [kvHydrateFailed, setKvHydrateFailed] = useState(false);
   const [initAttempt, setInitAttempt] = useState(0);
 
+  // 在首帧脚本已确认隐藏开屏时，React 接管前直接进入桌面，不再挂载 SplashScreen。
+  useLayoutEffect(() => {
+    if (document.documentElement.hasAttribute("data-splash-skip")) setSplashDismissed(true);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
