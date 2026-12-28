@@ -261,9 +261,9 @@ export function MainApp() {
   const [kvHydrateFailed, setKvHydrateFailed] = useState(false);
   const [initAttempt, setInitAttempt] = useState(0);
 
-  // 在首帧脚本已确认隐藏开屏时，React 接管前直接进入桌面，不再挂载 SplashScreen。
+  // 读取开屏跳过设置；只决定是否显示动画，不绕过账号校验和本机数据库初始化。
   useLayoutEffect(() => {
-    if (document.documentElement.hasAttribute("data-splash-skip")) setSplashDismissed(true);
+    if (loadSplashLibrary().hideIntroCover) setSplashDismissed(true);
   }, []);
 
   useEffect(() => {
@@ -343,6 +343,10 @@ export function MainApp() {
     <AccountGate>
       {!splashDismissed ? (
         <SplashScreen ready={hydrated} onEnter={() => setSplashDismissed(true)} />
+      ) : !hydrated ? (
+        <main className="app-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100dvh", background: "#f8f7f2", color: "#777" }}>
+          <span>{TEXT.loading}</span>
+        </main>
       ) : (
         <main className="app-root">
           <MusicProvider>
