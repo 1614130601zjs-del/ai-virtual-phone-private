@@ -6450,32 +6450,36 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const editingMessage = editingMessageId ? messages.find(m => m.id === editingMessageId) : null;
     const editingSystemInstruction = editingMessage ? isSystemInstructionMessage(editingMessage) : false;
 
-    // 群聊通话没有缩小悬浮窗，维持原有的整屏早退渲染
-    if (showVoiceCall && session.isGroup && groupCharacters.length > 0) {
-        return (
-            <GroupCallScreen
-                type="voice"
-                session={session}
-                characters={groupCharacters}
-                initiator={callInitiator}
-                initiatorName={callInitiatorName}
-                onEnd={() => returnFromCall(() => setShowVoiceCall(false))}
-            />
-        );
-    }
+    // 全局通话注册：通话组件移交给桌面根节点，聊天室切换/卸载不再中断通话。
+    useEffect(() => {
+        if (!showVoiceCall && !showVideoCall) return;
+        const callType = showVideoCall ? "video" : "voice";
+        const groupCall = session.isGroup && groupCharacters.length > 0;
+        const callId = `${session.id}-${callType}`;
+        const finish = () => {
+            window.dispatchEvent(new CustomEvent("float-global-call-ended", { detail: { sessionId: session.id } }));
+            returnFromCall(() => { setShowVoiceCall(false); setShowVideoCall(false); });
+        };
+        const minimize = () => window.dispatchEvent(new CustomEvent("float-global-call-minimize", { detail: { sessionId: session.id } }));
+        const restore = () => window.dispatchEvent(new CustomEvent("float-global-call-restore", { detail: { sessionId: session.id } }));
+        let node: ReactNode = null;
+        if (groupCall) {
+            node = <GroupCallScreen type={callType} session={session} characters={groupCharacters}
+                initiator={callInitiator} initiatorName={callInitiatorName} onEnd={finish} />;
+        } else if (displayCharacter) {
+            const Screen = callType === "video" ? VideoCallScreen : VoiceCallScreen;
+            node = <Screen session={session} character={displayCharacter} initiator={callInitiator}
+                minimized={false} onMinimize={minimize} onRestore={restore} onEnd={finish} />;
+        }
+        if (!node) return;
+        window.dispatchEvent(new CustomEvent("float-global-call-update", { detail: {
+            sessionId: session.id, callId,
+            name: groupCall ? "群聊通话" : (displayCharacter?.name || "通话中"),
+            avatar: groupCall ? "" : (displayCharacter?.avatar || ""),
+            kind: groupCall ? "group" : "single", node,
+        }}));
+    }, [showVoiceCall, showVideoCall, session.id, session.isGroup, groupCharacters, callInitiator, callInitiatorName, displayCharacter]);
 
-    if (showVideoCall && session.isGroup && groupCharacters.length > 0) {
-        return (
-            <GroupCallScreen
-                type="video"
-                session={session}
-                characters={groupCharacters}
-                initiator={callInitiator}
-                initiatorName={callInitiatorName}
-                onEnd={() => returnFromCall(() => setShowVideoCall(false))}
-            />
-        );
-    }
     // 单聊语音/视频通话改为在下方主返回内联渲染（而非提前 return），
     // 这样缩小为悬浮窗时聊天页与通话组件可以同时挂载，通话状态（计时/字幕）不会丢失。
 
@@ -8196,31 +8200,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 />
             )}
 
-            {/* 单聊语音/视频通话：内联挂载（而非提前 return），使缩小为悬浮窗时通话组件
-                不被卸载，计时/字幕等状态得以保留；组件内部依据 minimized 决定渲染
-                全屏界面还是左侧悬浮窗 */}
-            {showVoiceCall && displayCharacter && (
-                <VoiceCallScreen
-                    session={session}
-                    character={displayCharacter}
-                    initiator={callInitiator}
-                    minimized={callMinimized}
-                    onMinimize={() => setCallMinimized(true)}
-                    onRestore={() => setCallMinimized(false)}
-                    onEnd={() => returnFromCall(() => setShowVoiceCall(false))}
-                />
-            )}
-            {showVideoCall && displayCharacter && (
-                <VideoCallScreen
-                    session={session}
-                    character={displayCharacter}
-                    initiator={callInitiator}
-                    minimized={callMinimized}
-                    onMinimize={() => setCallMinimized(true)}
-                    onRestore={() => setCallMinimized(false)}
-                    onEnd={() => returnFromCall(() => setShowVideoCall(false))}
-                />
-            )}
+            
 
         </div >
     );

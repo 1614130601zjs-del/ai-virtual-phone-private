@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, memo, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from "react";
+import { Component, cloneElement, isValidElement, memo, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type ReactElement, type ReactNode } from "react";
 
 import { updateStatusBarTone } from "@/lib/bg-tone";
 import { startDiaryEntryTimerService, stopDiaryEntryTimerService } from "@/lib/diary-entry-timer-service";
@@ -1105,6 +1105,12 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
   const [glassUnavailable, setGlassUnavailable] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [activeApp, setActiveApp] = useState<DesktopIconId | null>(null);
+  const [globalCall, setGlobalCall] = useState<{
+    sessionId: string; callId: string; name: string; avatar: string;
+    kind: "single" | "group"; node: ReactNode;
+  } | null>(null);
+  const [globalCallMinimized, setGlobalCallMinimized] = useState(false);
+
   const [customApps, setCustomApps] = useState<InstalledCustomApp[]>([]);
   // 自定义 APP 桌面图标样式偏好（global = 忽略上传图标走全局效果）
   const [customAppIconStyles, setCustomAppIconStyles] = useState<Record<string, CustomAppIconStyle>>({});
@@ -2837,6 +2843,84 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
     window.setTimeout(() => {
       window.dispatchEvent(new CustomEvent(CHAT_OPEN_SESSION_EVENT, { detail: { sessionId } }));
     }, 0);
+  }, []);
+
+  // 全局通话层：由 ChatRoom 注册到桌面根节点，切换 Float 内部应用时不会卸载。
+  useEffect(() => {
+    const android = (window as Window & { AndroidShell?: Record<string, (...args: any[]) => any> }).AndroidShell;
+    const onUpdate = (event: Event) => {
+      const x = (event as CustomEvent<any>).detail;
+      if (!x?.sessionId || !x.node) return;
+      setGlobalCall({ sessionId: x.sessionId, callId: x.callId, name: x.name || "通话中", avatar: x.avatar || "", kind: x.kind, node: x.node });
+      setGlobalCallMinimized(false);
+      if (android?.startCallOverlay && android.canDrawOverlay?.()) {
+        android.startCallOverlay(x.name || "通话中", x.avatar || "", "Float 通话中", x.callId, 0);
+      }
+    };
+    const onEnd = (event: Event) => {
+      const id = (event as CustomEvent<{sessionId?: string}>).detail?.sessionId;
+      setGlobalCall(current => {
+        if (!current || (id && current.sessionId !== id)) return current;
+        android?.stopCallOverlay?.();
+        return null;
+      });
+      setGlobalCallMinimized(false);
+    };
+    const onMinimize = (event: Event) => {
+      const id = (event as CustomEvent<{sessionId?: string}>).detail?.sessionId;
+      setGlobalCall(current => {
+        if (current && (!id || current.sessionId === id)) setGlobalCallMinimized(true);
+        return current;
+      });
+    };
+    const restore = (event?: Event) => {
+      const id = event ? (event as CustomEvent<{sessionId?: string}>).detail?.sessionId : undefined;
+      setGlobalCall(current => {
+        if (!current || (id && current.sessionId !== id)) return current;
+        android?.hideCallOverlay?.();
+        setGlobalCallMinimized(false);
+        setActiveApp("chat");
+        setChatInitSessionId(current.sessionId);
+        return current;
+      });
+    };
+    const onNative = (event: Event) => {
+      const x = (event as CustomEvent<any>).detail;
+      if (x?.action === "restore") { restore(); return; }
+      if (x?.action === "hangup") {
+        setGlobalCall(current => {
+          if (current && (!x.callId || current.callId === x.callId) && isValidElement(current.node)) {
+            (current.node as ReactElement<any>).props.onEnd?.();
+          }
+          return current;
+        });
+      } else if (x?.action === "reply" && String(x.text || "").trim()) {
+        setGlobalCall(current => {
+          if (current && (!x.callId || current.callId === x.callId)) {
+            pushChatMessage({ sessionId: current.sessionId, role: "user", content: String(x.text).trim() });
+            window.dispatchEvent(new CustomEvent(CHAT_REQUEST_REPLY_EVENT, { detail: { sessionId: current.sessionId } }));
+          }
+          return current;
+        });
+      } else if (x?.action === "tick") {
+        setGlobalCall(current => {
+          if (current) android?.updateCallOverlay?.(current.name, current.avatar, "Float 通话中", Number(x.seconds) || 0);
+          return current;
+        });
+      }
+    };
+    window.addEventListener("float-global-call-update", onUpdate);
+    window.addEventListener("float-global-call-ended", onEnd);
+    window.addEventListener("float-global-call-minimize", onMinimize);
+    window.addEventListener("float-global-call-restore", restore as EventListener);
+    window.addEventListener("shell-call-overlay", onNative);
+    return () => {
+      window.removeEventListener("float-global-call-update", onUpdate);
+      window.removeEventListener("float-global-call-ended", onEnd);
+      window.removeEventListener("float-global-call-minimize", onMinimize);
+      window.removeEventListener("float-global-call-restore", restore as EventListener);
+      window.removeEventListener("shell-call-overlay", onNative);
+    };
   }, []);
 
   useEffect(() => {
@@ -5586,6 +5670,27 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
       </section>
       {/* 微信云同步过程可视化：拉取/上传/运行包同步与失败都在这里冒 toast */}
       <WeixinSyncToast />
+      {globalCall && (
+        <div className="float-global-call-host" style={{ position: "fixed", inset: 0, zIndex: 10000, pointerEvents: "auto" }}>
+          {globalCallMinimized && globalCall.kind === "group" ? (
+            <button type="button" onClick={() => {
+              setGlobalCallMinimized(false);
+              (window as Window & { AndroidShell?: { hideCallOverlay?: () => void } }).AndroidShell?.hideCallOverlay?.();
+            }} style={{ position: "fixed", left: 16, bottom: 96, zIndex: 10001, borderRadius: 999, padding: "12px 18px", background: "rgba(24,24,27,.92)", color: "#fff", border: "1px solid rgba(255,255,255,.2)" }}>
+              {globalCall.name} · 返回通话
+            </button>
+          ) : isValidElement(globalCall.node) ? cloneElement(globalCall.node as ReactElement<any>, {
+            minimized: globalCallMinimized,
+            onMinimize: () => setGlobalCallMinimized(true),
+            onRestore: () => {
+              setGlobalCallMinimized(false);
+              (window as Window & { AndroidShell?: { hideCallOverlay?: () => void } }).AndroidShell?.hideCallOverlay?.();
+              setActiveApp("chat");
+              setChatInitSessionId(globalCall.sessionId);
+            },
+          }) : globalCall.node}
+        </div>
+      )}
     </>
   );
 }
