@@ -46,7 +46,7 @@ export async function runCoreMemoryPipeline(
         return { success: false, error: "没有可用于总结核心记忆的长期记忆" };
     }
 
-    const apiConfig = resolveAuxiliaryApiConfig("memorySummaryApiConfigId");
+    const apiConfig = resolveAuxiliaryApiConfig("memorySummaryApiConfigId", characterId, "chat");
     if (!apiConfig) {
         return { success: false, error: "未配置记忆总结 API（请在绑定配置 → 辅助API绑定中设置）" };
     }
