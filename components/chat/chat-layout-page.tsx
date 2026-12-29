@@ -6,6 +6,10 @@ import type { ChatLayoutConfig } from "@/lib/chat-storage";
 
 type Props = {
     value?: ChatLayoutConfig;
+    userAvatar?: string | null;
+    charAvatar?: string | null;
+    userName?: string;
+    charName?: string;
     onBack: () => void;
     onSave: (value: ChatLayoutConfig) => void;
 };
@@ -38,10 +42,10 @@ function RangeControl({ label, value, min, max, unit, onChange }: {
     );
 }
 
-export function ChatLayoutPage({ value, onBack, onSave }: Props) {
+export function ChatLayoutPage({ value, userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
     const [layout, setLayout] = useState<ChatLayoutConfig>({ ...DEFAULT_LAYOUT, ...value });
     const patch = (updates: Partial<ChatLayoutConfig>) => setLayout(current => ({ ...current, ...updates }));
-    const avatar = (size: number, letter: string, side: "user" | "char") => (
+    const avatar = (size: number, letter: string, side: "user" | "char", src?: string | null) => (
         <div
             className="shrink-0 rounded-full flex items-center justify-center text-[var(--c-text)]"
             style={{
@@ -65,9 +69,9 @@ export function ChatLayoutPage({ value, onBack, onSave }: Props) {
                     </div>
                     <div className="rounded-xl p-3 space-y-3" style={{ background: "var(--c-page-body-bg)" }}>
                         <div className="flex items-start justify-start" style={{ gap: layout.avatarGap, marginBottom: layout.messageSpacing }}>
-                            {avatar(layout.charAvatarSize, "C", "char")}
+                            {avatar(layout.charAvatarSize, "C", "char", charAvatar)}
                             <div className="min-w-0" style={{ maxWidth: layout.bubbleMaxWidth + "%" }}>
-                                {layout.showNames && <div className="mb-1 text-[var(--c-text-muted)]" style={{ fontSize: layout.nameFontSize }}>Character</div>}
+                                {layout.showNames && <div className="mb-1 text-[var(--c-text-muted)]" style={{ fontSize: layout.nameFontSize }}>{charName}</div>}
                                 <div className="rounded-2xl rounded-tl-sm px-3 py-2 text-[var(--c-text)] text-sm" style={{ background: "var(--c-card-bg)", border: "1px solid var(--c-card-border)" }}>
                                     这边是角色发送的消息预览。
                                 </div>
@@ -75,12 +79,12 @@ export function ChatLayoutPage({ value, onBack, onSave }: Props) {
                         </div>
                         <div className="flex items-start justify-end" style={{ gap: layout.avatarGap }}>
                             <div className="min-w-0 flex flex-col items-end" style={{ maxWidth: layout.bubbleMaxWidth + "%" }}>
-                                {layout.showNames && <div className="mb-1 text-[var(--c-text-muted)]" style={{ fontSize: layout.nameFontSize }}>You</div>}
+                                {layout.showNames && <div className="mb-1 text-[var(--c-text-muted)]" style={{ fontSize: layout.nameFontSize }}>{userName}</div>}
                                 <div className="rounded-2xl rounded-tr-sm px-3 py-2 text-sm" style={{ background: "var(--c-input)", color: "var(--c-text)", border: "1px solid var(--c-card-border)" }}>
                                     这边是自己的消息预览。
                                 </div>
                             </div>
-                            {avatar(layout.userAvatarSize, "U", "user")}
+                            {avatar(layout.userAvatarSize, "U", "user", userAvatar)}
                         </div>
                     </div>
                 </section>
