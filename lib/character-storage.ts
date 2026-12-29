@@ -273,6 +273,7 @@ export function parseCharacterOverwriteFromJson(
     personality: has("personality") ? data.personality : existing.personality,
     tags: has("tags") ? data.tags : existing.tags,
     sillyTavernCardRaw: data.sillyTavernCardRaw ?? existing.sillyTavernCardRaw,
+    sillyTavernPersonaSnapshot: data.sillyTavernPersonaSnapshot ?? existing.sillyTavernPersonaSnapshot,
     timeZone: has("timeZone", "timezone", "time_zone") ? data.timeZone : existing.timeZone,
     // 文件带了头像就连裁剪一起换；没带就留着原来的头像和裁剪
     avatar: data.avatar ?? existing.avatar,
