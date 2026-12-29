@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Clipboard, Database, Download, Link2, Loader2, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
-import { getCurrentAccount } from "@/lib/account-client";
+import { ChevronDown, ChevronRight, Clipboard, Database, Download, Link2, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { createCharacter, loadCharacters, parseCharacterFromJson, saveCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import {
