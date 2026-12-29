@@ -1063,6 +1063,48 @@ function CharListView({
     try {
       if (file.type === "application/json" || file.name.endsWith(".json")) {
         const text = await file.text();
+        let parsed: unknown;
+        try { parsed = JSON.parse(text); } catch { return onNotice("JSON 文件格式错误"); }
+
+        // Float ↔ SillyTavern 多卡推送包：逐张校验并导入，不把整个包误当成一张角色卡。
+        if (
+          parsed && typeof parsed === "object" &&
+          (parsed as Record<string, unknown>).format === "float-sillytavern-card-transfer" &&
+          Array.isArray((parsed as Record<string, unknown>).cards)
+        ) {
+          const entries = (parsed as { cards: unknown[] }).cards;
+          if (!entries.length) return onNotice("推送包里没有角色卡");
+          if (entries.length > 100) return onNotice("单次最多导入 100 张角色卡，请拆分推送包");
+
+          const imported: Character[] = [];
+          let skipped = 0;
+          for (const entry of entries) {
+            if (!entry || typeof entry !== "object") { skipped++; continue; }
+            const item = entry as Record<string, unknown>;
+            if (!item.payload || typeof item.payload !== "object") { skipped++; continue; }
+            const data = parseCharacterFromJson(JSON.stringify(item.payload));
+            if (!data || !data.name.trim()) { skipped++; continue; }
+            const { sillyTavernWorldBook: _worldBook, sillyTavernRegexScripts: _regex, ...characterData } = data;
+            const avatar = typeof item.avatar === "string" && item.avatar.trim()
+              ? item.avatar
+              : characterData.avatar ?? null;
+            const character = createCharacter({ ...characterData, avatar });
+            character.polaroidStyle = styleIdx;
+            // 批量导入直接排布在当前画布，避免要求用户逐张重复点放置。
+            const index = imported.length;
+            character.canvasX = 80 + (index % 4) * 190;
+            character.canvasY = 90 + Math.floor(index / 4) * 230;
+            imported.push(character);
+          }
+          if (!imported.length) return onNotice("推送包中没有可识别的角色卡");
+          onUpdateChars([...characters, ...imported]);
+          if (currentWorldId !== DEFAULT_CHARACTER_WORLD_ID) {
+            imported.forEach(character => moveCharacterToWorld(character.id, currentWorldId));
+          }
+          onNotice(`已从推送包导入 ${imported.length} 张角色卡${skipped ? `，跳过 ${skipped} 张无效卡片` : ""}`);
+          return;
+        }
+
         const data = parseCharacterFromJson(text);
         if (!data) return onNotice("解析失败，请检查文件格式");
         const { sillyTavernWorldBook, sillyTavernRegexScripts, ...characterData } = data;
