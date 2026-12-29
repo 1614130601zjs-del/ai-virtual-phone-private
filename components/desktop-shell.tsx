@@ -2846,67 +2846,59 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
   }, []);
 
   // 全局通话层：由 ChatRoom 注册到桌面根节点，切换 Float 内部应用时不会卸载。
+  const globalCallRef = useRef<typeof globalCall>(null);
+  useEffect(() => { globalCallRef.current = globalCall; }, [globalCall]);
   useEffect(() => {
     const android = (window as Window & { AndroidShell?: Record<string, (...args: any[]) => any> }).AndroidShell;
     const onUpdate = (event: Event) => {
       const x = (event as CustomEvent<any>).detail;
       if (!x?.sessionId || !x.node) return;
-      setGlobalCall({ sessionId: x.sessionId, callId: x.callId, name: x.name || "通话中", avatar: x.avatar || "", kind: x.kind, node: x.node });
+      const previous = globalCallRef.current;
+      const next = { sessionId: x.sessionId, callId: x.callId, name: x.name || "通话中", avatar: x.avatar || "", kind: x.kind, node: x.node };
+      globalCallRef.current = next;
+      setGlobalCall(next);
       setGlobalCallMinimized(false);
-      if (android?.startCallOverlay && android.canDrawOverlay?.()) {
-        android.startCallOverlay(x.name || "通话中", x.avatar || "", "Float 通话中", x.callId, 0);
+      if (previous?.callId === x.callId) {
+        android?.updateCallOverlay?.(next.name, next.avatar, "Float 通话中", 0);
+      } else if (android?.startCallOverlay && android.canDrawOverlay?.()) {
+        android.startCallOverlay(next.name, next.avatar, "Float 通话中", x.callId, 0);
       }
     };
     const onEnd = (event: Event) => {
       const id = (event as CustomEvent<{sessionId?: string}>).detail?.sessionId;
-      setGlobalCall(current => {
-        if (!current || (id && current.sessionId !== id)) return current;
-        android?.stopCallOverlay?.();
-        return null;
-      });
+      const current = globalCallRef.current;
+      if (!current || (id && current.sessionId !== id)) return;
+      globalCallRef.current = null;
+      setGlobalCall(null);
       setGlobalCallMinimized(false);
+      android?.stopCallOverlay?.();
     };
     const onMinimize = (event: Event) => {
       const id = (event as CustomEvent<{sessionId?: string}>).detail?.sessionId;
-      setGlobalCall(current => {
-        if (current && (!id || current.sessionId === id)) setGlobalCallMinimized(true);
-        return current;
-      });
+      const current = globalCallRef.current;
+      if (current && (!id || current.sessionId === id)) setGlobalCallMinimized(true);
     };
     const restore = (event?: Event) => {
       const id = event ? (event as CustomEvent<{sessionId?: string}>).detail?.sessionId : undefined;
-      setGlobalCall(current => {
-        if (!current || (id && current.sessionId !== id)) return current;
-        android?.hideCallOverlay?.();
-        setGlobalCallMinimized(false);
-        setActiveApp("chat");
-        setChatInitSessionId(current.sessionId);
-        return current;
-      });
+      const current = globalCallRef.current;
+      if (!current || (id && current.sessionId !== id)) return;
+      android?.hideCallOverlay?.();
+      setGlobalCallMinimized(false);
+      setActiveApp("chat");
+      setChatInitSessionId(current.sessionId);
     };
     const onNative = (event: Event) => {
       const x = (event as CustomEvent<any>).detail;
-      if (x?.action === "restore") { restore(); return; }
-      if (x?.action === "hangup") {
-        setGlobalCall(current => {
-          if (current && (!x.callId || current.callId === x.callId) && isValidElement(current.node)) {
-            (current.node as ReactElement<any>).props.onEnd?.();
-          }
-          return current;
-        });
-      } else if (x?.action === "reply" && String(x.text || "").trim()) {
-        setGlobalCall(current => {
-          if (current && (!x.callId || current.callId === x.callId)) {
-            pushChatMessage({ sessionId: current.sessionId, role: "user", content: String(x.text).trim() });
-            window.dispatchEvent(new CustomEvent(CHAT_REQUEST_REPLY_EVENT, { detail: { sessionId: current.sessionId } }));
-          }
-          return current;
-        });
-      } else if (x?.action === "tick") {
-        setGlobalCall(current => {
-          if (current) android?.updateCallOverlay?.(current.name, current.avatar, "Float 通话中", Number(x.seconds) || 0);
-          return current;
-        });
+      const current = globalCallRef.current;
+      if (!x?.action || !current || (x.callId && current.callId !== x.callId)) return;
+      if (x.action === "restore") { restore(); return; }
+      if (x.action === "hangup") {
+        if (isValidElement(current.node)) (current.node as ReactElement<any>).props.onEnd?.();
+      } else if (x.action === "reply" && String(x.text || "").trim()) {
+        pushChatMessage({ sessionId: current.sessionId, role: "user", content: String(x.text).trim() });
+        window.dispatchEvent(new CustomEvent(CHAT_REQUEST_REPLY_EVENT, { detail: { sessionId: current.sessionId } }));
+      } else if (x.action === "tick") {
+        android?.updateCallOverlay?.(current.name, current.avatar, "Float 通话中", Number(x.seconds) || 0);
       }
     };
     window.addEventListener("float-global-call-update", onUpdate);
