@@ -448,6 +448,7 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
                 briefPersona: original.briefPersona,
                 timeZone: original.timeZone,
                 tags: [...(original.tags || [])],
+                sillyTavernCardRaw: original.sillyTavernCardRaw,
               });
               if (copy.briefPersona) copy.briefPersonaUpdatedAt = copy.updatedAt;
               // 贴在原卡右下方一点，放进同一个卷宗
