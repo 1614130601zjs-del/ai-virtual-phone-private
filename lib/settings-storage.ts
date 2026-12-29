@@ -1191,6 +1191,8 @@ export function resolveBinding(
     const resolved: BindingSlot = {
         apiConfigId: global.apiConfigId,
         voiceConfigId: global.voiceConfigId,
+        memorySummaryApiConfigId: global.memorySummaryApiConfigId,
+        embeddingApiConfigId: global.embeddingApiConfigId,
         presetId: global.presetId,
         userIdentityId: global.userIdentityId,
         userIdentityIds: global.userIdentityIds && global.userIdentityIds.length > 1 ? [...global.userIdentityIds] : undefined,
@@ -1201,6 +1203,8 @@ export function resolveBinding(
     const applySlot = (slot: BindingSlot): void => {
         if (slot.apiConfigId) resolved.apiConfigId = slot.apiConfigId;
         if (slot.voiceConfigId) resolved.voiceConfigId = slot.voiceConfigId;
+        if (slot.memorySummaryApiConfigId) resolved.memorySummaryApiConfigId = slot.memorySummaryApiConfigId;
+        if (slot.embeddingApiConfigId) resolved.embeddingApiConfigId = slot.embeddingApiConfigId;
         if (slot.presetId) resolved.presetId = slot.presetId;
         if (slot.userIdentityId) {
             resolved.userIdentityId = slot.userIdentityId;
@@ -1235,18 +1239,22 @@ export function resolveBinding(
  * Falls back to global default apiConfigId if not explicitly set.
  */
 export function resolveAuxiliaryApiConfig(
-    field: "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId"
+    field: "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId",
+    characterId?: string,
+    appId: string = "chat",
 ): ApiConfig | null {
     const config = loadBindingConfig();
     const apiConfigs = loadApiConfigs();
-    const auxId = config[field];
-    if (auxId) {
-        const found = apiConfigs.find(c => c.id === auxId);
+
+    // 角色 / 场景的专属配置优先，其次是全局辅助 API，最后回退到全局聊天 API。
+    const roleId = characterId
+        ? resolveBinding(config, characterId, appId)[field as "memorySummaryApiConfigId" | "embeddingApiConfigId"]
+        : undefined;
+    const candidates = [roleId, config[field], config.globalDefaults.apiConfigId];
+    for (const id of candidates) {
+        if (!id) continue;
+        const found = apiConfigs.find(item => item.id === id);
         if (found) return found;
-    }
-    // Fallback: global default API config
-    if (config.globalDefaults.apiConfigId) {
-        return apiConfigs.find(c => c.id === config.globalDefaults.apiConfigId) ?? null;
     }
     return null;
 }
