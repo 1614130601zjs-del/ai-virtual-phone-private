@@ -46,6 +46,7 @@ import { getSchemes, saveScheme, deleteScheme, type CSSScheme } from "@/lib/css-
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { KeyboardAutoSendDebounceItem } from "@/components/chat/keyboard-auto-send-debounce-item";
 import { ChatDecorPage, type DecorPerson } from "@/components/chat/chat-decor-page";
+import { ChatLayoutPage } from "@/components/chat/chat-layout-page";
 import { useChatAvatarOverrides } from "@/components/chat/use-chat-avatar-overrides";
 import { BookOpen, ChevronRight, Image as ImageIcon, Video, Mic, User, UserMinus, UserPlus, Users, Pin, MessageSquare, Plus, Search, AlertCircle, Code, Laptop, Trash2, Smile, SmilePlus, Hash, Heart, Sparkles, X, Play, Upload, Download, Save, FolderOpen, type LucideIcon } from "lucide-react";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
@@ -608,6 +609,7 @@ export function ChatSettingsPanel({
 
     // ── 气泡和挂件：这个聊天里的每个人，头像用聊天窗里正显示的那张 ──
     const [showDecor, setShowDecor] = useState(false);
+    const [showChatLayout, setShowChatLayout] = useState(false);
     const decorAvatars = useChatAvatarOverrides(session.avatarOverrides);
     const decorPeople: DecorPerson[] = [
         ...(session.isGroup ? groupChars : [character])
@@ -1557,6 +1559,11 @@ export function ChatSettingsPanel({
                             <ChevronRight size={16} />
                         </div>
                     </button>
+                    <button className="menu-item" onClick={() => setShowChatLayout(true)}>
+                        <ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.api} />
+                        <div className="menu-label-group"><span className="menu-label">聊天布局与位置</span><span className="menu-desc">调整头像、昵称、气泡和消息间距</span></div>
+                        <div className="menu-right"><ChevronRight size={16} /></div>
+                    </button>
                     <button className="menu-item" onClick={() => setShowDecor(true)}>
                         <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group"><span className="menu-label">气泡和挂件</span></div>
@@ -2043,6 +2050,20 @@ export function ChatSettingsPanel({
                     }}
                     onCancel={() => setShowConfirmDelete(false)}
                 />
+            )}
+
+            {showChatLayout && (
+                <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "var(--c-page-body-bg)" }}>
+                    <ChatLayoutPage
+                        value={session.chatLayout}
+                        onBack={() => setShowChatLayout(false)}
+                        onSave={layout => {
+                            updateSession({ chatLayout: layout });
+                            window.dispatchEvent(new CustomEvent("chat-session-layout-updated", { detail: { sessionId: session.id } }));
+                            setShowChatLayout(false);
+                        }}
+                    />
+                </div>
             )}
 
             {/* Sub-page: 气泡和挂件 */}
