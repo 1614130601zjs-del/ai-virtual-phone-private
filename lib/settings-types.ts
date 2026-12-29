@@ -193,6 +193,7 @@ export type VoiceApiConfig = {
     sttModel?: string;
     sttBaseUrl?: string;
     sttApiKey?: string;
+    sttLanguage?: string;
     defaultVoice: string;
     languageBoost?: string;
     /** Minimax voice_setting.speed. Missing values keep the legacy 1.0x behavior. */
