@@ -30,7 +30,10 @@ export function SillyTavernPushSheet({ characters, getPayload, onClose, onNotice
       version: 1,
       created_at: new Date().toISOString(),
       cards: selected.map(character => ({
+        source_character_id: character.id,
         name: character.name || "未命名角色",
+        // 头像单独携带，酒馆端可选择写入 PNG 或作为导入封面。
+        avatar: character.avatar || null,
         payload: getPayload(character),
       })),
     };
@@ -81,7 +84,7 @@ export function SillyTavernPushSheet({ characters, getPayload, onClose, onNotice
           <button type="button" disabled={!selected.length} onClick={pushSelected} className="w-full rounded-xl bg-[var(--c-text)] px-4 py-3 text-sm font-semibold text-[var(--c-page-body-bg)] disabled:opacity-35">
             生成推送包 · {selected.length} 张
           </button>
-          <p className="mt-2 text-center text-[11px] opacity-50">只包含角色卡原始 JSON；不包含世界书、正则或聊天数据。</p>
+          <p className="mt-2 text-center text-[11px] opacity-50">包含角色卡原始 JSON 与头像数据；不包含世界书、正则或聊天数据。</p>
         </div>
       </div>
     </div>
