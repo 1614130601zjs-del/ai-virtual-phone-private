@@ -1,3 +1,6 @@
 #float-bridge-settings .inline-drawer-content { display: flex; flex-direction: column; gap: 8px; }
 #float-bridge-settings #float-bridge-status { display: block; margin-top: 8px; opacity: .8; }
 #float-bridge-settings #float-bridge-status.error { color: var(--warning); }
+#float-bridge-character-list { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; padding: 6px 0; }
+#float-bridge-character-list .float-bridge-character { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
+#float-bridge-character-list .float-bridge-character span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

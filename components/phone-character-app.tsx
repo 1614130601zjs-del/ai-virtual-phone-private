@@ -5,6 +5,8 @@ import type { Character } from "@/lib/character-types";
 import {
   createCharacter,
   exportCharacterAsJson,
+  exportCharacterAsSillyTavernJson,
+  getCharacterSillyTavernPayload,
   exportCharacterAsPng,
   loadCharacters,
   parseCharacterFromJson,
@@ -28,6 +30,7 @@ import {
   getCharacterWorldGroupId,
   loadCharacterWorldGroups,
   moveCharacterToWorld,
+  moveCharactersToWorld,
   renameCharacterWorldGroup,
   reorderCharacterWorldGroups,
   updateCharacterWorldDescription,
@@ -36,6 +39,7 @@ import {
   type CharacterWorldGroup,
 } from "@/lib/character-world-storage";
 import { WorldTabStrip, WorldCaseSheet, NewWorldSheet } from "@/components/character/world-tabs";
+import { SillyTavernPushSheet } from "@/components/character/sillytavern-push-sheet";
 import { RelationLinkDialog, RelationPairSheet } from "@/components/character/relation-dialogs";
 import { loadMomentsConfig, saveMomentsConfig } from "@/lib/moments-storage";
 import type { CanvasBgItem } from "@/lib/character-types";
@@ -447,6 +451,10 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
                 briefPersona: original.briefPersona,
                 timeZone: original.timeZone,
                 tags: [...(original.tags || [])],
+                sillyTavernCardRaw: original.sillyTavernCardRaw
+                  ? JSON.parse(JSON.stringify(original.sillyTavernCardRaw))
+                  : undefined,
+                sillyTavernPersonaSnapshot: original.sillyTavernPersonaSnapshot,
               });
               if (copy.briefPersona) copy.briefPersonaUpdatedAt = copy.updatedAt;
               // 贴在原卡右下方一点，放进同一个卷宗
@@ -471,6 +479,13 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
             onExportJson={() => {
               const c = view.id ? characters.find(x => x.id === view.id) : null;
               if (c) exportCharacterAsJson(c);
+            }}
+            onExportSillyTavernJson={() => {
+              const c = view.id ? characters.find(x => x.id === view.id) : null;
+              if (c) {
+                exportCharacterAsSillyTavernJson(c);
+                onNotice("已导出酒馆 V2 角色卡 JSON，可在 SillyTavern 中导入。");
+              }
             }}
             onExportPng={async () => {
               const c = view.id ? characters.find(x => x.id === view.id) : null;
@@ -573,7 +588,7 @@ function FlipTransitionOverlay({ transit }: { transit: TransitionState }) {
             opacity: isFlipped ? 1 : 0.5,
             transition: `opacity ${duration} ease`
           }}>
-            <CharArchiveView dummy char={char} onBack={() => { }} onEdit={() => { }} onDelete={() => { }} onExportJson={() => { }} onExportPng={async () => { }} />
+            <CharArchiveView dummy char={char} onBack={() => { }} onEdit={() => { }} onDelete={() => { }} onExportJson={() => { }} onExportSillyTavernJson={() => { }} onExportPng={async () => { }} />
           </div>
         </div>
       </div>
@@ -619,6 +634,7 @@ function CharListView({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [showNpcGen, setShowNpcGen] = useState(false);
+  const [showSillyTavernPush, setShowSillyTavernPush] = useState(false);
   const [activeMoveChar, setActiveMoveChar] = useState<Character | null>(null);
   const [flippedCharacterId, setFlippedCharacterId] = useState<string | null>(null);
 
@@ -1051,6 +1067,64 @@ function CharListView({
     try {
       if (file.type === "application/json" || file.name.endsWith(".json")) {
         const text = await file.text();
+        let parsed: unknown;
+        try { parsed = JSON.parse(text); } catch { return onNotice("JSON 文件格式错误"); }
+
+        // Float ↔ SillyTavern 多卡推送包：逐张校验并导入，不把整个包误当成一张角色卡。
+        if (
+          parsed && typeof parsed === "object" &&
+          (parsed as Record<string, unknown>).format === "float-sillytavern-card-transfer" &&
+          Array.isArray((parsed as Record<string, unknown>).cards)
+        ) {
+          const entries = (parsed as { cards: unknown[] }).cards;
+          if (!entries.length) return onNotice("推送包里没有角色卡");
+          if (entries.length > 100) return onNotice("单次最多导入 100 张角色卡，请拆分推送包");
+
+          const imported: Character[] = [];
+          const seenSourceIds = new Set<string>();
+          const existingRightEdge = worldCharacters.reduce(
+            (right, character) => Math.max(right, (character.canvasX ?? 0) + getPolaroidBoardWidth(character, 0) + 30),
+            80,
+          );
+          let skipped = 0;
+          for (const entry of entries) {
+            if (!entry || typeof entry !== "object" || Array.isArray(entry)) { skipped++; continue; }
+            const item = entry as Record<string, unknown>;
+            if (!item.payload || typeof item.payload !== "object" || Array.isArray(item.payload)) { skipped++; continue; }
+            const sourceId = typeof item.source_character_id === "string" ? item.source_character_id.trim() : "";
+            if (sourceId && seenSourceIds.has(sourceId)) { skipped++; continue; }
+            let data: CharacterImportData | null = null;
+            try {
+              data = parseCharacterFromJson(JSON.stringify(item.payload));
+            } catch {
+              skipped++;
+              continue;
+            }
+            if (!data || !data.name.trim()) { skipped++; continue; }
+            if (sourceId) seenSourceIds.add(sourceId);
+            const { sillyTavernWorldBook: _worldBook, sillyTavernRegexScripts: _regex, ...characterData } = data;
+            const suppliedAvatar = typeof item.avatar === "string" && item.avatar.trim()
+              && (item.avatar.startsWith("data:image/") || /^https?:\/\//i.test(item.avatar))
+              ? item.avatar
+              : null;
+            const avatar = suppliedAvatar ?? characterData.avatar ?? null;
+            const character = createCharacter({ ...characterData, avatar });
+            character.polaroidStyle = styleIdx;
+            // 批量导入直接排布在当前画布，避免要求用户逐张重复点放置。
+            const index = imported.length;
+            character.canvasX = existingRightEdge + (index % 4) * 190;
+            character.canvasY = 90 + Math.floor(index / 4) * 230;
+            imported.push(character);
+          }
+          if (!imported.length) return onNotice("推送包中没有可识别的角色卡");
+          onUpdateChars([...characters, ...imported]);
+          if (safeWorldId !== DEFAULT_CHARACTER_WORLD_ID) {
+            moveCharactersToWorld(imported.map(character => character.id), safeWorldId);
+          }
+          onNotice(`已从推送包导入 ${imported.length} 张角色卡${skipped ? `，跳过 ${skipped} 张无效卡片` : ""}`);
+          return;
+        }
+
         const data = parseCharacterFromJson(text);
         if (!data) return onNotice("解析失败，请检查文件格式");
         const { sillyTavernWorldBook, sillyTavernRegexScripts, ...characterData } = data;
@@ -1238,6 +1312,10 @@ function CharListView({
                   <IconPlus /> <span>PROPS</span>
                 </button>
               )}
+              <button className="wt-bottom-pill-btn" onClick={() => setShowSillyTavernPush(true)}>
+                <IconImport />
+                <span>PUSH ST</span>
+              </button>
               <button className="wt-bottom-pill-btn wt-bottom-pill-active" onClick={() => setShowNpcGen(true)}>
                 <IconPlus />
                 <span>NPC</span>
@@ -1254,6 +1332,14 @@ function CharListView({
           </div>
         }
       >
+      {showSillyTavernPush && (
+        <SillyTavernPushSheet
+          characters={characters}
+          getPayload={getCharacterSillyTavernPayload}
+          onClose={() => setShowSillyTavernPush(false)}
+          onNotice={onNotice}
+        />
+      )}
       {/* 世界卷宗标签条：每个世界一份案卷、一张画布 */}
       <WorldTabStrip
         groups={worldGroups}
@@ -2117,6 +2203,7 @@ function CharArchiveView({
   onDelete,
   onDuplicate,
   onExportJson,
+  onExportSillyTavernJson,
   onExportPng,
   onNotice = () => { },
   dummy,
@@ -2132,6 +2219,7 @@ function CharArchiveView({
   onDelete: () => void | Promise<void>;
   onDuplicate?: () => void;
   onExportJson: () => void;
+  onExportSillyTavernJson: () => void;
   onExportPng: () => Promise<void>;
   onNotice?: (text: string) => void;
   dummy?: boolean;
@@ -2895,6 +2983,7 @@ function CharArchiveView({
                 />
                 <button className="char-archive-btn" onClick={onExportPng}>EXPORT IMG</button>
                 <button className="char-archive-btn" onClick={onExportJson}>EXPORT JSON</button>
+                <button className="char-archive-btn" onClick={onExportSillyTavernJson}>ST CARD</button>
                 <button className="char-archive-btn char-archive-btn-danger char-archive-btn-icon" onClick={() => setConfirmDelete(true)} aria-label="删除角色卡" title="删除">
                   <span className="char-trash-icon" aria-hidden="true" />
                 </button>

@@ -303,6 +303,9 @@ export function MainApp() {
       if (cancelled) return;
       setPreparedDesktopTheme(nextPreparedTheme);
       setHydrated(true);
+      // 必须等 IndexedDB 水合完成并同步设置镜像后再跳过开屏；
+      // 提前切换会让用户只看到加载底色，初始化稍慢时看起来像白屏卡死。
+      if (loadSplashLibrary().hideIntroCover) setSplashDismissed(true);
       if (hasPendingMcpOAuthCallback()) {
         setSplashDismissed(true);
       }
@@ -338,6 +341,10 @@ export function MainApp() {
     <AccountGate>
       {!splashDismissed ? (
         <SplashScreen ready={hydrated} onEnter={() => setSplashDismissed(true)} />
+      ) : !hydrated ? (
+        <main className="app-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100dvh", background: "#f8f7f2", color: "#777" }}>
+          <span>{TEXT.loading}</span>
+        </main>
       ) : (
         <main className="app-root">
           <MusicProvider>

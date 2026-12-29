@@ -213,11 +213,19 @@ export function deleteCharacterWorldGroup(groupId: string): void {
 }
 
 export function moveCharacterToWorld(characterId: string, groupId: string): void {
+    moveCharactersToWorld([characterId], groupId);
+}
+
+/** 批量迁移角色归属：一次性写入世界卷宗，避免逐张导入时反复读写和触发归一化。 */
+export function moveCharactersToWorld(characterIds: string[], groupId: string): void {
+    const movingIds = [...new Set(characterIds.filter(id => typeof id === "string" && id))];
+    if (!movingIds.length) return;
+    const movingSet = new Set(movingIds);
     const now = new Date().toISOString();
     saveCharacterWorldGroups(loadCharacterWorldGroups().map(group => {
-        const nextMemberIds = group.memberIds.filter(id => id !== characterId);
-        const receivesMember = group.id === groupId;
-        const memberIds = receivesMember ? [...nextMemberIds, characterId] : nextMemberIds;
+        const nextMemberIds = group.memberIds.filter(id => !movingSet.has(id));
+        const receivesMembers = group.id === groupId;
+        const memberIds = receivesMembers ? [...nextMemberIds, ...movingIds] : nextMemberIds;
         const memberSet = new Set(memberIds);
         return {
             ...group,
@@ -225,7 +233,7 @@ export function moveCharacterToWorld(characterId: string, groupId: string): void
             relations: group.relations.filter(relation =>
                 memberSet.has(relation.fromCharacterId) && memberSet.has(relation.toCharacterId)
             ),
-            updatedAt: receivesMember || nextMemberIds.length !== group.memberIds.length ? now : group.updatedAt,
+            updatedAt: receivesMembers || nextMemberIds.length !== group.memberIds.length ? now : group.updatedAt,
         };
     }));
 }

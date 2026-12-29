@@ -152,6 +152,59 @@ export function readSillyTavernCardFromPng(buffer: ArrayBuffer): SillyTavernCard
   return null;
 }
 
+/** Read and return the complete raw V2/V3 card JSON embedded in a PNG. */
+export function readSillyTavernCardRawFromPng(buffer: ArrayBuffer): Record<string, unknown> | null {
+  const bytes = new Uint8Array(buffer);
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (!signature.every((byte, index) => bytes[index] === byte)) return null;
+  const view = new DataView(buffer);
+  let offset = 8;
+  while (offset + 12 <= bytes.length) {
+    const length = view.getUint32(offset);
+    if (length > bytes.length - offset - 12) return null;
+    const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+    const chunk = bytes.subarray(offset + 8, offset + 8 + length);
+    let keyword = "";
+    let payload = "";
+    if (type === "tEXt") {
+      const split = chunk.indexOf(0);
+      if (split > 0) {
+        keyword = new TextDecoder().decode(chunk.subarray(0, split)).toLowerCase();
+        payload = new TextDecoder("latin1").decode(chunk.subarray(split + 1));
+      }
+    } else if (type === "iTXt") {
+      const split = chunk.indexOf(0);
+      if (split > 0) {
+        keyword = new TextDecoder().decode(chunk.subarray(0, split)).toLowerCase();
+        let cursor = split + 1;
+        const compressed = chunk[cursor] === 1;
+        cursor += 2;
+        const languageEnd = chunk.indexOf(0, cursor);
+        if (languageEnd >= 0) {
+          const translatedEnd = chunk.indexOf(0, languageEnd + 1);
+          if (translatedEnd >= 0 && !compressed) {
+            payload = new TextDecoder().decode(chunk.subarray(translatedEnd + 1));
+          }
+        }
+      }
+    }
+    if (keyword === "chara" || keyword === "ccv3") {
+      try {
+        const raw = JSON.parse(decodeBase64Utf8(payload.trim())) as unknown;
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+        if (!parseSillyTavernCard(raw)) return null;
+        return raw as Record<string, unknown>;
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("缺少角色名称")) throw error;
+        throw new Error("酒馆 PNG 角色卡数据损坏或格式不受支持。");
+      }
+    }
+    if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  return null;
+}
+
 /** Convert the card's text-only content into Float's single persona field without silently dropping ST-only fields. */
 export function sillyTavernCardToPersona(card: SillyTavernCard): string {
   const sections: string[] = [];

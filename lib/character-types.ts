@@ -9,6 +9,12 @@ export type Character = {
   personality?: string;    // 角色性格
   timeZone?: string;       // IANA 时区，例如 America/New_York；空值表示跟随系统时间
   tags?: string[];
+  /** SillyTavern source identity; used to update the same imported character on later syncs. */
+  sillyTavernSourceId?: string;
+  /** 原始 SillyTavern V2/V3 卡 JSON；用于无损回推未知字段。 */
+  sillyTavernCardRaw?: Record<string, unknown>;
+  /** 导入时由酒馆卡字段合成的人设快照；未编辑时回推保留原始字段结构。 */
+  sillyTavernPersonaSnapshot?: string;
   createdAt: string;
   updatedAt: string;
 

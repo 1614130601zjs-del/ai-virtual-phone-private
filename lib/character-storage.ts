@@ -1,5 +1,5 @@
 import type { Character, CanvasBgItem } from "./character-types";
-import { parseSillyTavernCard, readSillyTavernCardFromPng, sillyTavernCardToPersona } from "./sillytavern-card";
+import { parseSillyTavernCard, readSillyTavernCardFromPng, readSillyTavernCardRawFromPng, sillyTavernCardToPersona } from "./sillytavern-card";
 import { normalizeTimeZone } from "./character-time";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 
@@ -172,7 +172,10 @@ export type CharacterImportData = Omit<
 };
 
 function characterJsonSource(obj: Record<string, unknown>): Record<string, unknown> {
-  return (obj.schema === "ai_phone_character" && typeof obj.data === "object" && obj.data !== null)
+  const hasDataObject = typeof obj.data === "object" && obj.data !== null && !Array.isArray(obj.data);
+  const isFloatEnvelope = obj.schema === "ai_phone_character";
+  const isSillyTavernEnvelope = obj.spec === "chara_card_v2" || obj.spec === "chara_card_v3";
+  return hasDataObject && (isFloatEnvelope || isSillyTavernEnvelope)
     ? obj.data as Record<string, unknown>
     : obj;
 }
@@ -194,14 +197,17 @@ export function parseCharacterFromJson(
 
     const sillyTavernCard = parseSillyTavernCard(obj);
     if (sillyTavernCard) {
+      const personaSnapshot = sillyTavernCardToPersona(sillyTavernCard);
       return {
         name: sillyTavernCard.name,
-        persona: sillyTavernCardToPersona(sillyTavernCard),
+        persona: personaSnapshot,
+        sillyTavernPersonaSnapshot: personaSnapshot,
         sillyTavernWorldBook: sillyTavernCard.characterBook ?? undefined,
         sillyTavernRegexScripts: sillyTavernCard.regexScripts.length ? sillyTavernCard.regexScripts : undefined,
         avatar: validAvatar(obj.avatar),
         personality: sillyTavernCard.personality || undefined,
         tags: sillyTavernCard.tags,
+        sillyTavernCardRaw: obj,
       };
     }
 
@@ -266,6 +272,8 @@ export function parseCharacterOverwriteFromJson(
     persona: has("description", "persona") ? data.persona : existing.persona,
     personality: has("personality") ? data.personality : existing.personality,
     tags: has("tags") ? data.tags : existing.tags,
+    sillyTavernCardRaw: data.sillyTavernCardRaw ?? existing.sillyTavernCardRaw,
+    sillyTavernPersonaSnapshot: data.sillyTavernPersonaSnapshot ?? existing.sillyTavernPersonaSnapshot,
     timeZone: has("timeZone", "timezone", "time_zone") ? data.timeZone : existing.timeZone,
     // 文件带了头像就连裁剪一起换；没带就留着原来的头像和裁剪
     avatar: data.avatar ?? existing.avatar,
@@ -282,15 +290,66 @@ export function parseCharacterOverwriteFromPng(buffer: ArrayBuffer, existing: Ch
   if (!data.name.trim() && !data.persona.trim()) return null;
   return {
     name: data.name.trim() || existing.name,
-    persona: data.persona.trim() ? data.persona : existing.persona,
+    persona: data.sillyTavernPersonaSnapshot !== undefined
+      ? data.persona
+      : data.persona.trim() ? data.persona : existing.persona,
     personality: data.personality ?? existing.personality,
     tags: data.tags ?? existing.tags,
+    // PNG 覆盖与 JSON 覆盖保持一致：保留新卡原始 V2/V3 结构及未编辑人设快照。
+    sillyTavernCardRaw: data.sillyTavernCardRaw ?? existing.sillyTavernCardRaw,
+    sillyTavernPersonaSnapshot: data.sillyTavernPersonaSnapshot ?? existing.sillyTavernPersonaSnapshot,
     timeZone: data.timeZone ?? existing.timeZone,
     avatar: data.avatar ?? existing.avatar,
     polaroidImageX: data.avatar ? 50 : existing.polaroidImageX,
     polaroidImageY: data.avatar ? 50 : existing.polaroidImageY,
     polaroidImageZoom: data.avatar ? 1 : existing.polaroidImageZoom,
   };
+}
+
+/** 生成可回推酒馆的原始卡对象；已有酒馆来源卡以原 JSON 为底稿，保留未知字段。 */
+export function getCharacterSillyTavernPayload(char: Character): Record<string, unknown> {
+  const raw = char.sillyTavernCardRaw;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const payload = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
+    const data = payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+      ? payload.data as Record<string, unknown>
+      : payload;
+    data.name = char.name;
+    // 未编辑过的人设保持酒馆原字段（scenario/first_mes 等）原样，避免把合成文本重复塞进 description。
+    if (char.sillyTavernPersonaSnapshot === undefined || char.persona !== char.sillyTavernPersonaSnapshot) {
+      data.description = char.persona || "";
+    }
+    data.personality = char.personality || "";
+    data.tags = char.tags || [];
+    return payload;
+  }
+  return {
+    spec: "chara_card_v2",
+    spec_version: "2.0",
+    data: {
+      name: char.name,
+      description: char.persona || "",
+      personality: char.personality || "",
+      scenario: "",
+      first_mes: "",
+      mes_example: "",
+      creator_notes: "",
+      system_prompt: "",
+      post_history_instructions: "",
+      alternate_greetings: [],
+      tags: char.tags || [],
+      creator: "Float",
+      character_version: "1.0",
+      extensions: {},
+    },
+  };
+}
+
+/** 导出为 SillyTavern V2/V3 角色卡 JSON，供酒馆端导入。 */
+export function exportCharacterAsSillyTavernJson(char: Character): void {
+  const payload = getCharacterSillyTavernPayload(char);
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  triggerDownload(blob, `${sanitizeFilename(char.name)}.st-card.json`);
 }
 
 // ── PNG import/export ────────────────────────────────
@@ -370,6 +429,11 @@ export function parseCharacterFromPng(
 ): CharacterImportData | null {
   const jsonStr = readCharacterJsonFromPng(buffer);
   if (jsonStr) return parseCharacterFromJson(jsonStr);
+
+  // 酒馆 PNG 直接保存完整 chara/ccv3 JSON，避免经归一化适配器重组时丢失未知字段。
+  const rawCard = readSillyTavernCardRawFromPng(buffer);
+  if (rawCard) return parseCharacterFromJson(JSON.stringify(rawCard));
+
   const sillyTavernCard = readSillyTavernCardFromPng(buffer);
   if (!sillyTavernCard) return null;
   return parseCharacterFromJson(JSON.stringify({
@@ -388,9 +452,6 @@ export function parseCharacterFromPng(
     post_history_instructions: sillyTavernCard.postHistoryInstructions,
     tags: sillyTavernCard.tags,
     character_book: sillyTavernCard.characterBook ?? undefined,
-    // PNG 的 chara/ccv3 兜底解析也必须把扩展正则传回统一导入器。
-    // 否则 parseSillyTavernCard 已经读到 regex_scripts，重组 JSON 时却丢失，
-    // 最终角色能导入、世界书能导入，但正则组永远不会创建。
     extensions: sillyTavernCard.regexScripts.length
       ? { regex_scripts: sillyTavernCard.regexScripts }
       : undefined,

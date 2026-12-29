@@ -18,6 +18,7 @@ import {
     renameSplash,
     restoreFloatSplash,
     setSplashAutoEnter,
+    setSplashHideIntroCover,
     setSplashFollowDay,
     splashPool,
     toggleSplashInPool,
@@ -171,6 +172,13 @@ export function SplashLibraryPage({ initialSet, onNotice }: { initialSet: string
 
             <h3 className="appearance-menu-section-title">设置</h3>
             <div className="splash-card">
+                <div className="splash-row">
+                    <span className="splash-row-text">
+                        <span className="menu-label">跳过开屏动画</span>
+                        <span className="menu-desc">开启后直接进入桌面，不播放开屏动画</span>
+                    </span>
+                    <Switch on={library.hideIntroCover} label="跳过开屏动画" onChange={setSplashHideIntroCover} />
+                </div>
                 <div className="splash-row">
                     <span className="splash-row-text">
                         <span className="menu-label">播完自动进入</span>

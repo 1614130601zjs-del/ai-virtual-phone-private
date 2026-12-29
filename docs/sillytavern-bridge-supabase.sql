@@ -1,15 +1,19 @@
--- Float × SillyTavern connector pairing storage.
+-- Float × SillyTavern connector pairing and lossless record storage.
 create extension if not exists pgcrypto;
 
 create table if not exists public.float_st_pairing_codes (
   code_hash text primary key,
+  account_id text references public.app_users(id) on delete cascade,
   expires_at timestamptz not null,
   created_at timestamptz not null default now(),
   consumed_at timestamptz
 );
+alter table public.float_st_pairing_codes
+  add column if not exists account_id text references public.app_users(id) on delete cascade;
 
 create table if not exists public.float_st_connections (
   id uuid primary key default gen_random_uuid(),
+  account_id text references public.app_users(id) on delete cascade,
   token_hash text not null unique,
   device jsonb not null default '{}'::jsonb,
   capabilities text[] not null default '{}',
@@ -17,6 +21,11 @@ create table if not exists public.float_st_connections (
   last_seen_at timestamptz,
   revoked_at timestamptz
 );
+alter table public.float_st_connections
+  add column if not exists account_id text references public.app_users(id) on delete cascade;
+
+create index if not exists float_st_connections_account_idx
+  on public.float_st_connections(account_id, created_at desc);
 
 alter table public.float_st_pairing_codes enable row level security;
 alter table public.float_st_connections enable row level security;
@@ -44,14 +53,15 @@ begin
    where code_hash = p_code_hash
      and consumed_at is null
      and expires_at > now()
+     and account_id is not null
    returning * into v_code;
 
   if not found then
-    raise exception 'pairing_code_invalid_or_expired';
+    raise exception 'pairing_code_invalid_expired_or_unowned';
   end if;
 
-  insert into public.float_st_connections(token_hash, device, capabilities, last_seen_at)
-  values (p_token_hash, coalesce(p_device, '{}'::jsonb), coalesce(p_capabilities, '{}'), now())
+  insert into public.float_st_connections(account_id, token_hash, device, capabilities, last_seen_at)
+  values (v_code.account_id, p_token_hash, coalesce(p_device, '{}'::jsonb), coalesce(p_capabilities, '{}'), now())
   returning id into v_id;
 
   return query select v_id;
@@ -72,8 +82,11 @@ create table if not exists public.float_st_records (
   normalized jsonb,
   extensions jsonb,
   received_at timestamptz not null default now(),
+  imported_at timestamptz,
   unique(connection_id, kind, source_id)
 );
+alter table public.float_st_records
+  add column if not exists imported_at timestamptz;
 create index if not exists float_st_records_connection_kind_idx
   on public.float_st_records(connection_id, kind, received_at desc);
 alter table public.float_st_records enable row level security;

@@ -41,7 +41,6 @@ import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
 import { ShoppingApp } from "@/components/shopping/shopping-app";
 import { GameHubApp } from "@/components/game/game-hub-app";
 import { MixologyApp } from "@/components/mixology/mixology-app";
-import { AvatarFrameApp } from "@/components/avatar-frame-app";
 import InterviewMagazineApp from "@/components/interview/interview-magazine-app";
 import { CoCreateApp } from "@/components/cocreate/cocreate-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
@@ -4523,10 +4522,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
 
     if (activeApp === "mixology") {
       return <MixologyApp onClose={() => setActiveApp(null)} />;
-    }
-
-    if (activeApp === "avatar_frame") {
-      return <AvatarFrameApp initialSession={activeChatSession} onClose={() => setActiveApp(null)} />;
     }
 
     if (activeApp === "appmarket") {

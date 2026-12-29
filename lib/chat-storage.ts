@@ -35,6 +35,18 @@ export type ChatContact = {
     addedAt: string; // ISO date
 };
 
+export type ChatLayoutConfig = {
+    userAvatarSize: number;
+    charAvatarSize: number;
+    avatarGap: number;
+    bubbleMaxWidth: number;
+    messageSpacing: number;
+    showNames: boolean;
+    nameFontSize: number;
+    /** 最近一次由原生控件修改的属性；CSS 导入后清空，控件再次操作时逐项加入。 */
+    manualFields?: string[];
+};
+
 export type ChatSession = {
     id: string;
     contactId: string;
