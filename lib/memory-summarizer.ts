@@ -66,7 +66,7 @@ export async function runSummarizationPipeline(
     const config = loadMemoryConfig();
 
     // Resolve API from auxiliary binding
-    const apiConfig = resolveAuxiliaryApiConfig("memorySummaryApiConfigId");
+    const apiConfig = resolveAuxiliaryApiConfig("memorySummaryApiConfigId", characterId, "chat");
     if (!apiConfig) {
         return { success: false, error: "未配置记忆总结 API（请在绑定配置 → 辅助API绑定中设置）" };
     }
@@ -122,7 +122,7 @@ export async function runSummarizationPipeline(
 
     // Generate embedding for the summary (only if vector recall is enabled)
     let embedding: number[] | undefined;
-    const embeddingApiConfig = config.vectorRecallEnabled ? resolveAuxiliaryApiConfig("embeddingApiConfigId") : null;
+    const embeddingApiConfig = config.vectorRecallEnabled ? resolveAuxiliaryApiConfig("embeddingApiConfigId", characterId, "chat") : null;
     if (embeddingApiConfig && resolveEmbeddingModel(embeddingApiConfig)) {
         try {
             const emb = await generateEmbedding(summary, embeddingApiConfig);
