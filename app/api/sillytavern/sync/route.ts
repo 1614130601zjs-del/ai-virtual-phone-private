@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         source_updated_at: record.sourceRef?.sourceUpdatedAt || null,
         source_hash: record.sourceRef?.sourceHash || null,
         raw_payload: record.rawPayload, normalized: record.normalized || null, extensions: record.extensions || null,
-        received_at: new Date().toISOString(),
+        received_at: new Date().toISOString(), imported_at: null,
       };
       const saved = await supabaseRestFetch<unknown[]>("float_st_records?on_conflict=connection_id,kind,source_id", {
         method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(row),
