@@ -1,5 +1,5 @@
 import type { Character, CanvasBgItem } from "./character-types";
-import { parseSillyTavernCard, readSillyTavernCardFromPng, sillyTavernCardToPersona } from "./sillytavern-card";
+import { parseSillyTavernCard, readSillyTavernCardFromPng, readSillyTavernCardRawFromPng, sillyTavernCardToPersona } from "./sillytavern-card";
 import { normalizeTimeZone } from "./character-time";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 
@@ -415,6 +415,11 @@ export function parseCharacterFromPng(
 ): CharacterImportData | null {
   const jsonStr = readCharacterJsonFromPng(buffer);
   if (jsonStr) return parseCharacterFromJson(jsonStr);
+
+  // 酒馆 PNG 直接保存完整 chara/ccv3 JSON，避免经归一化适配器重组时丢失未知字段。
+  const rawCard = readSillyTavernCardRawFromPng(buffer);
+  if (rawCard) return parseCharacterFromJson(JSON.stringify(rawCard));
+
   const sillyTavernCard = readSillyTavernCardFromPng(buffer);
   if (!sillyTavernCard) return null;
   return parseCharacterFromJson(JSON.stringify({
@@ -433,9 +438,6 @@ export function parseCharacterFromPng(
     post_history_instructions: sillyTavernCard.postHistoryInstructions,
     tags: sillyTavernCard.tags,
     character_book: sillyTavernCard.characterBook ?? undefined,
-    // PNG 的 chara/ccv3 兜底解析也必须把扩展正则传回统一导入器。
-    // 否则 parseSillyTavernCard 已经读到 regex_scripts，重组 JSON 时却丢失，
-    // 最终角色能导入、世界书能导入，但正则组永远不会创建。
     extensions: sillyTavernCard.regexScripts.length
       ? { regex_scripts: sillyTavernCard.regexScripts }
       : undefined,
