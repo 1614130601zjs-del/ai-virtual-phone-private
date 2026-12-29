@@ -1252,6 +1252,15 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, {
 }));
 
 export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
+    const [chatLayoutRevision, setChatLayoutRevision] = useState(0);
+    useEffect(() => {
+        const onLayoutUpdate = (event: Event) => {
+            const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
+            if (!detail?.sessionId || detail.sessionId === session.id) setChatLayoutRevision(value => value + 1);
+        };
+        window.addEventListener("chat-session-layout-updated", onLayoutUpdate);
+        return () => window.removeEventListener("chat-session-layout-updated", onLayoutUpdate);
+    }, [session.id]);
     const [liveCSS, setLiveCSS] = useState(session.customCSS || "");
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [transientMessages, setTransientMessages] = useState<ChatMessage[]>([]);
@@ -6483,7 +6492,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
             <SessionCustomCSS css={liveCSS || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
             <ChatDecorStyles decor={decor} sessionId={session.id} />
-            {session.chatLayout && (
+            {session.chatLayout && chatLayoutRevision >= 0 && (
                 <style>{`
                     .session-${session.id} .chat-msg-wrapper { gap: ${session.chatLayout.avatarGap}px; margin-bottom: ${session.chatLayout.messageSpacing}px; }
                     .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar,
