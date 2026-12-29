@@ -6,9 +6,9 @@ import { createCharacter, loadCharacters, parseCharacterFromJson, saveCharacters
 import type { Character } from "@/lib/character-types";
 import {
   createWorldBookFromSillyTavern, loadWorldBooks, saveWorldBooks,
-  loadRegexes, parseRegexFromJson, saveRegexes, loadBindingConfig, saveBindingConfig,
+  loadRegexes, parseRegexFromJson, saveRegexes, loadBindingConfig, saveBindingConfig, ensureSettingsStorageHydrated,
 } from "@/lib/settings-storage";
-import type { RegexConfig, WorldBookConfig } from "@/lib/settings-types";
+import type { CharacterBinding, RegexConfig, WorldBookConfig } from "@/lib/settings-types";
 
 type PairingCode = { code: string; expiresAt: string };
 type BridgeConnection = {
@@ -120,6 +120,7 @@ export function SillyTavernBridgeSettings() {
     const key = record.id;
     setImportingKey(key); setError(""); setNotice("");
     try {
+      await ensureSettingsStorageHydrated();
       if (record.kind === "character") {
         const parsed = parseCharacterFromJson(JSON.stringify(record.raw_payload));
         if (!parsed || !parsed.name.trim()) throw new Error("这条角色数据无法识别为酒馆角色卡。");
@@ -192,7 +193,7 @@ export function SillyTavernBridgeSettings() {
         if (worldBookId || regexId) {
           const binding = loadBindingConfig();
           const index = binding.characterBindings.findIndex(item => item.characterId === character.id);
-          const current = index >= 0 ? binding.characterBindings[index] : { characterId: character.id, defaults: {}, appOverrides: {} };
+          const current: CharacterBinding = index >= 0 ? binding.characterBindings[index] : { characterId: character.id, defaults: {}, appOverrides: {} };
           const defaults = { ...current.defaults };
           if (worldBookId) defaults.worldBookIds = [...new Set([...(defaults.worldBookIds || []), worldBookId])];
           if (regexId) defaults.regexIds = [...new Set([...(defaults.regexIds || []), regexId])];
