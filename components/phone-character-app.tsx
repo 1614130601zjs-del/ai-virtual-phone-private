@@ -30,6 +30,7 @@ import {
   getCharacterWorldGroupId,
   loadCharacterWorldGroups,
   moveCharacterToWorld,
+  moveCharactersToWorld,
   renameCharacterWorldGroup,
   reorderCharacterWorldGroups,
   updateCharacterWorldDescription,
@@ -1102,8 +1103,8 @@ function CharListView({
           }
           if (!imported.length) return onNotice("推送包中没有可识别的角色卡");
           onUpdateChars([...characters, ...imported]);
-          if (currentWorldId !== DEFAULT_CHARACTER_WORLD_ID) {
-            imported.forEach(character => moveCharacterToWorld(character.id, currentWorldId));
+          if (safeWorldId !== DEFAULT_CHARACTER_WORLD_ID) {
+            moveCharactersToWorld(imported.map(character => character.id), safeWorldId);
           }
           onNotice(`已从推送包导入 ${imported.length} 张角色卡${skipped ? `，跳过 ${skipped} 张无效卡片` : ""}`);
           return;
