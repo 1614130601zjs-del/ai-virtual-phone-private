@@ -136,6 +136,7 @@ export function ToolboxSettings() {
     const [toolboxImportMessage, setToolboxImportMessage] = useState<string | null>(null);
     const [toolboxImportError, setToolboxImportError] = useState<string | null>(null);
     const [expandedCompositePackageIds, setExpandedCompositePackageIds] = useState<Set<string>>(() => new Set());
+    const [expandedMcpServerIds, setExpandedMcpServerIds] = useState<Set<string>>(() => new Set());
     const [expandedCustomAppGroupIds, setExpandedCustomAppGroupIds] = useState<Set<string>>(() => new Set());
     const [maxToolRounds, setMaxToolRounds] = useState(() => getMaxToolRounds());
 
@@ -186,6 +187,19 @@ export function ToolboxSettings() {
             else next.add(id);
             return next;
         });
+    }
+    function toggleMcpServerExpanded(id: string) {
+        setExpandedMcpServerIds(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id); else next.add(id);
+            return next;
+        });
+    }
+    function setAllMcpToolsEnabled(server: McpServerConfig, enabled: boolean) {
+        updateMcpServer(server.id, { discoveredTools: (server.discoveredTools || []).map(tool => ({ ...tool, enabled })) });
+    }
+    function setMcpToolEnabled(server: McpServerConfig, toolName: string, enabled: boolean) {
+        updateMcpServer(server.id, { discoveredTools: (server.discoveredTools || []).map(tool => tool.name === toolName ? { ...tool, enabled } : tool) });
     }
     function persistMcp(servers: McpServerConfig[]) { setMcpServers(servers); saveMcpServers(servers); }
     function persistInternal(items: InternalCapabilityConfig[]) { setInternalCapabilities(items); saveInternalCapabilities(items); }
@@ -1239,29 +1253,56 @@ export function ToolboxSettings() {
                 <div className="ui-empty-compact mt-2"><span className="menu-desc">暂无 MCP 服务器</span></div>
             ) : (
                 <div className="flex flex-col gap-2">
-                    {mcpServers.map(s => (
-                        <div key={s.id} className="ui-group-card !flex-row !items-center">
-                            <button onClick={() => setEditMcpId(s.id)}
-                                className="flex-1 min-w-0 bg-none border-none cursor-pointer py-2 px-0 text-left flex items-center gap-2 overflow-hidden">
-                                <div className="flex-1 flex flex-col gap-1 min-w-0">
-                                    <span className="menu-label truncate min-w-0">{s.name}</span>
-                                    <span className="menu-desc !mt-0 truncate">
-                                        {s.description || (s.discoveredTools ? `${s.discoveredTools.length} 个工具` : s.url ? "已配置" : "未配置")}
-                                    </span>
-                                    <span className="menu-desc !mt-0">
-                                        <span className={s.connectionStatus === "connected" ? "text-emerald-500" : s.connectionStatus === "disconnected" ? "text-red-500" : "text-gray-400"}>●</span>{" "}
-                                        {s.connectionStatus === "connected" ? "已接通" : s.connectionStatus === "disconnected" ? "未接通" : "尚未检测"}
-                                        {s.connectionCheckedAt ? ` · ${new Date(s.connectionCheckedAt).toLocaleString()}` : ""}
-                                    </span>
+                    {mcpServers.map(s => {
+                        const expanded = expandedMcpServerIds.has(s.id);
+                        const tools = s.discoveredTools || [];
+                        const enabledCount = tools.filter(tool => tool.enabled !== false).length;
+                        return (
+                            <div key={s.id} className="ui-group-card flex flex-col gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <button type="button" onClick={() => toggleMcpServerExpanded(s.id)} aria-expanded={expanded}
+                                        className="flex-1 min-w-0 bg-none border-none cursor-pointer py-1 px-0 text-left flex items-center gap-2 overflow-hidden">
+                                        {expanded ? <ChevronDown size={16} className="shrink-0" /> : <ChevronRight size={16} className="shrink-0" />}
+                                        <div className="flex-1 flex flex-col gap-1 min-w-0">
+                                            <span className="menu-label truncate min-w-0">{s.name}</span>
+                                            <span className="menu-desc !mt-0 truncate">{tools.length ? `${enabledCount}/${tools.length} 个工具已开启` : (s.description || (s.url ? "尚未发现工具" : "未配置地址"))}</span>
+                                            <span className="menu-desc !mt-0">
+                                                <span className={s.connectionStatus === "connected" ? "text-emerald-500" : s.connectionStatus === "disconnected" ? "text-red-500" : "text-gray-400"}>●</span>{" "}
+                                                {s.connectionStatus === "connected" ? "已接通" : s.connectionStatus === "disconnected" ? "未接通" : "尚未检测"}
+                                                {s.connectionCheckedAt ? ` · ${new Date(s.connectionCheckedAt).toLocaleString()}` : ""}
+                                            </span>
+                                        </div>
+                                    </button>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <button type="button" onClick={() => setEditMcpId(s.id)} className="ui-link-btn">设置</button>
+                                        <button type="button" onClick={() => { setConfirmDeleteId(s.id); setConfirmDeleteType("mcp"); }} className="ui-link-btn" data-variant="muted" aria-label="删除 MCP 服务器"><Trash2 size={14} /></button>
+                                        <Toggle checked={s.enabled} onChange={v => updateMcpServer(s.id, { enabled: v })} />
+                                    </div>
                                 </div>
-                            </button>
-                            <div className="flex items-center gap-3 shrink-0">
-                                <button onClick={() => { setConfirmDeleteId(s.id); setConfirmDeleteType("mcp"); }}
-                                    className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
-                                <Toggle checked={s.enabled} onChange={v => updateMcpServer(s.id, { enabled: v })} />
+                                {expanded && (
+                                    <div className="ml-2 border-l border-[var(--c-border)] pl-3 flex flex-col gap-2">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <span className="menu-desc !mt-0">工具列表 · {tools.length}</span>
+                                            <div className="flex items-center gap-3">
+                                                <button type="button" className="ui-link-btn" onClick={() => setAllMcpToolsEnabled(s, true)} disabled={!tools.length}>全部开启</button>
+                                                <button type="button" className="ui-link-btn" onClick={() => setAllMcpToolsEnabled(s, false)} disabled={!tools.length}>全部关闭</button>
+                                                <button type="button" className="ui-link-btn" onClick={() => void handleDiscover(s)} disabled={isDiscovering || !s.url.trim()}>{isDiscovering ? "检测中…" : "刷新工具"}</button>
+                                            </div>
+                                        </div>
+                                        {tools.length === 0 ? <span className="menu-desc !mt-0">还没有发现工具，点击「刷新工具」检测连接并获取工具列表。</span> : tools.map(tool => (
+                                            <div key={tool.name} className="flex items-center justify-between gap-3 py-1">
+                                                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                                                    <span className="menu-label break-all">{tool.name}</span>
+                                                    <span className="menu-desc !mt-0">{tool.description || "暂无描述"}</span>
+                                                </div>
+                                                <Toggle checked={tool.enabled !== false} onChange={v => setMcpToolEnabled(s, tool.name, v)} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
 
