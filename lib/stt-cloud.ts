@@ -13,6 +13,7 @@ export type CloudSttConfig = {
     baseUrl: string;
     apiKey: string;
     model: string;
+    language?: string;
 };
 
 const DEFAULT_STT_MODEL = "whisper-1";
@@ -31,6 +32,7 @@ function toCloudSttConfig(config: VoiceApiConfig | undefined | null): CloudSttCo
         baseUrl: baseUrl.replace(/\/+$/, ""),
         apiKey,
         model: config.sttModel?.trim() || DEFAULT_STT_MODEL,
+        language: config.sttLanguage?.trim() || "zh",
     };
 }
 
@@ -43,9 +45,10 @@ export function resolveCloudSttConfig(characterId?: string): CloudSttConfig | nu
     if (characterId) {
         const bindings = loadBindingConfig();
         const slot = resolveBinding(bindings, characterId, "chat");
-        const bound = configs.find(c => c.id === slot.voiceConfigId);
-        const fromBound = toCloudSttConfig(bound);
-        if (fromBound) return fromBound;
+        if (slot.voiceConfigId) {
+            const bound = configs.find(c => c.id === slot.voiceConfigId);
+            return toCloudSttConfig(bound);
+        }
     }
     for (const config of configs) {
         const cloud = toCloudSttConfig(config);
@@ -144,6 +147,7 @@ export async function transcribeAudioBlob(blob: Blob, config: CloudSttConfig): P
         : "webm";
     const form = new FormData();
     form.set("model", config.model);
+    if (config.language) form.set("language", config.language);
     form.set("file", blob, `speech.${ext}`);
 
     const controller = new AbortController();
