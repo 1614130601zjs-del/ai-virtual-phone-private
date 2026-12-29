@@ -43,6 +43,8 @@ export type ChatLayoutConfig = {
     messageSpacing: number;
     showNames: boolean;
     nameFontSize: number;
+    /** 最近一次由原生控件修改的属性；CSS 导入后清空，控件再次操作时逐项加入。 */
+    manualFields?: string[];
 };
 
 export type ChatSession = {
@@ -65,8 +67,6 @@ export type ChatSession = {
     voiceBackground?: string;
     isBlacklisted?: boolean;
     customCSS?: string;
-    /** 当前会话独立的聊天布局参数 */
-    chatLayout?: ChatLayoutConfig;
     isMuted?: boolean;
     bilingualTranslationEnabled?: boolean;
     collapseBilingualTranslation?: boolean;

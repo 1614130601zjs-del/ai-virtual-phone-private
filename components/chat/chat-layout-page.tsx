@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { PageShell } from "@/components/ui/page-shell";
 import type { ChatLayoutConfig } from "@/lib/chat-storage";
 
 type Props = {
@@ -11,7 +10,9 @@ type Props = {
     userName?: string;
     charName?: string;
     onBack: () => void;
-    onSave: (value: ChatLayoutConfig) => void;
+    onSave: (value: ChatLayoutConfig, css: string) => void;
+    customCSS?: string;
+    embedded?: boolean;
 };
 
 const DEFAULT_LAYOUT: ChatLayoutConfig = {
@@ -42,9 +43,14 @@ function RangeControl({ label, value, min, max, unit, onChange }: {
     );
 }
 
-export function ChatLayoutPage({ value, userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
-    const [layout, setLayout] = useState<ChatLayoutConfig>({ ...DEFAULT_LAYOUT, ...value });
-    const patch = (updates: Partial<ChatLayoutConfig>) => setLayout(current => ({ ...current, ...updates }));
+export function ChatLayoutPage({ value, customCSS = "", embedded = false, userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
+    const [layout, setLayout] = useState<ChatLayoutConfig>({ ...DEFAULT_LAYOUT, ...value, manualFields: value?.manualFields || [] });
+    const [css, setCss] = useState(customCSS);
+    const patch = (updates: Partial<ChatLayoutConfig>) => setLayout(current => ({
+        ...current, ...updates,
+        manualFields: [...new Set([...(current.manualFields || []), ...Object.keys(updates)])],
+    }));
+    const resetNative = () => setLayout({ ...DEFAULT_LAYOUT, manualFields: ["userAvatarSize", "charAvatarSize", "avatarGap", "bubbleMaxWidth", "messageSpacing", "showNames", "nameFontSize"] });
     const avatar = (size: number, letter: string, side: "user" | "char", src?: string | null) => (
         <div
             className="shrink-0 rounded-full flex items-center justify-center text-[var(--c-text)]"
@@ -57,7 +63,9 @@ export function ChatLayoutPage({ value, userAvatar, charAvatar, userName = "You"
     );
 
     return (
-        <PageShell title="聊天布局与位置" onBack={onBack} className="absolute inset-0 z-[10000]">
+        <div className={embedded ? "space-y-4" : "absolute inset-0 z-[10000] overflow-y-auto bg-[var(--c-page-body-bg)]"}>
+        {!embedded && <div className="px-4 pt-3"><button type="button" className="ui-btn ui-btn-outline" onClick={onBack}>返回</button></div>}
+        <div>
             <div className="px-4 pb-8 space-y-4">
                 <section className="rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card-bg)] p-3">
                     <div className="flex items-center justify-between mb-3">
@@ -117,11 +125,32 @@ export function ChatLayoutPage({ value, userAvatar, charAvatar, userName = "You"
                     )}
                 </section>
 
+                <section className="rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card-bg)] p-4 space-y-3">
+                    <div><div className="ts-14 font-semibold text-[var(--c-text)]">导入聊天 CSS 皮肤</div><div className="ts-11 text-[var(--c-text-muted)] mt-1">CSS 与原生控件相互覆盖；每项以最后一次操作为准。</div></div>
+                    <label className="ui-btn ui-btn-outline inline-flex items-center justify-center w-full">
+                        选择 CSS 文件
+                        <input type="file" accept=".css,text/css" className="hidden" onChange={async event => {
+                            const file = event.target.files?.[0]; if (!file) return;
+                            setCss(await file.text());
+                            setLayout(current => ({ ...current, manualFields: [] }));
+                            event.target.value = "";
+                        }} />
+                    </label>
+                    <textarea className="ui-textarea font-mono ts-11 leading-relaxed w-full" rows={7} value={css} onChange={event => {
+                        setCss(event.target.value);
+                        setLayout(current => ({ ...current, manualFields: [] }));
+                    }} placeholder="也可以直接粘贴 CSS…" />
+                    <div className="flex items-center justify-between">
+                        <span className="ts-11 text-[var(--c-text-muted)]">{css ? "已载入 CSS" : "尚未导入 CSS"}</span>
+                        {css && <button type="button" className="ts-12 text-[var(--c-danger)]" onClick={() => { setCss(""); setLayout(current => ({ ...current, manualFields: [] })); }}>移除 CSS</button>}
+                    </div>
+                </section>
                 <div className="flex gap-2">
-                    <button type="button" className="ui-btn ui-btn-outline flex-1" onClick={() => setLayout({ ...DEFAULT_LAYOUT })}>恢复默认</button>
-                    <button type="button" className="ui-btn ui-btn-soft-action flex-1" onClick={() => onSave(layout)}>保存布局</button>
+                    <button type="button" className="ui-btn ui-btn-outline flex-1" onClick={resetNative}>恢复原生默认</button>
+                    <button type="button" className="ui-btn ui-btn-soft-action flex-1" onClick={() => onSave(layout, css)}>保存全局样式</button>
                 </div>
             </div>
-        </PageShell>
+        </div>
+        </div>
     );
 }

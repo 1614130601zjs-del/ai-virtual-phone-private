@@ -62,6 +62,7 @@ import type { UserIdentity } from "@/components/settings/user-identity";
 import { AlertCircle, Blocks, Bookmark, Check, Trash2, User, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock, Eye, EyeOff, Gift, ImageDown, Languages, Loader2, MoreHorizontal, X } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
+import { loadGlobalChatStyle, GLOBAL_CHAT_STYLE_UPDATED_EVENT } from "@/lib/global-chat-style-storage";
 import { nightSlotKeys, resolveNightRegexes, resolveNightStatusRender, useNightRevision, useNightText } from "@/lib/night-mode";
 import { setChatActive } from "@/lib/music-action-queue";
 import { getMusicControlBridge } from "@/lib/music-control-bridge";
@@ -1252,15 +1253,12 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, {
 }));
 
 export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
-    const [chatLayoutRevision, setChatLayoutRevision] = useState(0);
+    const [globalChatStyle, setGlobalChatStyle] = useState(() => loadGlobalChatStyle());
     useEffect(() => {
-        const onLayoutUpdate = (event: Event) => {
-            const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
-            if (!detail?.sessionId || detail.sessionId === session.id) setChatLayoutRevision(value => value + 1);
-        };
-        window.addEventListener("chat-session-layout-updated", onLayoutUpdate);
-        return () => window.removeEventListener("chat-session-layout-updated", onLayoutUpdate);
-    }, [session.id]);
+        const refreshGlobalChatStyle = () => setGlobalChatStyle(loadGlobalChatStyle());
+        window.addEventListener(GLOBAL_CHAT_STYLE_UPDATED_EVENT, refreshGlobalChatStyle);
+        return () => window.removeEventListener(GLOBAL_CHAT_STYLE_UPDATED_EVENT, refreshGlobalChatStyle);
+    }, []);
     const [liveCSS, setLiveCSS] = useState(session.customCSS || "");
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [transientMessages, setTransientMessages] = useState<ChatMessage[]>([]);
@@ -6490,19 +6488,29 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     return (
         <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
+            <style>{`
+                .session-${session.id} .chat-msg-wrapper { gap: ${globalChatStyle.layout.avatarGap}px; margin-bottom: ${globalChatStyle.layout.messageSpacing}px; }
+                .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar,
+                .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.charAvatarSize}px; height: ${globalChatStyle.layout.charAvatarSize}px; }
+                .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar,
+                .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.userAvatarSize}px; height: ${globalChatStyle.layout.userAvatarSize}px; }
+                .session-${session.id} .chat-msg-content-wrap { max-width: ${globalChatStyle.layout.bubbleMaxWidth}%; }
+                ${globalChatStyle.layout.showNames ? `.session-${session.id} .chat-msg-meta { display: flex; align-items: center; gap: 6px; font-size: ${globalChatStyle.layout.nameFontSize}px; line-height: 1.35; color: var(--c-text-muted); margin-bottom: 3px; }` : ""}
+            `}</style>
             <SessionCustomCSS css={liveCSS || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
+            <SessionCustomCSS css={globalChatStyle.css || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
             <ChatDecorStyles decor={decor} sessionId={session.id} />
-            {session.chatLayout && chatLayoutRevision >= 0 && (
+            {globalChatStyle.layout.manualFields?.length ? (
                 <style>{`
-                    .session-${session.id} .chat-msg-wrapper { gap: ${session.chatLayout.avatarGap}px; margin-bottom: ${session.chatLayout.messageSpacing}px; }
-                    .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar,
-                    .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${session.chatLayout.charAvatarSize}px !important; height: ${session.chatLayout.charAvatarSize}px !important; }
-                    .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar,
-                    .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${session.chatLayout.userAvatarSize}px !important; height: ${session.chatLayout.userAvatarSize}px !important; }
-                    .session-${session.id} .chat-msg-content-wrap { max-width: ${session.chatLayout.bubbleMaxWidth}% !important; }
-                    ${session.chatLayout.showNames ? `.session-${session.id} .chat-msg-meta { display: flex !important; align-items: center; gap: 6px; font-size: ${session.chatLayout.nameFontSize}px; line-height: 1.35; color: var(--c-text-muted); margin-bottom: 3px; }` : ""}
+                    ${globalChatStyle.layout.manualFields.includes("avatarGap") ? `.session-${session.id} .chat-msg-wrapper { gap: ${globalChatStyle.layout.avatarGap}px !important; }` : ""}
+                    ${globalChatStyle.layout.manualFields.includes("messageSpacing") ? `.session-${session.id} .chat-msg-wrapper { margin-bottom: ${globalChatStyle.layout.messageSpacing}px !important; }` : ""}
+                    ${globalChatStyle.layout.manualFields.includes("charAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.charAvatarSize}px !important; height: ${globalChatStyle.layout.charAvatarSize}px !important; }` : ""}
+                    ${globalChatStyle.layout.manualFields.includes("userAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.userAvatarSize}px !important; height: ${globalChatStyle.layout.userAvatarSize}px !important; }` : ""}
+                    ${globalChatStyle.layout.manualFields.includes("bubbleMaxWidth") ? `.session-${session.id} .chat-msg-content-wrap { max-width: ${globalChatStyle.layout.bubbleMaxWidth}% !important; }` : ""}
+                    ${globalChatStyle.layout.manualFields.includes("showNames") ? `.session-${session.id} .chat-msg-meta { display: ${globalChatStyle.layout.showNames ? "flex" : "none"} !important; }` : ""}
+                    ${globalChatStyle.layout.manualFields.includes("nameFontSize") ? `.session-${session.id} .chat-msg-meta { font-size: ${globalChatStyle.layout.nameFontSize}px !important; }` : ""}
                 `}</style>
-            )}
+            ) : null}
 
             {/* 全屏特效层（表情雨/礼花），不拦截任何触摸操作 */}
             <ChatScreenEffectOverlay active={activeScreenEffect} onDone={() => setActiveScreenEffect(null)} />
