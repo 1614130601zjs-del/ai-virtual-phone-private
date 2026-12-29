@@ -580,7 +580,7 @@ export function VoiceSettings() {
     return (
         <div className="flex flex-col gap-6">
             <div className="flex items-center">
-                <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Voice API</h2>
+                <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">语音合成 TTS</h2>
             </div>
 
             {configs.length === 0 ? (
@@ -646,6 +646,11 @@ export function VoiceSettings() {
                     ))}
                 </div>
             )}
+
+            <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-4 flex flex-col gap-2">
+                <h3 className="m-0 text-sm font-semibold text-[var(--c-text)]">语音识别 STT</h3>
+                <p className="m-0 text-xs leading-relaxed text-[var(--c-muted)]">iOS 免提识别使用浏览器语音识别；Android 按住说话使用云端转写。云端转写目前使用 OpenAI 兼容的 /audio/transcriptions 接口，可在对应语音方案中填写识别模型 ID（默认 whisper-1）。</p>
+            </section>
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
