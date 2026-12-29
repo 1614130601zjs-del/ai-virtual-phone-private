@@ -73,3 +73,26 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, error: "record_status_update_failed" }, { status: 400 });
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const account = await getCurrentAccount(request);
+    if (!account) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    const body = await request.json() as { connectionId?: string };
+    const connectionId = String(body.connectionId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(connectionId)) {
+      return NextResponse.json({ ok: false, error: "invalid_connection_id" }, { status: 400 });
+    }
+    const result = await supabaseRestFetch<unknown[]>(
+      `float_st_connections?id=eq.${encodeSupabaseFilter(connectionId)}&account_id=eq.${encodeSupabaseFilter(account.id)}&revoked_at=is.null&select=id`,
+      { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ revoked_at: new Date().toISOString() }) },
+    );
+    if (!result.ok) return NextResponse.json({ ok: false, error: "connection_revoke_failed" }, { status: 503 });
+    if (!Array.isArray(result.data) || result.data.length === 0) {
+      return NextResponse.json({ ok: false, error: "connection_not_found_or_already_revoked" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ ok: false, error: "connection_revoke_failed" }, { status: 400 });
+  }
+}
