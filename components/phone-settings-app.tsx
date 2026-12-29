@@ -70,9 +70,9 @@ type SubPage =
 
 const SETTINGS_MENU = [
     { id: "models", icon: SlidersHorizontal, label: "模型与服务", desc: "语言模型、生图模型与语音模型", iconColor: BINDING_ACCENTS.api, glass: "api" },
-    { id: "api", icon: HardDrive, label: "API 设置", desc: "大模型接口", iconColor: BINDING_ACCENTS.api , glass: "api" },
-    { id: "voice", icon: Mic, label: "语音 API", desc: "语音合成", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
-    { id: "imageGeneration", icon: Image, label: "图像生成 API", desc: "模型、参考图与提示词", iconColor: CONTENT_APP_ACCENTS.moments , glass: "image-generation" },
+    { id: "api", icon: HardDrive, label: "语言模型", desc: "聊天、MCP 与辅助任务接口", iconColor: BINDING_ACCENTS.api , glass: "api" },
+    { id: "voice", icon: Mic, label: "语音模型", desc: "语音合成与语音识别", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
+    { id: "imageGeneration", icon: Image, label: "生图模型", desc: "GPT 与 NovelAI 生图配置", iconColor: CONTENT_APP_ACCENTS.moments , glass: "image-generation" },
     { id: "presets", icon: Fingerprint, label: "预设", desc: "角色预设", iconColor: BINDING_ACCENTS.preset , glass: "presets" },
     { id: "worldbook", icon: Globe, label: "世界书", desc: "世界观设定", iconColor: BINDING_ACCENTS.worldBook , glass: "worldbook" },
     { id: "regex", icon: Database, label: "正则规则", desc: "文本替换", iconColor: BINDING_ACCENTS.regex , glass: "regex" },
@@ -290,17 +290,6 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         window.dispatchEvent(new CustomEvent("weixin-config-changed"));
         onNotice(next ? "已开启后台保活" : "已关闭后台保活");
     }, [onNotice]);
-
-    const imageGenerationItem = SETTINGS_MENU.find(i => i.id === "imageGeneration")!;
-    const imageGenerationFeaturedItem: FeaturedCardItem = {
-        id: imageGenerationItem.id,
-        icon: imageGenerationItem.icon,
-        label: imageGenerationItem.label,
-        desc: imageGenerationItem.desc,
-        iconColor: imageGenerationItem.iconColor,
-        glassIcon: imageGenerationItem.glass,
-        onClick: () => setCurrentPage("imageGeneration"),
-    };
 
     const cloudItem = SETTINGS_MENU.find(i => i.id === "cloud")!;
     const cloudFeaturedItem: FeaturedCardItem = {
