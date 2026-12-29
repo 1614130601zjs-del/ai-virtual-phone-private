@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { X, Check, AudioLines, Bot } from "lucide-react";
+import { X, Check, AudioLines, Bot, Brain, Database } from "lucide-react";
 import type { ApiConfig, VoiceApiConfig, BindingConfig, BindingSlot } from "@/lib/settings-types";
 import {
     getCharacterBinding,
@@ -38,7 +38,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         [bindings, characterId],
     );
 
-    const saveField = (field: "apiConfigId" | "voiceConfigId", value: string) => {
+    const saveField = (field: "apiConfigId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId", value: string) => {
         if (!bindings) return;
         const current = getCharacterBinding(bindings, characterId);
         const chatOverride: BindingSlot = { ...(current.appOverrides.chat ?? {}) };
@@ -102,6 +102,44 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         </select>
                         <p className="menu-desc !mt-0">
                             当前生效：{apiConfigs.find(item => item.id === resolved?.apiConfigId)?.name || "尚未配置全局 API"}
+                        </p>
+                    </section>
+
+                    <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
+                            <Brain size={17} /> 记忆总结
+                        </div>
+                        <select
+                            className="ui-select w-full"
+                            value={chatOverride?.memorySummaryApiConfigId || INHERIT}
+                            onChange={(event) => saveField("memorySummaryApiConfigId", event.target.value)}
+                        >
+                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.memorySummaryApiConfigId)?.name || "全局辅助 API"}）</option>
+                            {apiConfigs.map(config => (
+                                <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
+                            ))}
+                        </select>
+                        <p className="menu-desc !mt-0">
+                            当前生效：{apiConfigs.find(item => item.id === resolved?.memorySummaryApiConfigId || item.id === bindings?.memorySummaryApiConfigId)?.name || "回退到全局聊天 API"}
+                        </p>
+                    </section>
+
+                    <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
+                            <Database size={17} /> 向量检索 / Embedding
+                        </div>
+                        <select
+                            className="ui-select w-full"
+                            value={chatOverride?.embeddingApiConfigId || INHERIT}
+                            onChange={(event) => saveField("embeddingApiConfigId", event.target.value)}
+                        >
+                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.embeddingApiConfigId)?.name || "全局辅助 API"}）</option>
+                            {apiConfigs.map(config => (
+                                <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
+                            ))}
+                        </select>
+                        <p className="menu-desc !mt-0">
+                            当前生效：{apiConfigs.find(item => item.id === resolved?.embeddingApiConfigId || item.id === bindings?.embeddingApiConfigId)?.name || "回退到全局聊天 API"}
                         </p>
                     </section>
 
