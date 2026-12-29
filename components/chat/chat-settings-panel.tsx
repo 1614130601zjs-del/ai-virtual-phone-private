@@ -2056,6 +2056,10 @@ export function ChatSettingsPanel({
                 <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "var(--c-page-body-bg)" }}>
                     <ChatLayoutPage
                         value={session.chatLayout}
+                        userAvatar={decorPeople[decorPeople.length - 1]?.avatar}
+                        charAvatar={decorPeople.find(person => person.key !== "self")?.avatar}
+                        userName={decorPeople[decorPeople.length - 1]?.name || "我"}
+                        charName={decorPeople.find(person => person.key !== "self")?.name || characterName}
                         onBack={() => setShowChatLayout(false)}
                         onSave={layout => {
                             updateSession({ chatLayout: layout });
