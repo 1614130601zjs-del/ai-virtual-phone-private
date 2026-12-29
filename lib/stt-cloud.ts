@@ -21,12 +21,15 @@ const TRANSCRIBE_TIMEOUT_MS = 60_000;
 const MAX_RECORDING_MS = 60_000;
 
 function toCloudSttConfig(config: VoiceApiConfig | undefined | null): CloudSttConfig | null {
-    if (!config || config.provider !== "OpenAI") return null;
-    if (!config.apiKey?.trim()) return null;
-    if (config.enableSTT === false) return null;
+    if (!config || config.enableSTT === false) return null;
+    const apiKey = config.sttApiKey?.trim() || (config.provider === "OpenAI" ? config.apiKey?.trim() : "");
+    if (!apiKey) return null;
+    const baseUrl = config.sttBaseUrl?.trim()
+        || (config.provider === "OpenAI" ? config.baseUrl : "https://api.openai.com/v1")
+        || "https://api.openai.com/v1";
     return {
-        baseUrl: (config.baseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, ""),
-        apiKey: config.apiKey.trim(),
+        baseUrl: baseUrl.replace(/\/+$/, ""),
+        apiKey,
         model: config.sttModel?.trim() || DEFAULT_STT_MODEL,
     };
 }
