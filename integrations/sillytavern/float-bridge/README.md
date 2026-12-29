@@ -1,27 +1,31 @@
-# Float Bridge — SillyTavern extension
+# Float · 角色卡互传（SillyTavern 扩展）
 
-This extension is the local-side connector for Float. It initiates all requests; Float never attempts to access the local SillyTavern filesystem.
+该扩展与 Float 使用同一份 `float-sillytavern-card-transfer` JSON 推送包互传角色卡。
 
-## Install
+## 安装
 
-Copy this folder into:
+将本目录复制到：
 
 `SillyTavern/data/<user>/extensions/float-bridge`
 
-Restart or reload SillyTavern, then enable **Float Bridge** in the Extensions panel.
+重新加载酒馆扩展后启用 **Float · 角色卡互传**。
 
-## Pair
+## 酒馆 → Float
 
-1. In Float, open Settings → SillyTavern Connection.
-2. Generate a one-time pairing code.
-3. Enter the code in the Float Bridge extension panel in SillyTavern.
-4. Press **Pair Float**.
-5. Press **Sync Characters** to send the currently loaded character list.
+1. 在扩展面板刷新角色列表。
+2. 勾选要传出的角色卡。
+3. 点击「导出所选到 Float」，保存生成的 JSON 推送包。
+4. 在 Float 的角色画布中选择导入文件，导入该推送包。
 
-## Current scope
+## Float → 酒馆
 
-The first connector build reads the current SillyTavern character list and sends each full character object as `rawPayload`, alongside a small normalized preview. Unknown source fields are preserved.
+1. 在 Float 的角色画布中打开「PUSH ST」，选择角色并生成推送包。
+2. 在酒馆扩展面板点击「导入 Float 推送包」，选择刚生成的 JSON。
+3. 扩展调用 SillyTavern 的 `characterCards.import` 接口导入角色；有头像数据时会生成带 `chara` 元数据的 PNG，否则使用 JSON 导入。
 
-World Info, regex scripts, variables, chat history, asset transfer, incremental change detection, and the Float-side import UI are reserved by the protocol and will be implemented in subsequent stages. They are not claimed as supported in this first connector build.
+## 数据范围
 
-The access token is stored in SillyTavern extension settings. Revoke it by clearing the connector setting or using the Float-side connection management once that screen is available.
+- 只传角色卡和头像。
+- 不传世界书、正则脚本、变量、聊天记录或其他资源。
+- 保留角色卡 JSON 中未识别的字段。
+- 不使用 Supabase、云端配对码、访问令牌或共享数据库；传输文件由用户在两端选择。
