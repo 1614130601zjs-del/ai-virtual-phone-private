@@ -376,15 +376,38 @@ export function ToolboxSettings() {
         if (!server.url.trim()) return;
         setIsDiscovering(true);
         try {
-            const tools = await discoverMcpTools(server.url, server);
-            // Update draft or persisted server
+            const previousByName = new Map((server.discoveredTools || []).map(tool => [tool.name, tool]));
+            const discovered = await discoverMcpTools(server.url, server);
+            const tools = discovered.map(tool => ({
+                ...tool,
+                // Preserve each tool's choice when refreshing; newly discovered tools start enabled.
+                enabled: previousByName.get(tool.name)?.enabled !== false,
+            }));
+            const updates = {
+                discoveredTools: tools,
+                connectionStatus: "connected" as const,
+                connectionCheckedAt: Date.now(),
+                connectionError: undefined,
+            };
             if (draftMcp?.id === server.id) {
-                setDraftMcp(prev => prev ? { ...prev, discoveredTools: tools } : prev);
+                setDraftMcp(prev => prev ? { ...prev, ...updates } : prev);
             } else {
-                updateMcpServer(server.id, { discoveredTools: tools });
+                updateMcpServer(server.id, updates);
             }
+            setMcpNotice({ title: "MCP 已接通", message: `连接成功，发现 ${tools.length} 个工具。` });
         } catch (e) {
-            setMcpNotice({ title: "发现工具失败", message: e instanceof Error ? e.message : "发现失败", error: true });
+            const message = e instanceof Error ? e.message : "连接失败";
+            const updates = {
+                connectionStatus: "disconnected" as const,
+                connectionCheckedAt: Date.now(),
+                connectionError: message,
+            };
+            if (draftMcp?.id === server.id) {
+                setDraftMcp(prev => prev ? { ...prev, ...updates } : prev);
+            } else {
+                updateMcpServer(server.id, updates);
+            }
+            setMcpNotice({ title: "MCP 连接失败", message, error: true });
         } finally {
             setIsDiscovering(false);
         }
@@ -1225,6 +1248,10 @@ export function ToolboxSettings() {
                                     <span className="menu-desc !mt-0 truncate">
                                         {s.description || (s.discoveredTools ? `${s.discoveredTools.length} 个工具` : s.url ? "已配置" : "未配置")}
                                     </span>
+                                    <span className={`menu-desc !mt-0 ${s.connectionStatus === "connected" ? "text-[var(--c-icon-green)]" : s.connectionStatus === "disconnected" ? "text-red-500" : ""}`}>
+                                        {s.connectionStatus === "connected" ? "● 已接通" : s.connectionStatus === "disconnected" ? "● 未接通" : "● 尚未检测"}
+                                        {s.connectionCheckedAt ? ` · ${new Date(s.connectionCheckedAt).toLocaleString()}` : ""}
+                                    </span>
                                 </div>
                             </button>
                             <div className="flex items-center gap-3 shrink-0">
@@ -1570,7 +1597,11 @@ export function ToolboxSettings() {
                             </div>
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">服务器 URL</label>
-                                <Input value={editMcp.url} placeholder="https://mcp-server.example.com" onChange={e => setM({ url: e.target.value })} />
+                                <Input value={editMcp.url} placeholder="https://mcp-server.example.com" onChange={e => setM({ url: e.target.value, connectionStatus: undefined, connectionError: undefined })} />
+                                <span className={`menu-desc !mt-0 ${editMcp.connectionStatus === "connected" ? "text-[var(--c-icon-green)]" : editMcp.connectionStatus === "disconnected" ? "text-red-500" : ""}`}>
+                                    {editMcp.connectionStatus === "connected" ? "● 已接通" : editMcp.connectionStatus === "disconnected" ? `● 未接通：${editMcp.connectionError || "连接失败"}` : "● 尚未检测连接"}
+                                    {editMcp.connectionCheckedAt ? ` · 最近检测 ${new Date(editMcp.connectionCheckedAt).toLocaleString()}` : ""}
+                                </span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
                                 <span className="menu-desc">直连模式（浏览器直接请求，本机/内网 MCP 必开；需服务器允许 CORS，仅支持 Streamable HTTP）</span>
@@ -1650,13 +1681,47 @@ export function ToolboxSettings() {
                                         </button>
                                     </div>
                                     {editMcp.accessToken && <span className="menu-desc text-[var(--c-icon-green)]">✓ 已配置 Token</span>}
-                                    {editMcp.discoveredTools && editMcp.discoveredTools.length > 0 && (
+                                    {editMcp.discoveredTools !== undefined && (
                                         <div className="flex flex-col gap-1">
-                                            <label className="menu-desc ml-1">已发现 {editMcp.discoveredTools.length} 个工具</label>
-                                            {editMcp.discoveredTools.map((t, i) => (
-                                                <div key={i} className="ui-group-card py-2">
-                                                    <span className="menu-label">{t.name}</span>
-                                                    <span className="menu-desc !mt-0">{t.description}</span>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <label className="menu-desc ml-1">
+                                                    已发现 {editMcp.discoveredTools.length} 个工具 · 已开启 {editMcp.discoveredTools.filter(tool => tool.enabled !== false).length} 个
+                                                </label>
+                                                <button
+                                                    type="button"
+                                                    className="ui-link-btn"
+                                                    onClick={() => setM({
+                                                        discoveredTools: editMcp.discoveredTools?.map(tool => ({ ...tool, enabled: true })),
+                                                    })}
+                                                >全部开启</button>
+                                                <button
+                                                    type="button"
+                                                    className="ui-link-btn"
+                                                    data-variant="muted"
+                                                    onClick={() => setM({
+                                                        discoveredTools: editMcp.discoveredTools?.map(tool => ({ ...tool, enabled: false })),
+                                                    })}
+                                                >全部关闭</button>
+                                            </div>
+                                            {editMcp.discoveredTools.length === 0 ? (
+                                                <div className="ui-group-card py-3">
+                                                    <span className="menu-desc">服务器已接通，但没有提供可用工具。</span>
+                                                </div>
+                                            ) : editMcp.discoveredTools.map(tool => (
+                                                <div key={tool.name} className="ui-group-card !flex-row !items-center gap-3 py-2">
+                                                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                                        <span className="menu-label break-all">{tool.name}</span>
+                                                        <span className="menu-desc !mt-0 whitespace-normal">{tool.description || "未提供描述"}</span>
+                                                    </div>
+                                                    <Toggle
+                                                        className="flex-none"
+                                                        checked={tool.enabled !== false}
+                                                        onChange={enabled => setM({
+                                                            discoveredTools: editMcp.discoveredTools?.map(item =>
+                                                                item.name === tool.name ? { ...item, enabled } : item
+                                                            ),
+                                                        })}
+                                                    />
                                                 </div>
                                             ))}
                                         </div>

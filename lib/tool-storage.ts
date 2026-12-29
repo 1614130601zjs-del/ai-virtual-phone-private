@@ -424,14 +424,15 @@ export function getEnabledTools(appId?: string): EnabledTool[] {
 
     for (const s of loadMcpServers()) {
         if (!s.enabled) continue;
-        const discoveredCount = s.discoveredTools?.length || 0;
+        const enabledMcpTools = (s.discoveredTools || []).filter(tool => tool.enabled !== false);
+        if (enabledMcpTools.length === 0) continue;
         tools.push({
             name: s.name,
-            description: s.description || (discoveredCount > 0 ? `${discoveredCount} 个 MCP 工具` : "MCP 工具服务器"),
+            description: s.description || `${enabledMcpTools.length} 个 MCP 工具`,
             parameterSchema: "{}",
             source: "mcp_server",
             sourceId: s.id,
-            mcpTools: s.discoveredTools || [],
+            mcpTools: enabledMcpTools,
         });
     }
 
@@ -532,7 +533,7 @@ export function findEnabledToolForSchema(name: string, appId?: string, macroCont
 
     for (const s of loadMcpServers()) {
         if (!s.enabled || !s.discoveredTools) continue;
-        const tool = s.discoveredTools.find(t => t.name === name);
+        const tool = s.discoveredTools.find(t => t.name === name && t.enabled !== false);
         if (!tool) continue;
         return {
             name: tool.name,

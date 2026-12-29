@@ -503,7 +503,7 @@ async function executeSingleToolCall(
         for (const server of mcpServers) {
             if (!server.enabled || !server.discoveredTools) continue;
             if (hint.serverId && server.id !== hint.serverId) continue;
-            if (server.discoveredTools.find(t => t.name === call.name)) {
+            if (server.discoveredTools.find(t => t.name === call.name && t.enabled !== false)) {
                 return executeMcpTool(server, call.name, call.args, context?.signal);
             }
         }

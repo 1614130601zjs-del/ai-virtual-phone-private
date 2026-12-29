@@ -423,6 +423,8 @@ export type McpDiscoveredTool = {
     name: string;
     description: string;
     inputSchema: object;
+    /** Per-tool switch. Missing means enabled for backward compatibility. */
+    enabled?: boolean;
 };
 
 export type McpServerConfig = {
@@ -435,6 +437,10 @@ export type McpServerConfig = {
     directFetch?: boolean;
     headers?: Record<string, string>;
     discoveredTools?: McpDiscoveredTool[];
+    /** Result of the most recent initialize + tools/list check. */
+    connectionStatus?: "connected" | "disconnected";
+    connectionCheckedAt?: number;
+    connectionError?: string;
     // Session state (runtime, not persisted across page refresh)
     sessionId?: string;
     // OAuth tokens (persisted)
