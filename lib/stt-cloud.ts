@@ -35,8 +35,8 @@ function toCloudSttConfig(config: VoiceApiConfig | undefined | null): CloudSttCo
 }
 
 /**
- * 解析可用的云端识别配置：优先角色绑定的语音配置（须为 OpenAI 兼容且启用 STT），
- * 否则取第一个满足条件的语音配置。没有则返回 null（通话回落到旧输入方式）。
+ * 解析可用的云端识别配置：优先角色绑定的语音配置（须配置 STT 密钥并启用 STT），
+ * 否则取第一个可用的语音配置。没有则返回 null（通话回落到旧输入方式）。
  */
 export function resolveCloudSttConfig(characterId?: string): CloudSttConfig | null {
     const configs = loadVoiceConfigs();
