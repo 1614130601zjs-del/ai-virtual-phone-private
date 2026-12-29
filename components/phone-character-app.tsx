@@ -1078,21 +1078,33 @@ function CharListView({
           if (entries.length > 100) return onNotice("单次最多导入 100 张角色卡，请拆分推送包");
 
           const imported: Character[] = [];
+          const seenSourceIds = new Set<string>();
           const existingRightEdge = worldCharacters.reduce(
-            (right, character) => Math.max(right, (character.canvasX ?? 0) + 170),
+            (right, character) => Math.max(right, (character.canvasX ?? 0) + getPolaroidBoardWidth(character, 0) + 30),
             80,
           );
           let skipped = 0;
           for (const entry of entries) {
-            if (!entry || typeof entry !== "object") { skipped++; continue; }
+            if (!entry || typeof entry !== "object" || Array.isArray(entry)) { skipped++; continue; }
             const item = entry as Record<string, unknown>;
-            if (!item.payload || typeof item.payload !== "object") { skipped++; continue; }
-            const data = parseCharacterFromJson(JSON.stringify(item.payload));
+            if (!item.payload || typeof item.payload !== "object" || Array.isArray(item.payload)) { skipped++; continue; }
+            const sourceId = typeof item.source_character_id === "string" ? item.source_character_id.trim() : "";
+            if (sourceId && seenSourceIds.has(sourceId)) { skipped++; continue; }
+            let data: CharacterImportData | null = null;
+            try {
+              data = parseCharacterFromJson(JSON.stringify(item.payload));
+            } catch {
+              skipped++;
+              continue;
+            }
             if (!data || !data.name.trim()) { skipped++; continue; }
+            if (sourceId) seenSourceIds.add(sourceId);
             const { sillyTavernWorldBook: _worldBook, sillyTavernRegexScripts: _regex, ...characterData } = data;
-            const avatar = typeof item.avatar === "string" && item.avatar.trim()
+            const suppliedAvatar = typeof item.avatar === "string" && item.avatar.trim()
+              && (item.avatar.startsWith("data:image/") || /^https?:\/\//i.test(item.avatar))
               ? item.avatar
-              : characterData.avatar ?? null;
+              : null;
+            const avatar = suppliedAvatar ?? characterData.avatar ?? null;
             const character = createCharacter({ ...characterData, avatar });
             character.polaroidStyle = styleIdx;
             // 批量导入直接排布在当前画布，避免要求用户逐张重复点放置。
