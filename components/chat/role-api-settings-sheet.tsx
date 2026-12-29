@@ -120,7 +120,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             ))}
                         </select>
                         <p className="menu-desc !mt-0">
-                            当前生效：{apiConfigs.find(item => item.id === resolved?.memorySummaryApiConfigId || item.id === bindings?.memorySummaryApiConfigId)?.name || "回退到全局聊天 API"}
+                            当前生效：{apiConfigs.find(item => item.id === (resolved?.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
                         </p>
                     </section>
 
@@ -139,7 +139,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             ))}
                         </select>
                         <p className="menu-desc !mt-0">
-                            当前生效：{apiConfigs.find(item => item.id === resolved?.embeddingApiConfigId || item.id === bindings?.embeddingApiConfigId)?.name || "回退到全局聊天 API"}
+                            当前生效：{apiConfigs.find(item => item.id === (resolved?.embeddingApiConfigId || bindings?.embeddingApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
                         </p>
                     </section>
 
