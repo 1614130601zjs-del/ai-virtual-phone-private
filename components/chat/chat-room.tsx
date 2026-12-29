@@ -6483,6 +6483,17 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
             <SessionCustomCSS css={liveCSS || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
             <ChatDecorStyles decor={decor} sessionId={session.id} />
+            {session.chatLayout && (
+                <style>{`
+                    .session-${session.id} .chat-msg-wrapper { gap: ${session.chatLayout.avatarGap}px; margin-bottom: ${session.chatLayout.messageSpacing}px; }
+                    .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar,
+                    .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${session.chatLayout.charAvatarSize}px !important; height: ${session.chatLayout.charAvatarSize}px !important; }
+                    .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar,
+                    .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${session.chatLayout.userAvatarSize}px !important; height: ${session.chatLayout.userAvatarSize}px !important; }
+                    .session-${session.id} .chat-msg-content-wrap { max-width: ${session.chatLayout.bubbleMaxWidth}% !important; }
+                    ${session.chatLayout.showNames ? `.session-${session.id} .chat-msg-meta { display: flex !important; align-items: center; gap: 6px; font-size: ${session.chatLayout.nameFontSize}px; line-height: 1.35; color: var(--c-text-muted); margin-bottom: 3px; }` : ""}
+                `}</style>
+            )}
 
             {/* 全屏特效层（表情雨/礼花），不拦截任何触摸操作 */}
             <ChatScreenEffectOverlay active={activeScreenEffect} onDone={() => setActiveScreenEffect(null)} />
