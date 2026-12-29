@@ -47,6 +47,8 @@ type SettingsPageProps = {
 
 type SubPage =
     | "main"
+    | "models"
+    | "languageModels"
     | "api"
     | "voice"
     | "imageGeneration"
@@ -67,6 +69,7 @@ type SubPage =
     | "about";
 
 const SETTINGS_MENU = [
+    { id: "models", icon: SlidersHorizontal, label: "模型与服务", desc: "语言模型、生图模型与语音模型", iconColor: BINDING_ACCENTS.api, glass: "api" },
     { id: "api", icon: HardDrive, label: "API 设置", desc: "大模型接口", iconColor: BINDING_ACCENTS.api , glass: "api" },
     { id: "voice", icon: Mic, label: "语音 API", desc: "语音合成", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
     { id: "imageGeneration", icon: Image, label: "图像生成 API", desc: "模型、参考图与提示词", iconColor: CONTENT_APP_ACCENTS.moments , glass: "image-generation" },
@@ -212,6 +215,10 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const handleBack = () => {
         if (overrideBack) {
             overrideBack();
+        } else if (currentPage === "languageModels" || currentPage === "imageGeneration" || currentPage === "voice") {
+            setCurrentPage("models");
+            setSubpageTitle(null);
+            setOverrideBack(null);
         } else if (currentPage !== "main") {
             setCurrentPage("main");
             setSubpageTitle(null);
@@ -329,6 +336,20 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
 
     const renderSubPage = () => {
         switch (currentPage) {
+            case "models":
+                return (
+                    <div className="page-menu flex flex-col gap-3">
+                        <CardGrid
+                            label="模型类型"
+                            items={[
+                                { id: "languageModels", icon: HardDrive, label: "语言模型", desc: "聊天、MCP、记忆与辅助任务", iconColor: BINDING_ACCENTS.api, onClick: () => setCurrentPage("languageModels") },
+                                { id: "imageGeneration", icon: Image, label: "生图模型", desc: "GPT 生图与 NovelAI 独立配置", iconColor: CONTENT_APP_ACCENTS.moments, onClick: () => setCurrentPage("imageGeneration") },
+                                { id: "voice", icon: Mic, label: "语音模型", desc: "语音合成 TTS 与语音识别 STT", iconColor: BINDING_ACCENTS.voice, onClick: () => setCurrentPage("voice") },
+                            ]}
+                        />
+                    </div>
+                );
+            case "languageModels":
             case "api":
                 return <ApiSettings />;
             case "voice":
@@ -436,7 +457,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         <CardGrid
                             label="API Config"
                             labelClassName="settings-menu-section-title"
-                            items={SETTINGS_MENU.filter(item => ["api", "voice"].includes(item.id)).map(makeCardItem)}
+                            items={SETTINGS_MENU.filter(item => ["models"].includes(item.id)).map(makeCardItem)}
                         />
                         <div className="settings-data-rules-section">
                             <h3 className="settings-menu-section-title">Data & Rules</h3>
@@ -445,12 +466,6 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                     items={SETTINGS_MENU.filter(item => ["presets", "worldbook", "regex", "data"].includes(item.id)).map(makeCardItem)}
                                 />
                                 <FeaturedCard item={bindingFeaturedItem} />
-                            </div>
-                        </div>
-                        <div className="settings-image-generation-section">
-                            <h3 className="settings-menu-section-title">Image Generation</h3>
-                            <div className="mt-[10px]">
-                                <FeaturedCard item={imageGenerationFeaturedItem} />
                             </div>
                         </div>
                         <div>
