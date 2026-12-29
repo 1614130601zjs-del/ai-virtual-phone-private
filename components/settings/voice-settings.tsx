@@ -974,6 +974,10 @@ export function VoiceSettings() {
                                                 <label className="menu-desc ml-1">识别模型 (STT Model)</label>
                                                 <Input type="text" value={config.sttModel || ""} onChange={(e) => updateConfig(config.id, { sttModel: e.target.value })} placeholder="whisper-1" disabled={!config.enableSTT} />
                                             </div>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="menu-desc ml-1">识别语言 (Language)</label>
+                                                <Input type="text" value={config.sttLanguage || ""} onChange={(e) => updateConfig(config.id, { sttLanguage: e.target.value })} placeholder="zh（中文）/ en（英语）" disabled={!config.enableSTT} />
+                                            </div>
                                         </div>
                                     </div>
                                 )
