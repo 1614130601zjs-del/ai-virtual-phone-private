@@ -29,6 +29,7 @@ import {
   type ScreenChatSettings,
 } from "@/lib/reality-bridge/storage";
 import type { BridgeRule } from "@/lib/reality-bridge/types";
+import { AndroidRealityPanel } from "@/components/android-reality-panel";
 import { createShortcutCommand, loadRecentShortcutCommands, type ShortcutCommand } from "@/lib/shortcut-command-client";
 import { enableOfflinePush, isShellEnvironment } from "@/lib/push-client";
 import {
@@ -928,7 +929,7 @@ export function RealityBridgeApp({ onClose, onNotice }: {
               {!ready ? (
                 <p className="rb-hint" style={{ padding: "8px 4px 0" }}>请前往「设置 → 数据管理 → 云端备份」填写 Supabase 配置；现实桥与云端备份共用同一存储空间。</p>
               ) : null}
-
+              <AndroidRealityPanel />
             </section>
           ) : null}
 
