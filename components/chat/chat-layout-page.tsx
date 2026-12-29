@@ -53,7 +53,7 @@ export function ChatLayoutPage({ value, userAvatar, charAvatar, userName = "You"
                 background: side === "user" ? "var(--c-input)" : "var(--c-card-border)",
                 border: "1px solid var(--c-card-border)",
             }}
-        >{letter}</div>
+        >{src ? <img src={src} alt="" className="w-full h-full object-cover rounded-full" /> : letter}</div>
     );
 
     return (
