@@ -1077,6 +1077,10 @@ function CharListView({
           if (entries.length > 100) return onNotice("单次最多导入 100 张角色卡，请拆分推送包");
 
           const imported: Character[] = [];
+          const existingRightEdge = worldCharacters.reduce(
+            (right, character) => Math.max(right, (character.canvasX ?? 0) + 170),
+            80,
+          );
           let skipped = 0;
           for (const entry of entries) {
             if (!entry || typeof entry !== "object") { skipped++; continue; }
@@ -1092,7 +1096,7 @@ function CharListView({
             character.polaroidStyle = styleIdx;
             // 批量导入直接排布在当前画布，避免要求用户逐张重复点放置。
             const index = imported.length;
-            character.canvasX = 80 + (index % 4) * 190;
+            character.canvasX = existingRightEdge + (index % 4) * 190;
             character.canvasY = 90 + Math.floor(index / 4) * 230;
             imported.push(character);
           }
