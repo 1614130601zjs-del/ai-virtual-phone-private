@@ -60,6 +60,7 @@ import { PageShell } from "@/components/ui/page-shell";
 import { AppApiPickerDialog } from "@/components/settings/app-api-picker-dialog";
 import { AppWorldBookPickerDialog } from "@/components/settings/app-worldbook-picker-dialog";
 import { characterAppWorldBookLabel, inheritedCharacterAppApiLabel, loadCharacterAppApiId } from "@/lib/app-api-binding";
+import { ActiveContactSettings } from "@/components/chat/active-contact-settings";
 
 
 // 自定义状态栏预填模板：微博主页（契约=「状态栏」章节整段正文，含【逻辑】【格式】与包裹要求）
@@ -970,6 +971,7 @@ export function ChatSettingsPanel({
         <PageShell title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
             <div className="page-menu chat-info-menu">
                 {/* Basic Info & Search */}
+                {!session.isGroup && <ActiveContactSettings session={session} />}
                 <div className="menu-group">
                     <button className="menu-item" onClick={() => setEditingAlias(true)}>
                         <ChatInfoIcon icon={MessageSquare} color={CONTENT_APP_ACCENTS.chat} />

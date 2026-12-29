@@ -58,6 +58,7 @@ import { applyDisplayRegex, applyEditRegex } from "@/lib/llm-prompt-assembler";
 import { scheduleFollowUp, cancelFollowUp, cancelBackgroundGeneration, isBackgroundReplyGenerating } from "@/lib/follow-up-service";
 import { lastSpeakerRole, useKeyboardDismissAutoSend } from "@/components/chat/use-keyboard-dismiss-auto-send";
 import { cancelBailoutKey } from "@/lib/push-bailout-client";
+import { scheduleActiveContactAfterUserMessage } from "@/lib/active-contact-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import type { UserIdentity } from "@/components/settings/user-identity";
 import { AlertCircle, Blocks, Bookmark, Check, Trash2, User, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock, Eye, EyeOff, Gift, ImageDown, Languages, Loader2, MoreHorizontal, X, Bot } from "lucide-react";
@@ -4000,6 +4001,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             ...(mediaUrl ? { mediaUrl } : {}),
         });
         setMessages(prev => [...prev, newMsg]);
+        if (!session.isGroup && !fanwaiModeRef.current) void scheduleActiveContactAfterUserMessage(session.id);
         setPendingGenerate(true);
         return true;
     };
@@ -4545,6 +4547,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             });
 
             setMessages(prev => [...prev, newMsg]);
+            // 用户实际发送消息后，重置该角色的主动联系计时。
+            if (!session.isGroup && !fanwaiModeRef.current) void scheduleActiveContactAfterUserMessage(session.id);
             if (diceOnly) {
                 const diceAside = pushChatMessage({
                     sessionId: session.id,
