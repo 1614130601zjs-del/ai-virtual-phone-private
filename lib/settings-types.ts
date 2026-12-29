@@ -318,6 +318,9 @@ export const CONTENT_APP_LABELS: Record<ContentAppId, string> = {
 export type BindingSlot = {
     apiConfigId?: string;
     voiceConfigId?: string;
+    /** 角色专属辅助模型；未设置时继承全局辅助 API */
+    memorySummaryApiConfigId?: string;
+    embeddingApiConfigId?: string;
     presetId?: string;
     userIdentityId?: string;
     /** 角色 / 应用层可以绑好几个身份（我一个人演几个人）：按选的顺序，第一个同 userIdentityId；只有一个时不存 */
