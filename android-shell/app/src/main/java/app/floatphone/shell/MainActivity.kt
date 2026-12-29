@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         webView.addJavascriptInterface(ShellBridge(), "AndroidShell")
+        ShellBus.webView = webView
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -217,7 +218,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        runCatching { CallOverlayService.onHostBackground() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runCatching { CallOverlayService.onHostForeground() }
+    }
+
     override fun onDestroy() {
+        if (ShellBus.webView === webView) ShellBus.webView = null
         CookieManager.getInstance().flush()
         webView.destroy()
         super.onDestroy()
@@ -253,6 +265,57 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun openDevicePermissionSettings(which: String): Boolean =
             isTrustedShellPage() && deviceBridge.openPermissionSettings(which)
+
+        /** 启动原生通话浮窗；应在通话接通且 Activity 仍在前台时预热。 */
+        @JavascriptInterface
+        fun startCallOverlay(name: String, avatar: String, meta: String, callId: String, elapsedSeconds: Int): Boolean {
+            if (!isTrustedShellPage() || !CallOverlayService.canDraw(this@MainActivity)) return false
+            val avatarRef = CallOverlayService.prepareAvatarRef(this@MainActivity, avatar)
+            return CallOverlayService.start(this@MainActivity, name, avatarRef, meta, callId, elapsedSeconds)
+        }
+
+        @JavascriptInterface
+        fun showCallOverlay() {
+            if (isTrustedShellPage()) runCatching { CallOverlayService.show(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun hideCallOverlay() {
+            if (isTrustedShellPage()) runCatching { CallOverlayService.hide(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun updateCallOverlay(name: String, avatar: String, meta: String, elapsedSeconds: Int) {
+            if (!isTrustedShellPage()) return
+            val avatarRef = CallOverlayService.prepareAvatarRef(this@MainActivity, avatar)
+            runCatching { CallOverlayService.update(this@MainActivity, name, avatarRef, meta, elapsedSeconds) }
+        }
+
+        @JavascriptInterface
+        fun updateCallOverlayPending(count: Int) {
+            if (isTrustedShellPage()) CallOverlayService.updatePending(this@MainActivity, count)
+        }
+
+        @JavascriptInterface
+        fun stopCallOverlay() {
+            if (isTrustedShellPage()) runCatching { CallOverlayService.stop(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun canDrawOverlay(): Boolean = isTrustedShellPage() && CallOverlayService.canDraw(this@MainActivity)
+
+        @JavascriptInterface
+        fun requestOverlayPermission() {
+            if (!isTrustedShellPage() || Build.VERSION.SDK_INT < 23) return
+            runCatching {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+
+        @JavascriptInterface
+        fun getOverlayDebugInfo(): String =
+            if (isTrustedShellPage()) CallOverlayService.debugInfo(this@MainActivity) else "{}"
 
         /** 打开本应用的系统设置页（引导用户关电池限制、开自启动）。 */
         @JavascriptInterface
