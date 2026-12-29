@@ -6,6 +6,7 @@ import {
   createCharacter,
   exportCharacterAsJson,
   exportCharacterAsSillyTavernJson,
+  getCharacterSillyTavernPayload,
   exportCharacterAsPng,
   loadCharacters,
   parseCharacterFromJson,
@@ -37,6 +38,7 @@ import {
   type CharacterWorldGroup,
 } from "@/lib/character-world-storage";
 import { WorldTabStrip, WorldCaseSheet, NewWorldSheet } from "@/components/character/world-tabs";
+import { SillyTavernPushSheet } from "@/components/character/sillytavern-push-sheet";
 import { RelationLinkDialog, RelationPairSheet } from "@/components/character/relation-dialogs";
 import { loadMomentsConfig, saveMomentsConfig } from "@/lib/moments-storage";
 import type { CanvasBgItem } from "@/lib/character-types";
@@ -628,6 +630,7 @@ function CharListView({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [showNpcGen, setShowNpcGen] = useState(false);
+  const [showSillyTavernPush, setShowSillyTavernPush] = useState(false);
   const [activeMoveChar, setActiveMoveChar] = useState<Character | null>(null);
   const [flippedCharacterId, setFlippedCharacterId] = useState<string | null>(null);
 
@@ -1247,6 +1250,10 @@ function CharListView({
                   <IconPlus /> <span>PROPS</span>
                 </button>
               )}
+              <button className="wt-bottom-pill-btn" onClick={() => setShowSillyTavernPush(true)}>
+                <IconImport />
+                <span>PUSH ST</span>
+              </button>
               <button className="wt-bottom-pill-btn wt-bottom-pill-active" onClick={() => setShowNpcGen(true)}>
                 <IconPlus />
                 <span>NPC</span>
@@ -1263,6 +1270,14 @@ function CharListView({
           </div>
         }
       >
+      {showSillyTavernPush && (
+        <SillyTavernPushSheet
+          characters={characters}
+          getPayload={getCharacterSillyTavernPayload}
+          onClose={() => setShowSillyTavernPush(false)}
+          onNotice={onNotice}
+        />
+      )}
       {/* 世界卷宗标签条：每个世界一份案卷、一张画布 */}
       <WorldTabStrip
         groups={worldGroups}

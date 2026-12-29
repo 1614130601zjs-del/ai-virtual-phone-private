@@ -202,6 +202,7 @@ export function parseCharacterFromJson(
         avatar: validAvatar(obj.avatar),
         personality: sillyTavernCard.personality || undefined,
         tags: sillyTavernCard.tags,
+        sillyTavernCardRaw: obj,
       };
     }
 
@@ -294,9 +295,21 @@ export function parseCharacterOverwriteFromPng(buffer: ArrayBuffer, existing: Ch
   };
 }
 
-/** 导出为 SillyTavern V2 角色卡 JSON，供酒馆端导入。 */
-export function exportCharacterAsSillyTavernJson(char: Character): void {
-  const payload = {
+/** 生成可回推酒馆的原始卡对象；已有酒馆来源卡以原 JSON 为底稿，保留未知字段。 */
+export function getCharacterSillyTavernPayload(char: Character): Record<string, unknown> {
+  const raw = char.sillyTavernCardRaw;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const payload = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
+    const data = payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+      ? payload.data as Record<string, unknown>
+      : payload;
+    data.name = char.name;
+    data.description = char.persona || "";
+    data.personality = char.personality || "";
+    data.tags = char.tags || [];
+    return payload;
+  }
+  return {
     spec: "chara_card_v2",
     spec_version: "2.0",
     data: {
@@ -316,6 +329,11 @@ export function exportCharacterAsSillyTavernJson(char: Character): void {
       extensions: {},
     },
   };
+}
+
+/** 导出为 SillyTavern V2/V3 角色卡 JSON，供酒馆端导入。 */
+export function exportCharacterAsSillyTavernJson(char: Character): void {
+  const payload = getCharacterSillyTavernPayload(char);
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   triggerDownload(blob, `${sanitizeFilename(char.name)}.st-card.json`);
 }
