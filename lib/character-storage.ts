@@ -290,9 +290,14 @@ export function parseCharacterOverwriteFromPng(buffer: ArrayBuffer, existing: Ch
   if (!data.name.trim() && !data.persona.trim()) return null;
   return {
     name: data.name.trim() || existing.name,
-    persona: data.persona.trim() ? data.persona : existing.persona,
+    persona: data.sillyTavernPersonaSnapshot !== undefined
+      ? data.persona
+      : data.persona.trim() ? data.persona : existing.persona,
     personality: data.personality ?? existing.personality,
     tags: data.tags ?? existing.tags,
+    // PNG 覆盖与 JSON 覆盖保持一致：保留新卡原始 V2/V3 结构及未编辑人设快照。
+    sillyTavernCardRaw: data.sillyTavernCardRaw ?? existing.sillyTavernCardRaw,
+    sillyTavernPersonaSnapshot: data.sillyTavernPersonaSnapshot ?? existing.sillyTavernPersonaSnapshot,
     timeZone: data.timeZone ?? existing.timeZone,
     avatar: data.avatar ?? existing.avatar,
     polaroidImageX: data.avatar ? 50 : existing.polaroidImageX,
