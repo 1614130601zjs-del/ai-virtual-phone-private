@@ -649,7 +649,7 @@ export function VoiceSettings() {
 
             <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-4 flex flex-col gap-2">
                 <h3 className="m-0 text-sm font-semibold text-[var(--c-text)]">语音识别 STT</h3>
-                <p className="m-0 text-xs leading-relaxed text-[var(--c-muted)]">iOS 免提识别使用浏览器语音识别；Android 按住说话使用云端转写。云端转写目前使用 OpenAI 兼容的 /audio/transcriptions 接口，可在对应语音方案中填写识别模型 ID（默认 whisper-1）。</p>
+                <p className="m-0 text-xs leading-relaxed text-[var(--c-muted)]">iOS 免提识别继续使用浏览器语音识别；Android 按住说话使用这里配置的云端 STT。每条语音配置都能独立设置识别接口、密钥和模型。</p>
             </section>
 
             {editingId && (
@@ -747,16 +747,6 @@ export function VoiceSettings() {
                                                             <option value="__manual__">手动输入...</option>
                                                         </select>
                                                     )}
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <label className="menu-desc ml-1">识别模型 (STT Model)</label>
-                                                    <Input
-                                                        type="text"
-                                                        value={config.sttModel || ""}
-                                                        onChange={(e) => updateConfig(config.id, { sttModel: e.target.value })}
-                                                        placeholder="whisper-1（留空使用默认）"
-                                                    />
-                                                    <span className="menu-desc ml-1">通话「按住说话」用它把录音转成文字（非 iOS 设备生效），走同一个接口地址与密钥</span>
                                                 </div>
                                             </>
                                         )}
@@ -964,6 +954,26 @@ export function VoiceSettings() {
                                         <div className="ui-toggle-row">
                                             <span className="menu-label font-medium">启用语音合成 (TTS)</span>
                                             <Toggle checked={config.enableTTS} onChange={(v) => updateConfig(config.id, { enableTTS: v })} />
+                                        </div>
+
+                                        <div className="rounded-xl border border-[var(--c-border)] p-3 flex flex-col gap-3">
+                                            <div className="ui-toggle-row">
+                                                <span className="menu-label font-medium">启用语音识别 (STT)</span>
+                                                <Toggle checked={config.enableSTT} onChange={(v) => updateConfig(config.id, { enableSTT: v })} />
+                                            </div>
+                                            <p className="menu-desc !mt-0">用于 Android 按住说话。识别服务独立于 TTS，可填写任意 OpenAI 兼容的 /audio/transcriptions 接口。</p>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="menu-desc ml-1">STT 接口地址 (Base URL)</label>
+                                                <Input type="text" value={config.sttBaseUrl || ""} onChange={(e) => updateConfig(config.id, { sttBaseUrl: e.target.value })} placeholder={config.provider === "OpenAI" ? (config.baseUrl || "https://api.openai.com/v1") : "https://api.openai.com/v1"} disabled={!config.enableSTT} />
+                                            </div>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="menu-desc ml-1">STT API Key</label>
+                                                <Input type="password" value={config.sttApiKey || ""} onChange={(e) => updateConfig(config.id, { sttApiKey: e.target.value })} placeholder={config.provider === "OpenAI" ? "留空则沿用上方 API Key" : "填写语音识别服务的 API Key"} disabled={!config.enableSTT} />
+                                            </div>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="menu-desc ml-1">识别模型 (STT Model)</label>
+                                                <Input type="text" value={config.sttModel || ""} onChange={(e) => updateConfig(config.id, { sttModel: e.target.value })} placeholder="whisper-1" disabled={!config.enableSTT} />
+                                            </div>
                                         </div>
                                     </div>
                                 )
