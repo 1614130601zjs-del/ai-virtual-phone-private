@@ -35,6 +35,16 @@ export type ChatContact = {
     addedAt: string; // ISO date
 };
 
+export type ChatLayoutConfig = {
+    userAvatarSize: number;
+    charAvatarSize: number;
+    avatarGap: number;
+    bubbleMaxWidth: number;
+    messageSpacing: number;
+    showNames: boolean;
+    nameFontSize: number;
+};
+
 export type ChatSession = {
     id: string;
     contactId: string;
@@ -55,6 +65,8 @@ export type ChatSession = {
     voiceBackground?: string;
     isBlacklisted?: boolean;
     customCSS?: string;
+    /** 当前会话独立的聊天布局参数 */
+    chatLayout?: ChatLayoutConfig;
     isMuted?: boolean;
     bilingualTranslationEnabled?: boolean;
     collapseBilingualTranslation?: boolean;
