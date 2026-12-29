@@ -959,7 +959,7 @@ export function VoiceSettings() {
                                         <div className="rounded-xl border border-[var(--c-border)] p-3 flex flex-col gap-3">
                                             <div className="ui-toggle-row">
                                                 <span className="menu-label font-medium">启用语音识别 (STT)</span>
-                                                <Toggle checked={config.enableSTT} onChange={(v) => updateConfig(config.id, { enableSTT: v })} />
+                                                <Toggle checked={config.enableSTT !== false} onChange={(v) => updateConfig(config.id, { enableSTT: v })} />
                                             </div>
                                             <p className="menu-desc !mt-0">用于 Android 按住说话。识别服务独立于 TTS，可填写任意 OpenAI 兼容的 /audio/transcriptions 接口。</p>
                                             <div className="flex flex-col gap-1">
