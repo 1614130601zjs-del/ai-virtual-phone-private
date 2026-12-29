@@ -172,7 +172,10 @@ export type CharacterImportData = Omit<
 };
 
 function characterJsonSource(obj: Record<string, unknown>): Record<string, unknown> {
-  return (obj.schema === "ai_phone_character" && typeof obj.data === "object" && obj.data !== null)
+  const hasDataObject = typeof obj.data === "object" && obj.data !== null && !Array.isArray(obj.data);
+  const isFloatEnvelope = obj.schema === "ai_phone_character";
+  const isSillyTavernEnvelope = obj.spec === "chara_card_v2" || obj.spec === "chara_card_v3";
+  return hasDataObject && (isFloatEnvelope || isSillyTavernEnvelope)
     ? obj.data as Record<string, unknown>
     : obj;
 }
