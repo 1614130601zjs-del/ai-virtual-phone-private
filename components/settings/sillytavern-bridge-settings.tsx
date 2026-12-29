@@ -134,6 +134,7 @@ export function SillyTavernBridgeSettings() {
             persona: parsed.persona || existing.persona,
             personality: parsed.personality ?? existing.personality,
             tags: parsed.tags ?? existing.tags,
+            sillyTavernCardRaw: parsed.sillyTavernCardRaw ?? existing.sillyTavernCardRaw,
             updatedAt: new Date().toISOString(),
           };
           saveCharacters(currentCharacters.map(item => item.id === existing.id ? character : item));
@@ -144,6 +145,7 @@ export function SillyTavernBridgeSettings() {
             persona: parsed.persona,
             personality: parsed.personality,
             tags: parsed.tags,
+            sillyTavernCardRaw: parsed.sillyTavernCardRaw,
           });
           character = { ...created, sillyTavernSourceId: record.source_id };
           saveCharacters([...currentCharacters, character]);

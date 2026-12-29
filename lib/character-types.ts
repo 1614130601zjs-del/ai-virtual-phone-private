@@ -11,6 +11,8 @@ export type Character = {
   tags?: string[];
   /** SillyTavern source identity; used to update the same imported character on later syncs. */
   sillyTavernSourceId?: string;
+  /** 原始 SillyTavern V2/V3 卡 JSON；用于无损回推未知字段。 */
+  sillyTavernCardRaw?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 
