@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var webView: WebView
+    @Volatile private var trustedShellUrl: String? = SITE_URL
+    private val deviceBridge by lazy { AndroidDeviceBridge(this) }
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -107,6 +109,11 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(ShellBridge(), "AndroidShell")
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                trustedShellUrl = url
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 val scheme = url.scheme ?: return false
@@ -217,9 +224,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 暴露给网页的原生桥（网页侧可用 window.AndroidShell 特性检测壳环境）。 */
+    private fun isTrustedShellPage(): Boolean {
+        val current = trustedShellUrl ?: return false
+        return runCatching {
+            val expected = Uri.parse(SITE_URL)
+            val actual = Uri.parse(current)
+            actual.scheme == expected.scheme && actual.host == expected.host && actual.port == expected.port
+        }.getOrDefault(false)
+    }
+
     inner class ShellBridge {
         @JavascriptInterface
         fun getVersion(): String = VERSION
+
+        /** 现实桥：只报告当前设备能力和授权状态，不会主动申请敏感权限。 */
+        @JavascriptInterface
+        fun getDeviceActionCapabilities(): String =
+            if (isTrustedShellPage()) deviceBridge.capabilitiesJson() else "{}"
+
+        /** 现实桥：一次性执行用户/角色明确指定的设备动作。 */
+        @JavascriptInterface
+        fun executeDeviceAction(action: String, argsJson: String): String {
+            if (!isTrustedShellPage()) return """{"ok":false,"reason":"untrusted_origin"}"""
+            return deviceBridge.execute(action, argsJson)
+        }
+
+        /** 仅在用户点击授权入口时跳转系统设置。 */
+        @JavascriptInterface
+        fun openDevicePermissionSettings(which: String): Boolean =
+            isTrustedShellPage() && deviceBridge.openPermissionSettings(which)
 
         /** 打开本应用的系统设置页（引导用户关电池限制、开自启动）。 */
         @JavascriptInterface
