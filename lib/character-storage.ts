@@ -293,6 +293,32 @@ export function parseCharacterOverwriteFromPng(buffer: ArrayBuffer, existing: Ch
   };
 }
 
+/** 导出为 SillyTavern V2 角色卡 JSON，供酒馆端导入。 */
+export function exportCharacterAsSillyTavernJson(char: Character): void {
+  const payload = {
+    spec: "chara_card_v2",
+    spec_version: "2.0",
+    data: {
+      name: char.name,
+      description: char.persona || "",
+      personality: char.personality || "",
+      scenario: "",
+      first_mes: "",
+      mes_example: "",
+      creator_notes: "",
+      system_prompt: "",
+      post_history_instructions: "",
+      alternate_greetings: [],
+      tags: char.tags || [],
+      creator: "Float",
+      character_version: "1.0",
+      extensions: {},
+    },
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  triggerDownload(blob, `${sanitizeFilename(char.name)}.st-card.json`);
+}
+
 // ── PNG import/export ────────────────────────────────
 
 function readPngTextChunk(u8: Uint8Array, keyword: string): string | null {

@@ -5,6 +5,7 @@ import type { Character } from "@/lib/character-types";
 import {
   createCharacter,
   exportCharacterAsJson,
+  exportCharacterAsSillyTavernJson,
   exportCharacterAsPng,
   loadCharacters,
   parseCharacterFromJson,
@@ -472,6 +473,13 @@ export function PhoneCharacterApp({ onClose, onNotice }: PhoneCharacterAppProps)
               const c = view.id ? characters.find(x => x.id === view.id) : null;
               if (c) exportCharacterAsJson(c);
             }}
+            onExportSillyTavernJson={() => {
+              const c = view.id ? characters.find(x => x.id === view.id) : null;
+              if (c) {
+                exportCharacterAsSillyTavernJson(c);
+                onNotice("已导出酒馆 V2 角色卡 JSON，可在 SillyTavern 中导入。");
+              }
+            }}
             onExportPng={async () => {
               const c = view.id ? characters.find(x => x.id === view.id) : null;
               if (c) {
@@ -573,7 +581,7 @@ function FlipTransitionOverlay({ transit }: { transit: TransitionState }) {
             opacity: isFlipped ? 1 : 0.5,
             transition: `opacity ${duration} ease`
           }}>
-            <CharArchiveView dummy char={char} onBack={() => { }} onEdit={() => { }} onDelete={() => { }} onExportJson={() => { }} onExportPng={async () => { }} />
+            <CharArchiveView dummy char={char} onBack={() => { }} onEdit={() => { }} onDelete={() => { }} onExportJson={() => { }} onExportSillyTavernJson={() => { }} onExportPng={async () => { }} />
           </div>
         </div>
       </div>
@@ -2117,6 +2125,7 @@ function CharArchiveView({
   onDelete,
   onDuplicate,
   onExportJson,
+  onExportSillyTavernJson,
   onExportPng,
   onNotice = () => { },
   dummy,
@@ -2132,6 +2141,7 @@ function CharArchiveView({
   onDelete: () => void | Promise<void>;
   onDuplicate?: () => void;
   onExportJson: () => void;
+  onExportSillyTavernJson: () => void;
   onExportPng: () => Promise<void>;
   onNotice?: (text: string) => void;
   dummy?: boolean;
@@ -2895,6 +2905,7 @@ function CharArchiveView({
                 />
                 <button className="char-archive-btn" onClick={onExportPng}>EXPORT IMG</button>
                 <button className="char-archive-btn" onClick={onExportJson}>EXPORT JSON</button>
+                <button className="char-archive-btn" onClick={onExportSillyTavernJson}>ST CARD</button>
                 <button className="char-archive-btn char-archive-btn-danger char-archive-btn-icon" onClick={() => setConfirmDelete(true)} aria-label="删除角色卡" title="删除">
                   <span className="char-trash-icon" aria-hidden="true" />
                 </button>
