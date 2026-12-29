@@ -194,9 +194,11 @@ export function parseCharacterFromJson(
 
     const sillyTavernCard = parseSillyTavernCard(obj);
     if (sillyTavernCard) {
+      const personaSnapshot = sillyTavernCardToPersona(sillyTavernCard);
       return {
         name: sillyTavernCard.name,
-        persona: sillyTavernCardToPersona(sillyTavernCard),
+        persona: personaSnapshot,
+        sillyTavernPersonaSnapshot: personaSnapshot,
         sillyTavernWorldBook: sillyTavernCard.characterBook ?? undefined,
         sillyTavernRegexScripts: sillyTavernCard.regexScripts.length ? sillyTavernCard.regexScripts : undefined,
         avatar: validAvatar(obj.avatar),
@@ -304,7 +306,10 @@ export function getCharacterSillyTavernPayload(char: Character): Record<string, 
       ? payload.data as Record<string, unknown>
       : payload;
     data.name = char.name;
-    data.description = char.persona || "";
+    // 未编辑过的人设保持酒馆原字段（scenario/first_mes 等）原样，避免把合成文本重复塞进 description。
+    if (char.sillyTavernPersonaSnapshot === undefined || char.persona !== char.sillyTavernPersonaSnapshot) {
+      data.description = char.persona || "";
+    }
     data.personality = char.personality || "";
     data.tags = char.tags || [];
     return payload;

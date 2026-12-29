@@ -13,6 +13,8 @@ export type Character = {
   sillyTavernSourceId?: string;
   /** 原始 SillyTavern V2/V3 卡 JSON；用于无损回推未知字段。 */
   sillyTavernCardRaw?: Record<string, unknown>;
+  /** 导入时由酒馆卡字段合成的人设快照；未编辑时回推保留原始字段结构。 */
+  sillyTavernPersonaSnapshot?: string;
   createdAt: string;
   updatedAt: string;
 
