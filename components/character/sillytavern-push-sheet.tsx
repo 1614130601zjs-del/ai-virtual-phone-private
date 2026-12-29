@@ -10,6 +10,38 @@ type Props = {
   onNotice: (message: string) => void;
 };
 
+function getCardOnlyPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const copy = JSON.parse(JSON.stringify(payload)) as Record<string, unknown>;
+  const stripExtras = (record: Record<string, unknown>) => {
+    delete record.character_book;
+    const extensions = record.extensions;
+    if (extensions && typeof extensions === "object" && !Array.isArray(extensions)) {
+      const cleanExtensions = { ...(extensions as Record<string, unknown>) };
+      delete cleanExtensions.regex_scripts;
+      delete cleanExtensions.regexScripts;
+      record.extensions = cleanExtensions;
+    } else if (typeof extensions === "string") {
+      try {
+        const parsed = JSON.parse(extensions) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const cleanExtensions = { ...(parsed as Record<string, unknown>) };
+          delete cleanExtensions.regex_scripts;
+          delete cleanExtensions.regexScripts;
+          record.extensions = JSON.stringify(cleanExtensions);
+        }
+      } catch {
+        // 保留无法识别的扩展字符串，不猜测或破坏未知格式。
+      }
+    }
+  };
+
+  stripExtras(copy);
+  if (copy.data && typeof copy.data === "object" && !Array.isArray(copy.data)) {
+    stripExtras(copy.data as Record<string, unknown>);
+  }
+  return copy;
+}
+
 export function SillyTavernPushSheet({ characters, getPayload, onClose, onNotice }: Props) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -34,7 +66,7 @@ export function SillyTavernPushSheet({ characters, getPayload, onClose, onNotice
         name: character.name || "未命名角色",
         // 头像单独携带，酒馆端可选择写入 PNG 或作为导入封面。
         avatar: character.avatar || null,
-        payload: getPayload(character),
+        payload: getCardOnlyPayload(getPayload(character)),
       })),
     };
     const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
