@@ -207,10 +207,11 @@ async function importBundle(file) {
             files.push(png || makeJsonCardFile(card));
         }
         if (!files.length) throw new Error("推送包中没有可导入的有效角色卡。");
-        const importer = getContext().characterCards?.import;
-        if (typeof importer !== "function") throw new Error("当前 SillyTavern 版本未提供 characterCards.import 接口。");
-        const imported = await importer(files);
+        const context = getContext();
+        if (typeof context.characterCards?.import !== "function") throw new Error("当前 SillyTavern 版本未提供 characterCards.import 接口。");
+        const imported = await context.characterCards.import(files);
         const count = Array.isArray(imported) ? imported.length : files.length;
+        renderCharacterList();
         status("导入完成：" + count + " 张" + (skipped ? "；跳过 " + skipped + " 张无效或重复卡片" : "") + "。");
     } catch (error) {
         status(error instanceof Error ? error.message : "导入失败。", true);
