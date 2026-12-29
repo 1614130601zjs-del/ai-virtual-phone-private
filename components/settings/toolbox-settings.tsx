@@ -1248,8 +1248,9 @@ export function ToolboxSettings() {
                                     <span className="menu-desc !mt-0 truncate">
                                         {s.description || (s.discoveredTools ? `${s.discoveredTools.length} 个工具` : s.url ? "已配置" : "未配置")}
                                     </span>
-                                    <span className={`menu-desc !mt-0 ${s.connectionStatus === "connected" ? "text-[var(--c-icon-green)]" : s.connectionStatus === "disconnected" ? "text-red-500" : ""}`}>
-                                        {s.connectionStatus === "connected" ? "● 已接通" : s.connectionStatus === "disconnected" ? "● 未接通" : "● 尚未检测"}
+                                    <span className="menu-desc !mt-0">
+                                        <span className={s.connectionStatus === "connected" ? "text-emerald-500" : s.connectionStatus === "disconnected" ? "text-red-500" : "text-gray-400"}>●</span>{" "}
+                                        {s.connectionStatus === "connected" ? "已接通" : s.connectionStatus === "disconnected" ? "未接通" : "尚未检测"}
                                         {s.connectionCheckedAt ? ` · ${new Date(s.connectionCheckedAt).toLocaleString()}` : ""}
                                     </span>
                                 </div>
@@ -1598,8 +1599,9 @@ export function ToolboxSettings() {
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">服务器 URL</label>
                                 <Input value={editMcp.url} placeholder="https://mcp-server.example.com" onChange={e => setM({ url: e.target.value, connectionStatus: undefined, connectionError: undefined })} />
-                                <span className={`menu-desc !mt-0 ${editMcp.connectionStatus === "connected" ? "text-[var(--c-icon-green)]" : editMcp.connectionStatus === "disconnected" ? "text-red-500" : ""}`}>
-                                    {editMcp.connectionStatus === "connected" ? "● 已接通" : editMcp.connectionStatus === "disconnected" ? `● 未接通：${editMcp.connectionError || "连接失败"}` : "● 尚未检测连接"}
+                                <span className="menu-desc !mt-0">
+                                    <span className={editMcp.connectionStatus === "connected" ? "text-emerald-500" : editMcp.connectionStatus === "disconnected" ? "text-red-500" : "text-gray-400"}>●</span>{" "}
+                                    {editMcp.connectionStatus === "connected" ? "已接通" : editMcp.connectionStatus === "disconnected" ? `未接通：${editMcp.connectionError || "连接失败"}` : "尚未检测连接"}
                                     {editMcp.connectionCheckedAt ? ` · 最近检测 ${new Date(editMcp.connectionCheckedAt).toLocaleString()}` : ""}
                                 </span>
                             </div>
