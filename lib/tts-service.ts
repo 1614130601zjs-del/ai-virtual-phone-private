@@ -43,6 +43,9 @@ export async function synthesizeSpeech(
         return synthesizeOpenAI(text, voiceConfig);
     }
 
+    if (provider === "FishAudio") return synthesizeFishAudio(text, voiceConfig);
+    if (provider === "ElevenLabs") return synthesizeElevenLabs(text, voiceConfig);
+
     return null;
 }
 
@@ -172,6 +175,36 @@ async function synthesizeOpenAI(text: string, config: VoiceApiConfig): Promise<B
 
     const blob = await response.blob();
     return new Blob([await blob.arrayBuffer()], { type: "audio/mpeg" });
+}
+
+// ── Fish Audio TTS ──────────────────────────────────
+
+async function synthesizeFishAudio(text: string, config: VoiceApiConfig): Promise<Blob | null> {
+    if (!config.apiKey?.trim()) throw new Error("Fish Audio API Key 未配置");
+    const baseUrl = (config.baseUrl || "https://api.fish.audio").replace(/\/+$/, "");
+    const response = await fetchWithTimeout(`${baseUrl}/v1/tts`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.apiKey.trim()}`, "Content-Type": "application/json", model: config.model || "s3-pro" },
+        body: JSON.stringify({ text, ...(config.defaultVoice?.trim() ? { reference_id: config.defaultVoice.trim() } : {}), format: "mp3" }),
+    });
+    if (!response.ok) { const detail = await response.text().catch(() => ""); throw new Error(`Fish Audio TTS 请求失败 (${response.status}): ${detail.slice(0, 240)}`); }
+    return new Blob([await response.arrayBuffer()], { type: "audio/mpeg" });
+}
+
+// ── ElevenLabs TTS ──────────────────────────────────
+
+async function synthesizeElevenLabs(text: string, config: VoiceApiConfig): Promise<Blob | null> {
+    if (!config.apiKey?.trim()) throw new Error("ElevenLabs API Key 未配置");
+    if (!config.defaultVoice?.trim()) throw new Error("请填写 ElevenLabs Voice ID");
+    const baseUrl = (config.baseUrl || "https://api.elevenlabs.io/v1").replace(/\/+$/, "");
+    const voiceId = encodeURIComponent(config.defaultVoice.trim());
+    const response = await fetchWithTimeout(`${baseUrl}/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+        method: "POST",
+        headers: { "xi-api-key": config.apiKey.trim(), "Content-Type": "application/json", Accept: "audio/mpeg" },
+        body: JSON.stringify({ text, model_id: config.model || "eleven_multilingual_v2" }),
+    });
+    if (!response.ok) { const detail = await response.text().catch(() => ""); throw new Error(`ElevenLabs TTS 请求失败 (${response.status}): ${detail.slice(0, 240)}`); }
+    return new Blob([await response.arrayBuffer()], { type: "audio/mpeg" });
 }
 
 // ── iOS audio playback that coexists with speech recognition ──────────
