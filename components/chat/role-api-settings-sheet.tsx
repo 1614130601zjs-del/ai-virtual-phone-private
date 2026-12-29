@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { X, Check, AudioLines, Bot, ChevronDown } from "lucide-react";
+import { X, Check, AudioLines, Bot } from "lucide-react";
 import type { ApiConfig, VoiceApiConfig, BindingConfig, BindingSlot } from "@/lib/settings-types";
 import {
     getCharacterBinding,
