@@ -693,7 +693,7 @@ export function VoiceSettings() {
                                                 placeholder="输入密钥..."
                                             />
                                         </div>
-                                        {(config.provider === "OpenAI" || config.provider === "FishAudio" || config.provider === "ElevenLabs") && (
+                                        {config.provider === "OpenAI" && (
                                             <>
                                                 <div className="flex flex-col gap-1">
                                                     <label className="menu-desc ml-1">接口地址 (Base URL)</label>
@@ -757,11 +757,17 @@ export function VoiceSettings() {
                                         )}
 
                                         {(config.provider === "FishAudio" || config.provider === "ElevenLabs") && (
+                                            <>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="menu-desc ml-1">接口地址 (Base URL)</label>
+                                                <Input type="text" value={config.baseUrl || ""} onChange={(e) => updateConfig(config.id, { baseUrl: e.target.value })} placeholder={config.provider === "FishAudio" ? "https://api.fish.audio" : "https://api.elevenlabs.io/v1"} />
+                                            </div>
                                             <div className="flex flex-col gap-1">
                                                 <label className="menu-desc ml-1">语音模型 (TTS Model)</label>
                                                 <Input type="text" value={config.model || ""} onChange={(e) => updateConfig(config.id, { model: e.target.value })} placeholder={config.provider === "FishAudio" ? "s3-pro" : "eleven_multilingual_v2"} />
                                                 <span className="menu-desc ml-1">{config.provider === "FishAudio" ? "使用 Fish Audio reference_id 选择音色。" : "使用 ElevenLabs Voice ID 选择音色。"}</span>
                                             </div>
+                                            </>
                                         )}
 
                                         {config.provider === "Minimax" && (
