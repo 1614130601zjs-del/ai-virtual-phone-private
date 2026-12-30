@@ -185,6 +185,7 @@ export function ImageGenerationSettings() {
         persist({
             ...settings,
             novelai: {
+                ...(settings.novelai || {}),
                 apiKey: naiSettings.apiKey,
                 activePresetId: naiSettings.activePresetId,
                 presets: naiSettings.presets,
