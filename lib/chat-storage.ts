@@ -53,7 +53,9 @@ export type ChatSession = {
     avatarOverrides?: Record<string, string>;
     videoBackground?: string;
     voiceBackground?: string;
+    /** 角色拉黑当前用户；仅作用于该角色的单聊会话。 */
     isBlacklisted?: boolean;
+    blacklistReason?: string;
     customCSS?: string;
     isMuted?: boolean;
     bilingualTranslationEnabled?: boolean;
@@ -156,6 +158,7 @@ export type ChatMessage = {
         | "reading_discuss"
         | "system_instruction"
         | "group_admin_notice"
+        | "blacklist_notice"
         | "media_file"
         | `plugin:${string}`; // 聊天插件自定义消息类型（由注册该 kind 的插件渲染气泡）
     /** screen_chat：屏幕速聊发截屏时那行灰字（lib/reality-bridge/engine） */
@@ -233,6 +236,8 @@ export type ChatMessage = {
         adminActorName?: string;  // 群管理操作执行人显示名
         adminTargetName?: string; // 群管理操作目标显示名
         adminMuteMinutes?: number;// 禁言时长（分钟）
+        blacklistAction?: "block" | "unblock";
+        blacklistReason?: string;
         musicTitle?: string;      // 音乐标题
         musicArtist?: string;     // 音乐歌手
         xiaohongshuAuthor?: string;       // 小红书分享作者
