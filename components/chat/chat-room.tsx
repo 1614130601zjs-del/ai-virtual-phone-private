@@ -3988,7 +3988,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     const sendRichMessage = (mediaType: ChatMessage["mediaType"], mediaData: ChatMessage["mediaData"], content: string = "", mediaUrl?: string): boolean => {
-        if (!ensureGroupSpeakPermission()) return false;
+        const isAppeal = !session.isGroup && session.isBlacklisted && text.trim() === "/申诉";
+        if (!isAppeal && !ensureGroupSpeakPermission()) return false;
         if (isGenerating) {
             showChatToast("请先等待对方回复");
             return false;
@@ -4125,7 +4126,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     const triggerAIResponse = async () => {
-        if (!session.isGroup && session.isBlacklisted) { showChatToast("你已被对方拉黑，暂时无法继续聊天"); return; }
+        const lastMessage = loadChatMessages(session.id).slice(-1)[0];
+        const isAppeal = !session.isGroup && session.isBlacklisted && lastMessage?.role === "user" && lastMessage.content.trim() === "/申诉";
+        if (!session.isGroup && session.isBlacklisted && !isAppeal) { showChatToast("你已被对方拉黑，可发送 /申诉 请求解除"); return; }
         if (isGeneratingRef.current) {
             if (activeGenerationRuns.has(session.id)) return;
             // 上一轮被外部取消/顶替后收尾提前返回过，标记已是陈旧状态：复位后继续本次请求
