@@ -447,13 +447,17 @@ class CallOverlayService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createChannel()
         if (Build.VERSION.SDK_INT >= 29) {
-            // 先只声明媒体播放类型；麦克风权限获批后再显式升级，避免 Android 14
-            // 在用户尚未授权 RECORD_AUDIO 时按 Manifest 全量类型启动而抛异常。
-            startForeground(
-                NOTIF_ID,
-                buildNotification(),
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-            )
+            // 仅在录音权限已授予时一并启用 microphone；否则先以媒体播放类型启动，
+            // 等 WebView 的麦克风授权回调后再升级，避免 Android 14 前台服务启动异常。
+            val foregroundTypes = if (
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            }
+            startForeground(NOTIF_ID, buildNotification(), foregroundTypes)
         } else {
             startForeground(NOTIF_ID, buildNotification())
         }
