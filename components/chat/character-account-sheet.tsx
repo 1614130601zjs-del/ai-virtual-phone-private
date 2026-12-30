@@ -93,7 +93,8 @@ export function CharacterAccountSheet({ character, activeAccountId, onSelect, on
         ) : (
           <button type="button" onClick={() => startEdit()}>＋ 添加角色小号</button>
         )}
-        <button type="button" onClick={onToggleUserBlock}>{userBlocked ? "取消拉黑当前角色账号" : "拉黑当前角色账号"}</button>\n        <p style={{ margin: 0, fontSize: 12, opacity: 0.65 }}>小号继承主角色的 API、世界书和聊天关系配置；昵称、头像、人设与说话风格独立。</p>
+        <button type="button" onClick={onToggleUserBlock}>{userBlocked ? "取消拉黑当前角色账号" : "拉黑当前角色账号"}</button>
+        <p style={{ margin: 0, fontSize: 12, opacity: 0.65 }}>小号继承主角色的 API、世界书和聊天关系配置；昵称、头像、人设与说话风格独立。</p>
       </div>
     </BottomSheet>
   );
