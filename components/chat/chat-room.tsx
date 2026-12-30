@@ -28,8 +28,9 @@ import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { createPortal } from "react-dom";
 
-import { loadCharacters } from "@/lib/character-storage";
-import { Character } from "@/lib/character-types";
+import { loadCharacters, saveCharacters } from "@/lib/character-storage";
+import { Character, type CharacterAccount } from "@/lib/character-types";
+import { CharacterAccountSheet } from "./character-account-sheet";
 import { loadCustomAppChatPlusActions, type RegisteredCustomAppChatPlusAction } from "@/lib/custom-app-chat-directives";
 import { CUSTOM_APPS_UPDATED_EVENT, getInstalledCustomApp } from "@/lib/custom-app-storage";
 import { toCustomAppIconId, type InstalledCustomApp } from "@/lib/custom-app-types";
@@ -1265,6 +1266,35 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const chars = loadCharacters();
         return chars.find(c => c.id === session.contactId) || null;
     });
+    const [activeCharacterAccountId, setActiveCharacterAccountId] = useState<string | undefined>(session.activeCharacterAccountId);
+    const [showCharacterAccounts, setShowCharacterAccounts] = useState(false);
+    const activeCharacterAccount = character?.alternateAccounts?.find(account => account.id === activeCharacterAccountId);
+    const activeCharacter: Character | null = character ? (activeCharacterAccount ? {
+        ...character,
+        name: activeCharacterAccount.name,
+        avatar: activeCharacterAccount.avatar,
+        persona: activeCharacterAccount.persona || character.persona,
+        personality: activeCharacterAccount.personality ?? character.personality,
+    } : character) : null;
+    const selectCharacterAccount = (accountId?: string) => {
+        const sessions = loadChatSessions();
+        const index = sessions.findIndex(item => item.id === session.id);
+        if (index >= 0) {
+            sessions[index] = { ...sessions[index], activeCharacterAccountId: accountId };
+            saveChatSessions(sessions);
+        }
+        Object.assign(session, { activeCharacterAccountId: accountId });
+        setActiveCharacterAccountId(accountId);
+        setShowCharacterAccounts(false);
+    };
+    const saveCharacterAccounts = (accounts: CharacterAccount[]) => {
+        const all = loadCharacters();
+        const index = all.findIndex(item => item.id === session.contactId);
+        if (index < 0) return;
+        all[index] = { ...all[index], alternateAccounts: accounts, updatedAt: new Date().toISOString() };
+        saveCharacters(all);
+        setCharacter(all[index]);
+    };
     const [isGenerating, setIsGenerating] = useState(false);
     const [offlineMode, setOfflineMode] = useState(false);
     // 番外：单独一个界面（像线下），消息挂在 fanwai:会话id 下，气泡、长按菜单、多选收藏都和正篇共用。
@@ -1629,7 +1659,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         let notice: ChatMessage | null = null;
         if (next) {
             const userName = userIdentity?.name || "我";
-            const targetName = target.senderName || character?.name || "对方";
+            const targetName = target.senderName || activeCharacter?.name || "对方";
             notice = pushChatMessage({
                 sessionId,
                 role: "user",
@@ -3752,7 +3782,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const nameSwaps = new Map<string, string>();
         // 双 user 群：「你」分不清是哪个身份，名字照写
         if (userN && !isMultiUser) nameSwaps.set(userN, "你");
-        if (sysNoticeAlias && character?.name && !nameSwaps.has(character.name)) nameSwaps.set(character.name, sysNoticeAlias);
+        if (sysNoticeAlias && character?.name && !nameSwaps.has(activeCharacter.name)) nameSwaps.set(character.name, sysNoticeAlias);
         if (nameSwaps.size > 0) {
             const pattern = [...nameSwaps.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
             text = text.replace(new RegExp(pattern, "g"), hit => nameSwaps.get(hit) ?? hit);
@@ -6545,6 +6575,13 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                             ? `${session.groupName || "群聊"}(${(session.participantIds?.length || 0) + (session.isSpectator ? 0 : Math.max(groupUserIdentities.length, 1))})`
                             : (session.alias || character?.name || `User_${session.contactId.slice(-4)}`)}
                         {/* 双 user 群：标题下面一行「以 XX 发言」，点开换身份；对方输入中时让位给输入提示 */}
+                        {!session.isGroup && character && (
+                            <button type="button" className="chat-speaker-switch" onClick={() => setShowCharacterAccounts(true)} aria-label="切换角色账号">
+                                {activeCharacter?.avatar && <img src={activeCharacter.avatar} alt="" />}
+                                <span className="chat-speaker-switch-text">角色：{activeCharacter?.name || character.name}</span>
+                                <ChevronDown size={11} strokeWidth={2.2} />
+                            </button>
+                        )}
                         {isMultiUser && userIdentity && !(fanwaiMode ? isFanwaiGenerating : (isGenerating || isOfflineGenerating)) && (
                             <button type="button" className="chat-speaker-switch" onClick={() => setShowSpeakerPicker(true)} aria-label="切换发言身份">
                                 {personaAvatarUrl(userIdentity) && <img src={personaAvatarUrl(userIdentity)!} alt="" />}
@@ -6668,7 +6705,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 <div className="chat-offline-entry" data-role="assistant">
                                     {/* 头像占位：默认 display:none（见 chat.css），供自定义 CSS 显示 */}
                                     <div className="chat-offline-avatar" aria-hidden="true">
-                                        {charAvatarUrl(character) ? <img src={charAvatarUrl(character)!} alt="" /> : <ChatFallbackAvatar />}
+                                        {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(character)!} alt="" /> : <ChatFallbackAvatar />}
                                     </div>
                                     <div className="chat-offline-label-row">
                                         <div className="chat-offline-label">{session.isGroup ? (session.groupName || "群聊") : (character?.name || "对方")}</div>
@@ -7671,6 +7708,15 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 wrapperRef.current,
             )}
             {/* 双 user 群：以谁发言 */}
+            {showCharacterAccounts && character && (
+                <CharacterAccountSheet
+                    character={character}
+                    activeAccountId={activeCharacterAccountId}
+                    onSelect={selectCharacterAccount}
+                    onSave={saveCharacterAccounts}
+                    onClose={() => setShowCharacterAccounts(false)}
+                />
+            )}
             {showSpeakerPicker && (
                 <BottomSheet title="以谁发言" onClose={() => setShowSpeakerPicker(false)}>
                     <div className="chat-speaker-list">
