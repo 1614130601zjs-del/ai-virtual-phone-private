@@ -2112,7 +2112,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const engine = new MacroEngine(charName, userIdentity?.name || "你");
         engine.group = groupCharacterNames || (session.isGroup ? (session.groupName || "群聊") : "");
         return engine;
-    }, [character?.name, groupCharacterNames, session.groupName, session.isGroup, userIdentity?.name]);
+    }, [activeCharacter?.name, groupCharacterNames, session.groupName, session.isGroup, userIdentity?.name]);
 
     const getRegexActiveTags = useCallback((isOffline: boolean) => (
         session.isGroup
@@ -2161,7 +2161,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     }, [session.discardInvalidStickers, session.isGroup, session.participantIds, session.contactId]);
 
     const normalizeDisplayParts = useCallback((parts: ReturnType<typeof parseAIResponse>["parts"]) => {
-        const charN = character?.name || "对方";
+        const charN = activeCharacter?.name || "对方";
         const userN = userIdentity?.name || "你";
         return parts.flatMap(part => {
             if (
@@ -2200,7 +2200,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             }
             return [part];
         }).filter(part => part.mediaType || part.content.trim());
-    }, [character?.name, userIdentity?.name]);
+    }, [activeCharacter?.name, userIdentity?.name]);
 
     useEffect(() => {
         const refreshRegexes = () => setRegexRevision(value => value + 1);
@@ -3388,7 +3388,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         // Detect call triggers and AI media actions, filter them out
         let triggerCall: "voice" | "video" | undefined;
         let hasDecline = false;
-        const charN = character?.name || "对方";
+        const charN = activeCharacter?.name || "对方";
         const userN = userIdentity?.name || "你";
         const filteredParts: typeof parts = [];
         const afterPublishEffects: Array<((message: ChatMessage) => void) | undefined> = [];
@@ -3757,14 +3757,14 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // UI: XX向群聊发起了视频通话 / 你向XX发起了语音通话 / XX向你发起了语音通话
     // 聊天信息里开了「系统提示显示备注」：灰色提示里对方的大名换成备注（只改显示）
     const sysNoticeAlias = !session.isGroup && session.sysNoticeUseAlias ? session.alias?.trim() || "" : "";
-    const sysNoticeCharName = (name: string) => (sysNoticeAlias && name === character?.name ? sysNoticeAlias : name);
+    const sysNoticeCharName = (name: string) => (sysNoticeAlias && name === activeCharacter?.name ? sysNoticeAlias : name);
     const formatSysMsgForUI = (content: string, msg?: ChatMessage): string => {
         // 屏幕速聊那行：不换成「你」，写「我的网名」（没设就是人设名字）
         if (msg && isScreenChatNotice(msg)) {
             return formatScreenChatNotice(session.userNickname?.trim() || userIdentity?.name || "我", sysNoticeCharName(activeCharacter?.name || "对方"));
         }
         let text = content;
-        const charN = character?.name || "对方";
+        const charN = activeCharacter?.name || "对方";
         const userN = userIdentity?.name;
         // Call initiation: [我向XX发起了语音/视频通话]
         text = text.replace(/\[我向(.+?)发起了((?:群?(?:语音|视频)通话))\]/, (_, target, callType) => {
@@ -3979,7 +3979,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const result = payWithWalletBalance({
             amount,
             title: isRedPacket ? "发红包" : "发转账",
-            detail: `${session.isGroup ? session.groupName || "群聊" : character?.name || "聊天"}：${isRedPacket ? "发红包" : "发转账"} ${amount.toFixed(2)} 元`,
+            detail: `${session.isGroup ? session.groupName || "群聊" : activeCharacter?.name || "聊天"}：${isRedPacket ? "发红包" : "发转账"} ${amount.toFixed(2)} 元`,
             category: isRedPacket ? "红包" : "转账",
         });
         if (!result.ok || !result.transaction) {
@@ -4043,7 +4043,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
         if (mediaType === "poke") {
             const pokeSender = userIdentity?.name || "你";
-            const pokeTarget = mediaData?.pokeTarget || character?.name || "对方";
+            const pokeTarget = mediaData?.pokeTarget || activeCharacter?.name || "对方";
             const sysMsg = pushChatMessage({
                 sessionId: session.id,
                 role: "user",
@@ -4113,7 +4113,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             source: "chat_plus_action",
             sessionId: session.id,
             characterId: session.contactId,
-            characterName: character?.name,
+            characterName: activeCharacter?.name,
             isGroup: Boolean(session.isGroup),
             groupName: session.groupName,
             participantIds: session.participantIds ?? [],
@@ -4146,7 +4146,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             presentation,
             launchContext,
         });
-    }, [character?.name, groupCharacters, session.contactId, session.groupName, session.id, session.isGroup, session.participantIds]);
+    }, [activeCharacter?.name, groupCharacters, session.contactId, session.groupName, session.id, session.isGroup, session.participantIds]);
 
     const sendShoppingGiftMessage = (gift: ShoppingGiftCandidate, recipient?: Character): boolean => {
         if (session.isGroup && !recipient) {
@@ -4819,7 +4819,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         fanwaiRunRef.current?.abort();
     };
 
-    const fanwaiNames = () => ({ user: userIdentity?.name || "我", char: character?.name || "对方" });
+    const fanwaiNames = () => ({ user: userIdentity?.name || "我", char: activeCharacter?.name || "对方" });
 
     /** 一篇一篇切开：每篇从一张番外指令卡开始，到下一张卡之前 */
     const splitFanwaiEpisodes = (list: ChatMessage[]) => {
@@ -5406,18 +5406,18 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 return [{ content: "[拒绝代付]" }];
             }
             if (part.mediaType === "reaction") {
-                const reactionPart = buildReactionPart(part, senderNameOverride || character?.name || "对方");
+                const reactionPart = buildReactionPart(part, senderNameOverride || activeCharacter?.name || "对方");
                 return reactionPart ? [reactionPart] : [];
             }
             if (part.mediaType === "avatar_change") {
                 // 换哪张、换没换由存储那边沿用原来那次（原来没有才现换），这里只落提示
-                const who = senderNameOverride || character?.name || "对方";
+                const who = senderNameOverride || activeCharacter?.name || "对方";
                 return [{ content: `${who}更换了头像`, mediaType: "avatar_change" as const, mediaData: { avatarBy: who } }];
             }
             if (part.mediaType === "poke") {
                 const sender = (part.mediaData?.pokeSender === "我" ? senderNameOverride : part.mediaData?.pokeSender)
                     || senderNameOverride
-                    || (character?.name || "对方");
+                    || (activeCharacter?.name || "对方");
                 const target = part.mediaData?.pokeTarget || (userIdentity?.name || "你");
                 return [{
                     content: `${sender} 拍了拍 ${target}`,
@@ -6392,7 +6392,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 const snap = snaps[line.index];
                 return snap ? [{ kind: "snap", speaker: line.speaker, blob: snap.blob, width: snap.width, height: snap.height, at: line.at }] : [];
             });
-            const characterName = character?.name || "";
+            const characterName = activeCharacter?.name || "";
             const moment = await addChatMoment({
                 characterId: character?.id || session.contactId,
                 characterName,
@@ -6412,7 +6412,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     const saveChatCapture = async () => {
         if (!chatCapture) return;
-        const name = session.isGroup ? (session.groupName || "群聊") : (session.alias || character?.name || "聊天");
+        const name = session.isGroup ? (session.groupName || "群聊") : (session.alias || activeCharacter?.name || "聊天");
         const stamp = new Date().toISOString().slice(0, 10);
         try {
             await downloadFile(chatCapture.blob, `聊天截图-${name}-${stamp}.jpg`);
@@ -6584,7 +6584,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         {offlineMode ? "线下 · " : fanwaiMode ? "番外 · " : ""}
                         {session.isGroup
                             ? `${session.groupName || "群聊"}(${(session.participantIds?.length || 0) + (session.isSpectator ? 0 : Math.max(groupUserIdentities.length, 1))})`
-                            : (session.alias || character?.name || `User_${session.contactId.slice(-4)}`)}
+                            : (session.alias || activeCharacter?.name || `User_${session.contactId.slice(-4)}`)}
                         {/* 双 user 群：标题下面一行「以 XX 发言」，点开换身份；对方输入中时让位给输入提示 */}
                         {!session.isGroup && character && (
                             <button type="button" className="chat-speaker-switch" onClick={() => setShowCharacterAccounts(true)} aria-label="切换角色账号">
@@ -6622,7 +6622,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {!session.isGroup && isCharacterBlockingUser(session) && (
                 <div className="mx-3 my-2 rounded-xl border border-red-300/40 bg-red-500/10 px-3 py-3 text-sm flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                        <div className="font-medium">你已被 {character?.name || "对方"} 拉黑</div>
+                        <div className="font-medium">你已被 {activeCharacter?.name || "对方"} 拉黑</div>
                         {session.blacklistReason && <div className="mt-1 opacity-70 break-words">{session.blacklistReason}</div>}
                     </div>
                     <button type="button" className="shrink-0 rounded-lg border px-3 py-2 text-xs" onClick={() => {
@@ -6718,7 +6718,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(activeCharacter)!} alt="" /> : <ChatFallbackAvatar />}
                                     </div>
                                     <div className="chat-offline-label-row">
-                                        <div className="chat-offline-label">{session.isGroup ? (session.groupName || "群聊") : (character?.name || "对方")}</div>
+                                        <div className="chat-offline-label">{session.isGroup ? (session.groupName || "群聊") : (activeCharacter?.name || "对方")}</div>
                                         {assistantHasHtmlPreview ? (
                                             <button
                                                 type="button"
@@ -6819,7 +6819,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             {charAvatarUrl(character) ? <img src={charAvatarUrl(character)!} alt="" /> : <ChatFallbackAvatar />}
                                         </div>
                                         <div className="chat-offline-label-row">
-                                            <div className="chat-offline-label">{session.isGroup ? (session.groupName || "群聊") : (character?.name || "对方")}</div>
+                                            <div className="chat-offline-label">{session.isGroup ? (session.groupName || "群聊") : (activeCharacter?.name || "对方")}</div>
                                         </div>
                                         <div className="chat-offline-text">
                                             <div className="chat-stream-text whitespace-pre-wrap break-words">{offlineStreamPreview.content}</div>
@@ -7133,23 +7133,23 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 {msg.mediaType === "reaction"
                                                     ? (() => {
                                                         if (isUserReactionNotice(msg)) {
-                                                            const targetName = msg.mediaData?.recipientName || character?.name || "对方";
+                                                            const targetName = msg.mediaData?.recipientName || activeCharacter?.name || "对方";
                                                             // 双 user 群里「你」分不清是哪个身份，写身份名
                                                             const me = isMultiUser ? (msg.mediaData?.reactionBy || "你") : "你";
                                                             return <>{me}回应了{sysNoticeCharName(targetName)}的消息：<EmojiGlyph emoji={msg.mediaData?.reactionEmoji || ""} /></>;
                                                         }
-                                                        const reactor = msg.mediaData?.reactionBy || msg.senderName || character?.name || "对方";
+                                                        const reactor = msg.mediaData?.reactionBy || msg.senderName || activeCharacter?.name || "对方";
                                                         // 双 user 群：写清楚回应的是哪个身份的消息
                                                         const reactedMsg = isMultiUser ? messages.find(m => m.id === msg.mediaData?.reactionTargetId) : undefined;
                                                         const reactedIdentity = reactedMsg ? groupUserIdentities.find(item => item.id === reactedMsg.senderIdentityId) || groupUserIdentities[0] : null;
                                                         return <>{sysNoticeCharName(reactor)}回应了{reactedIdentity ? groupUserDisplayName(reactedIdentity) : "你"}的消息：<EmojiGlyph emoji={msg.mediaData?.reactionEmoji || ""} /></>;
                                                     })()
                                                     : msg.mediaType === "avatar_change"
-                                                    ? `${sysNoticeCharName(msg.mediaData?.avatarBy || msg.senderName || character?.name || "对方")}更换了头像`
+                                                    ? `${sysNoticeCharName(msg.mediaData?.avatarBy || msg.senderName || activeCharacter?.name || "对方")}更换了头像`
                                                     : msg.mediaType === "poke"
                                                     ? (() => {
-                                                        const sender = msg.mediaData?.pokeSender || (msg.role === "user" ? "你" : (character?.name || "对方"));
-                                                        const target = msg.mediaData?.pokeTarget || (msg.role === "user" ? (character?.name || "对方") : "你");
+                                                        const sender = msg.mediaData?.pokeSender || (msg.role === "user" ? "你" : (activeCharacter?.name || "对方"));
+                                                        const target = msg.mediaData?.pokeTarget || (msg.role === "user" ? (activeCharacter?.name || "对方") : "你");
                                                         // 双 user 群里「你」分不清是哪个身份，写身份名
                                                         const selfLabel = (name: string) => (isMultiUser && groupUserIdentities.some(item => item.name === name)
                                                             ? name
@@ -7180,7 +7180,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         className="chat-sys-msg mx-auto relative cursor-pointer"
                                         {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                     >
-                                        {msg.role === "user" ? "你" : (sysNoticeAlias || character?.name || "对方")}撤回了一条消息
+                                        {msg.role === "user" ? "你" : (sysNoticeAlias || activeCharacter?.name || "对方")}撤回了一条消息
                                         {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg))}
                                     </div>
                                 ) : (
@@ -7263,7 +7263,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                         ? (msgUserName || session.userNickname?.trim() || userIdentity?.name || "你")
                                                         : session.isGroup
                                                             ? (msg.senderName || (msg.senderCharacterId ? groupCharMap.get(msg.senderCharacterId)?.name : "") || "群成员")
-                                                            : (session.alias || character?.name || "TA");
+                                                            : (session.alias || activeCharacter?.name || "TA");
                                                     // data-name 让美化主题能用 attr() 拿到名字（比如换成手填的 ID）
                                                     return <span className="chat-msg-meta-name" data-name={metaName}>{metaName}</span>;
                                                 })()}
@@ -7331,7 +7331,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             <MessageBubble
                                                 msg={renderMsg}
                                                 displayContent={msg.displayProjected ? undefined : bubbleDisplayContent}
-                                                charName={character?.name}
+                                                charName={activeCharacter?.name}
                                                 charDisplayName={session.isGroup ? undefined : session.alias}
                                                 userDisplayName={msgUserIdentity ? msgUserName : (session.userNickname?.trim() || undefined)}
                                                 userName={msgUserIdentity?.name || userIdentity?.name || "你"}
@@ -7460,7 +7460,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                     </div>
                                     {/* Signature */}
                                     <div className="chat-thought-sig">
-                                        — {session.isGroup ? (msg.senderName || "群成员") : (character?.name || "TA")}
+                                        — {session.isGroup ? (msg.senderName || "群成员") : (activeCharacter?.name || "TA")}
                                     </div>
                                 </div>
                             )}
@@ -7603,7 +7603,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 <OfflineTextInputBar
                     key={session.id}
                     ref={offlineTextInputRef}
-                    chatTitle={session.isGroup ? (session.groupName || "群聊") : (session.alias || character?.name || "")}
+                    chatTitle={session.isGroup ? (session.groupName || "群聊") : (session.alias || activeCharacter?.name || "")}
                     isOfflineGenerating={isOfflineGenerating}
                     isSpectator={!!session.isGroup && !!session.isSpectator}
                     showEmojiPanel={showEmojiPanel}
@@ -7617,8 +7617,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             ) : (
             <ChatTextInputBar
                 ref={chatTextInputRef}
-                characterName={character?.name || "对方"}
-                chatTitle={session.isGroup ? (session.groupName || "群聊") : (session.alias || character?.name || "")}
+                characterName={activeCharacter?.name || "对方"}
+                chatTitle={session.isGroup ? (session.groupName || "群聊") : (session.alias || activeCharacter?.name || "")}
                 characterId={session.contactId}
 	                stickerCharacterIds={session.isGroup ? session.participantIds : undefined}
 	                isGroup={!!session.isGroup}
@@ -8072,7 +8072,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         <div className="chat-reasoning-sheet-body">
                             <div className="chat-user-thought-state">
                                 {userThoughtSheet.seen === "none" ? <EyeOff size={13} strokeWidth={1.8} className="chat-reasoning-trigger-icon" /> : <Eye size={13} strokeWidth={1.8} className="chat-reasoning-trigger-icon" />}
-                                {userThoughtSeenText(userThoughtSheet.seen, character?.name || "对方")}
+                                {userThoughtSeenText(userThoughtSheet.seen, activeCharacter?.name || "对方")}
                             </div>
                             <div className="whitespace-pre-wrap">{userThoughtSheet.text}</div>
                         </div>
@@ -8095,7 +8095,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         setMessages(prev => prev.map(m => m.id === walletUpdatedMsg.id ? walletUpdatedMsg : m));
                         setMediaDetailMsg(null);
                         const claimerN = userIdentity?.name || "你";
-                        const ownerN = walletUpdatedMsg.senderName || (walletUpdatedMsg.role === "assistant" ? (character?.name || "对方") : claimerN);
+                        const ownerN = walletUpdatedMsg.senderName || (walletUpdatedMsg.role === "assistant" ? (activeCharacter?.name || "对方") : claimerN);
                         const sysMsg = pushChatMessage({
                             sessionId: activeMessageSessionId(), role: "user", content: sysText,
                             mediaType: actionType as ChatMessage["mediaType"],
@@ -8304,7 +8304,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {showRoleApiSettings && !session.isGroup && session.contactId && (
                 <RoleApiSettingsSheet
                     characterId={session.contactId}
-                    characterName={session.alias || character?.name || "当前角色"}
+                    characterName={session.alias || activeCharacter?.name || "当前角色"}
                     onClose={() => setShowRoleApiSettings(false)}
                 />
             )}
