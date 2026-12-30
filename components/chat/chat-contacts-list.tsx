@@ -550,10 +550,13 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                             <div className="flex flex-col gap-3">
                                 <button
                                     onClick={() => {
-                                        addChatContact(addResult.id);
-                                        clearRequestsForCharacter(addResult.id);
+                                        addChatContact(addResult.id, identity?.id);
+                                        clearRequestsForCharacter(addResult.id, identity?.id, undefined);
                                         dispatchFriendRequestUpdated();
                                         const newSession = createOrGetSession(addResult.id);
+                                        newSession.activeUserIdentityId = identity?.id;
+                                        newSession.activeCharacterAccountId = undefined;
+                                        saveChatSessions(loadChatSessions().map(item => item.id === newSession.id ? newSession : item));
                                         const isReAdd = loadChatMessages(newSession.id).length > 0;
                                         const charIdentity = resolveUserIdentity(addResult.id, "chat");
                                         const userName = charIdentity?.name || identity?.name || "你";
