@@ -337,7 +337,11 @@ export function ImageGenerationSettings() {
     const fetchNaiModels = async () => {
         setNaiTokenStatus(null);
         if (!naiSettings.apiKey.trim()) {
-            setNaiTokenStatus({ success: false, message: "请先填写 NovelAI API Token。" });
+            setNaiTokenStatus({ success: false, message: naiSettings.connectionMode === "official" ? "请先填写 NovelAI 官方 API Key。" : "请先填写第三方 Token。" });
+            return;
+        }
+        if (naiSettings.connectionMode === "thirdParty" && !settings.novelai?.baseUrl?.trim()) {
+            setNaiTokenStatus({ success: false, message: "请先填写第三方 API URL。" });
             return;
         }
         setIsFetchingNaiModels(true);
@@ -511,8 +515,8 @@ export function ImageGenerationSettings() {
                             provider: event.target.value as "openai" | "novelai",
                         })}
                     >
-                        <option value="openai">OpenAI 兼容 (通用模型 / DALL-E / Flux / SD 中转等)</option>
-                        <option value="novelai">NovelAI 原生接口 (官方 API)</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="novelai">NovelAI</option>
                     </Select>
                 </div>
 
@@ -692,7 +696,7 @@ export function ImageGenerationSettings() {
                                     className="ui-btn ui-btn-soft-action min-h-11 shrink-0"
                                 >
                                     <RefreshCw size={16} className={isFetchingNaiModels ? "animate-spin" : ""} />
-                                    {isFetchingNaiModels ? "验证中" : "验证 Token"}
+                                    {isFetchingNaiModels ? "验证中" : "测试接口"}
                                 </button>
                             </div>
                             <span className="menu-desc ml-1 opacity-70">模型下拉列表内置于应用；“验证 Token”只检查凭证，不会发起生图。</span>
