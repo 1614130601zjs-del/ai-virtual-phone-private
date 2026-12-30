@@ -174,17 +174,18 @@ export function ImageGenerationSettings() {
     const naiSettings = useMemo(() => {
         const nai = settings.novelai;
         const presets = nai?.presets && nai.presets.length ? nai.presets : [DEFAULT_NOVELAI_PRESET];
-        const activePreset = presets.find(p => p.id === nai?.activePresetId) || presets[0];
+        const fallbackPreset = presets.find(p => p.id === nai?.activePresetId) || presets[0];
         const vibePool = nai?.vibePool || nai?.vibeReferences || [];
         const vibeGroups = nai?.vibeGroups || [];
         const stylePresets = nai?.stylePresets?.length ? nai.stylePresets : [{
-            id: "nai_style_default", name: "默认预设", presetId: activePreset.id,
+            id: "nai_style_default", name: "默认预设", presetId: fallbackPreset.id,
             vibeGroupIds: [], vibePoolRefs: vibePool.map(item => ({ poolId: item.id })),
         }];
         const activeStylePreset = stylePresets.find(item => item.id === nai?.activeStylePresetId) || stylePresets[0];
+        const activePreset = presets.find(p => p.id === activeStylePreset.presetId) || fallbackPreset;
         return {
             apiKey: nai?.apiKey || "", activePresetId: activePreset.id, presets, activePreset,
-            resolution: nai?.resolution || activePreset.resolution || "832x1216",
+            resolution: nai?.resolution || fallbackPreset.resolution || "832x1216",
             vibePool, vibeGroups, stylePresets,
             activeStylePresetId: activeStylePreset.id, activeStylePreset,
             characterStylePresetBindings: nai?.characterStylePresetBindings || {},
@@ -205,13 +206,9 @@ export function ImageGenerationSettings() {
     }, [naiSettings, persist, settings]);
 
     const updateActivePreset = useCallback((patch: Partial<NovelAiPreset>) => {
-        const nextPresets = naiSettings.presets.map(p => {
-            if (p.id === naiSettings.activePresetId) {
-                return { ...p, ...patch };
-            }
-            return p;
-        });
-        updateNovelAi({ presets: nextPresets });
+        const { resolution, ...presetPatch } = patch;
+        const nextPresets = naiSettings.presets.map(p => p.id === naiSettings.activePreset.id ? { ...p, ...presetPatch } : p);
+        updateNovelAi({ presets: nextPresets, ...(resolution ? { resolution } : {}) });
     }, [naiSettings, updateNovelAi]);
 
     const addPreset = useCallback(() => {
@@ -224,6 +221,7 @@ export function ImageGenerationSettings() {
         updateNovelAi({
             presets: [...naiSettings.presets, newPreset],
             activePresetId: newId,
+            stylePresets: naiSettings.stylePresets.map(item => item.id === naiSettings.activeStylePresetId ? { ...item, presetId: newId } : item),
         });
     }, [naiSettings, updateNovelAi]);
 
@@ -563,6 +561,7 @@ export function ImageGenerationSettings() {
                             </div>
 
                             {naiLibraryTab === "artist" && (
+                            <>
                                 <div className="flex flex-col gap-3 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
                                     <div className="flex items-center justify-between gap-2">
                                         <label className="menu-label text-sm font-semibold">画师串与完整生图参数</label>
@@ -574,6 +573,194 @@ export function ImageGenerationSettings() {
                                     <Textarea value={naiSettings.activePreset.negativePrompt} onChange={event => updateActivePreset({ negativePrompt: event.target.value })} placeholder="lowres, bad anatomy, bad hands..." rows={4} />
                                     <span className="menu-desc opacity-70">模型、步数、CFG、采样器、调度器、质量词开关和 SMEA 也保存在这条画师串预设中；只有画面尺寸是全局共享设置。</span>
                                 </div>
+                                                        {/* 预设管理栏 */}
+                        <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
+                            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <label className="menu-label text-sm font-semibold">画师串库 · 完整生图参数</label>
+                                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                                    <button
+                                        type="button"
+                                        onClick={addPreset}
+                                        className="ui-btn ui-btn-soft-action min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"
+                                        title="复制当前画师串的完整参数"
+                                    >
+                                        <Plus size={14} />
+                                        新建画师串
+                                    </button>
+                                    {naiSettings.presets.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setPendingDeletePresetId(naiSettings.activePresetId)}
+                                            className="ui-btn ui-btn-danger min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"
+                                            title="删除当前选中的预设"
+                                        >
+                                            <Trash2 size={14} />
+                                            删除预设
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div className="flex flex-col gap-1">
+                                    <span className="menu-desc ml-1">切换当前预设</span>
+                                    <Select
+                                        value={naiSettings.activePresetId}
+                                        onChange={(event) => updateNovelAi({ activePresetId: event.target.value })}
+                                    >
+                                        {naiSettings.presets.map(p => (
+                                            <option key={p.id} value={p.id}>{p.name}</option>
+                                        ))}
+                                    </Select>
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <span className="menu-desc ml-1">预设名称</span>
+                                    <Input
+                                        type="text"
+                                        value={naiSettings.activePreset.name}
+                                        onChange={(event) => updateActivePreset({ name: event.target.value })}
+                                        placeholder="预设名称"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 预设详细参数 */}
+                        <div className="flex flex-col gap-1">
+                            <label className="menu-desc ml-1">模型 (Model)</label>
+                            <div className="flex gap-2">
+                                <div className="relative flex-1">
+                                    <Input
+                                        type="text"
+                                        value={naiSettings.activePreset.model}
+                                        onChange={(event) => updateActivePreset({ model: event.target.value })}
+                                        placeholder="nai-diffusion-4-curated-preview"
+                                        className={naiModels.length > 0 ? "w-full pr-9" : "w-full"}
+                                    />
+                                    {naiModels.length > 0 && (
+                                        <>
+                                            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 opacity-60" />
+                                            <select
+                                                aria-label="选择常见 NAI 模型"
+                                                value=""
+                                                onChange={(event) => {
+                                                    if (event.target.value) updateActivePreset({ model: event.target.value });
+                                                }}
+                                                className="absolute inset-y-0 right-0 w-10 cursor-pointer opacity-0"
+                                            >
+                                                <option value="">快速选择模型...</option>
+                                                {naiModels.map(m => (
+                                                    <option key={m} value={m}>{m}</option>
+                                                ))}
+                                            </select>
+                                        </>
+                                    )}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={fetchNaiModels}
+                                    disabled={isFetchingNaiModels}
+                                    className="ui-btn ui-btn-soft-action min-h-11 shrink-0"
+                                >
+                                    <RefreshCw size={16} className={isFetchingNaiModels ? "animate-spin" : ""} />
+                                    {isFetchingNaiModels ? "验证中" : "验证 Token"}
+                                </button>
+                            </div>
+                            <span className="menu-desc ml-1 opacity-70">模型下拉列表内置于应用；“验证 Token”只检查凭证，不会发起生图。</span>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                            <label className="menu-desc ml-1">全局图片尺寸（不随画师串切换）</label>
+                            <Select
+                                value={naiSettings.resolution}
+                                onChange={(event) => updateNovelAi({ resolution: event.target.value })}
+                            >
+                                {NOVELAI_RESOLUTION_OPTIONS.map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                            </Select>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="flex flex-col gap-1">
+                                <label className="menu-desc ml-1">采样器 (Sampler)</label>
+                                <Select
+                                    value={naiSettings.activePreset.sampler}
+                                    onChange={(event) => updateActivePreset({ sampler: event.target.value })}
+                                >
+                                    {NOVELAI_SAMPLER_OPTIONS.map(opt => (
+                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                </Select>
+                            </div>
+
+                            <div className="flex flex-col gap-1">
+                                <label className="menu-desc ml-1">调度器 (Schedule)</label>
+                                <Select
+                                    value={naiSettings.activePreset.noiseSchedule || "karras"}
+                                    onChange={(event) => updateActivePreset({ noiseSchedule: event.target.value })}
+                                >
+                                    {NOVELAI_NOISE_SCHEDULE_OPTIONS.map(opt => (
+                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                </Select>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="flex flex-col gap-1">
+                                <label className="menu-desc ml-1">步数 (Steps: {naiSettings.activePreset.steps})</label>
+                                <Input
+                                    type="number"
+                                    min={1}
+                                    max={50}
+                                    value={naiSettings.activePreset.steps}
+                                    onChange={(event) => updateActivePreset({
+                                        steps: Math.max(1, Math.min(50, parseInt(event.target.value, 10) || 28)),
+                                    })}
+                                />
+                            </div>
+
+                            <div className="flex flex-col gap-1">
+                                <label className="menu-desc ml-1">提示词相关度 (CFG Scale: {naiSettings.activePreset.scale})</label>
+                                <Input
+                                    type="number"
+                                    min={1}
+                                    max={30}
+                                    step={0.1}
+                                    value={naiSettings.activePreset.scale}
+                                    onChange={(event) => updateActivePreset({
+                                        scale: Math.max(1, Math.min(30, parseFloat(event.target.value) || 6.0)),
+                                    })}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="rounded-lg border border-[var(--c-card-border)] p-3">
+                            <span className="menu-desc">模型、采样器、调度器、步数、CFG、正负提示词及质量选项都归属于当前画师串；只有画面尺寸为全局共享。</span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                            <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={naiSettings.activePreset.qualityToggle !== false}
+                                    onChange={(e) => updateActivePreset({ qualityToggle: e.target.checked })}
+                                    className="rounded border-[var(--c-card-border)]"
+                                />
+                                <span className="text-xs font-medium">启用质量词 (Quality+)</span>
+                            </label>
+                            <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={naiSettings.activePreset.smea === true}
+                                    onChange={(e) => updateActivePreset({ smea: e.target.checked })}
+                                    className="rounded border-[var(--c-card-border)]"
+                                />
+                                <span className="text-xs font-medium">启用 SMEA</span>
+                            </label>
+                        </div>
+                                </>
                             )}
 
                             {naiLibraryTab === "vibe" && (
@@ -692,193 +879,6 @@ export function ImageGenerationSettings() {
                             )}
                         </div>
 
-                        {/* 预设管理栏 */}
-                        <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
-                            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <label className="menu-label text-sm font-semibold">画师串与生图参数</label>
-                                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                                    <button
-                                        type="button"
-                                        onClick={addPreset}
-                                        className="ui-btn ui-btn-soft-action min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"
-                                        title="复制当前为新预设"
-                                    >
-                                        <Plus size={14} />
-                                        新建预设
-                                    </button>
-                                    {naiSettings.presets.length > 1 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setPendingDeletePresetId(naiSettings.activePresetId)}
-                                            className="ui-btn ui-btn-danger min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"
-                                            title="删除当前选中的预设"
-                                        >
-                                            <Trash2 size={14} />
-                                            删除预设
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">切换当前预设</span>
-                                    <Select
-                                        value={naiSettings.activePresetId}
-                                        onChange={(event) => updateNovelAi({ activePresetId: event.target.value })}
-                                    >
-                                        {naiSettings.presets.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name}</option>
-                                        ))}
-                                    </Select>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">预设名称</span>
-                                    <Input
-                                        type="text"
-                                        value={naiSettings.activePreset.name}
-                                        onChange={(event) => updateActivePreset({ name: event.target.value })}
-                                        placeholder="预设名称"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* 预设详细参数 */}
-                        <div className="flex flex-col gap-1">
-                            <label className="menu-desc ml-1">模型 (Model)</label>
-                            <div className="flex gap-2">
-                                <div className="relative flex-1">
-                                    <Input
-                                        type="text"
-                                        value={naiSettings.activePreset.model}
-                                        onChange={(event) => updateActivePreset({ model: event.target.value })}
-                                        placeholder="nai-diffusion-4-curated-preview"
-                                        className={naiModels.length > 0 ? "w-full pr-9" : "w-full"}
-                                    />
-                                    {naiModels.length > 0 && (
-                                        <>
-                                            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 opacity-60" />
-                                            <select
-                                                aria-label="选择常见 NAI 模型"
-                                                value=""
-                                                onChange={(event) => {
-                                                    if (event.target.value) updateActivePreset({ model: event.target.value });
-                                                }}
-                                                className="absolute inset-y-0 right-0 w-10 cursor-pointer opacity-0"
-                                            >
-                                                <option value="">快速选择模型...</option>
-                                                {naiModels.map(m => (
-                                                    <option key={m} value={m}>{m}</option>
-                                                ))}
-                                            </select>
-                                        </>
-                                    )}
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={fetchNaiModels}
-                                    disabled={isFetchingNaiModels}
-                                    className="ui-btn ui-btn-soft-action min-h-11 shrink-0"
-                                >
-                                    <RefreshCw size={16} className={isFetchingNaiModels ? "animate-spin" : ""} />
-                                    {isFetchingNaiModels ? "验证中" : "验证 Token"}
-                                </button>
-                            </div>
-                            <span className="menu-desc ml-1 opacity-70">模型下拉列表内置于应用；“验证 Token”只检查凭证，不会发起生图。</span>
-                        </div>
-
-                        <div className="flex flex-col gap-1">
-                            <label className="menu-desc ml-1">分辨率 (Resolution)</label>
-                            <Select
-                                value={naiSettings.resolution}
-                                onChange={(event) => updateNovelAi({ resolution: event.target.value })}
-                            >
-                                {NOVELAI_RESOLUTION_OPTIONS.map(opt => (
-                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                ))}
-                            </Select>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">采样器 (Sampler)</label>
-                                <Select
-                                    value={naiSettings.activePreset.sampler}
-                                    onChange={(event) => updateActivePreset({ sampler: event.target.value })}
-                                >
-                                    {NOVELAI_SAMPLER_OPTIONS.map(opt => (
-                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                    ))}
-                                </Select>
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">调度器 (Schedule)</label>
-                                <Select
-                                    value={naiSettings.activePreset.noiseSchedule || "karras"}
-                                    onChange={(event) => updateActivePreset({ noiseSchedule: event.target.value })}
-                                >
-                                    {NOVELAI_NOISE_SCHEDULE_OPTIONS.map(opt => (
-                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                    ))}
-                                </Select>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">步数 (Steps: {naiSettings.activePreset.steps})</label>
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={50}
-                                    value={naiSettings.activePreset.steps}
-                                    onChange={(event) => updateActivePreset({
-                                        steps: Math.max(1, Math.min(50, parseInt(event.target.value, 10) || 28)),
-                                    })}
-                                />
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">提示词相关度 (CFG Scale: {naiSettings.activePreset.scale})</label>
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={30}
-                                    step={0.1}
-                                    value={naiSettings.activePreset.scale}
-                                    onChange={(event) => updateActivePreset({
-                                        scale: Math.max(1, Math.min(30, parseFloat(event.target.value) || 6.0)),
-                                    })}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="rounded-lg border border-[var(--c-card-border)] p-3">
-                            <span className="menu-desc">模型、采样器、调度器、步数、CFG、正负提示词及质量选项都归属于当前画师串；只有画面尺寸为全局共享。</span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                            <label className="flex min-h-11 items-center gap-2 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={naiSettings.activePreset.qualityToggle !== false}
-                                    onChange={(e) => updateActivePreset({ qualityToggle: e.target.checked })}
-                                    className="rounded border-[var(--c-card-border)]"
-                                />
-                                <span className="text-xs font-medium">启用质量词 (Quality+)</span>
-                            </label>
-                            <label className="flex min-h-11 items-center gap-2 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={naiSettings.activePreset.smea === true}
-                                    onChange={(e) => updateActivePreset({ smea: e.target.checked })}
-                                    className="rounded border-[var(--c-card-border)]"
-                                />
-                                <span className="text-xs font-medium">启用 SMEA</span>
-                            </label>
-                        </div>
                     </>
                 ) : (
                     /* --- OpenAI 模式配置面板 --- */
