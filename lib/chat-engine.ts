@@ -1914,7 +1914,7 @@ export async function buildChatPromptMessages(
         ...baseCharacter,
         name: characterAccount.name,
         avatar: characterAccount.avatar,
-        persona: characterAccount.persona || baseCharacter.persona,
+        persona: [characterAccount.profile?.trim() ? `账号资料：${characterAccount.profile.trim()}` : "", characterAccount.persona?.trim() || baseCharacter.persona].filter(Boolean).join("\n\n"),
         personality: characterAccount.personality ?? baseCharacter.personality,
     } : baseCharacter;
 
