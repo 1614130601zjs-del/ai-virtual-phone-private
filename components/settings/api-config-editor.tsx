@@ -279,7 +279,7 @@ export function ApiConfigEditorSheet({
                                         >
                                             <option value="">请选择模型...</option>
                                             {fetchedModels.map(m => (
-                                                <option key={m} value={m}>{m}</option>
+                                                <option key={m} value={m}>{m} 模型</option>
                                             ))}
                                         </select>
                                     ) : (
