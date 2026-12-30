@@ -948,7 +948,7 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
             id: typeof item.id === "string" ? item.id : `nai_vibe_${Date.now()}_${index}`,
             name: typeof item.name === "string" ? item.name : `Vibe ${index + 1}`,
             model: typeof item.model === "string" ? item.model : naiPresets[0].model,
-            encoding: item.encoding.replace(/^data:[^,]*,/, "").replace(/\\s+/g, ""),
+            encoding: item.encoding.replace(/^data:[^,]*,/, "").replace(/\s+/g, ""),
             informationExtracted: Math.max(0, Math.min(1, Number(item.informationExtracted ?? 1))),
             strength: Math.max(0, Math.min(1, Number(item.strength ?? 0.6))),
         }));

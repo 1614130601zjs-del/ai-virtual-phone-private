@@ -355,7 +355,7 @@ export function ImageGenerationSettings() {
             for (const group of imported.groups) {
                 groups.push({
                     id: `nai_vibe_group_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                    name: group.name || file.name.replace(/\\.[^.]+$/, "") || "导入的 Vibe 组",
+                    name: group.name || file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe 组",
                     refs: group.entries.map(item => ({ poolId: findOrCreate(item), strength: item.strength, informationExtracted: item.informationExtracted })),
                 });
             }
@@ -409,7 +409,7 @@ export function ImageGenerationSettings() {
             const current = naiSettings.vibePool;
             if (current.length >= 64) throw new Error("Vibe 池最多保存 64 条，请先清理不再使用的条目。");
             updateNovelAi({ vibePool: [...current, {
-                id: `nai_vibe_${Date.now()}`, name: file.name.replace(/\\.[^.]+$/, "") || "图片 Vibe",
+                id: `nai_vibe_${Date.now()}`, name: file.name.replace(/\.[^.]+$/, "") || "图片 Vibe",
                 model: naiSettings.activePreset.model, encoding: result.encoding,
                 informationExtracted: result.informationExtracted ?? 1, strength: 0.6,
             }] });

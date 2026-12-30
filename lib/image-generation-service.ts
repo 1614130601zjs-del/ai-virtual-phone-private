@@ -697,7 +697,7 @@ export function parseNovelAiVibeImports(raw: unknown, model: string, fileName = 
 
 export async function parseNovelAiVibeImportBundleFile(file: File, model: string): Promise<NovelAiVibeImportBatch> {
   const parseText = (text: string): any => {
-    const trimmed = text.replace(/^\\uFEFF/, "").trim();
+    const trimmed = text.replace(/^\uFEFF/, "").trim();
     if (!trimmed) return null;
     try { return JSON.parse(trimmed); } catch {
       try { return JSON.parse(jsonrepair(trimmed)); } catch { return null; }
@@ -714,12 +714,12 @@ export async function parseNovelAiVibeImportBundleFile(file: File, model: string
     let zip: JSZip;
     try { zip = await JSZip.loadAsync(blob); } catch { return []; }
     const results: Array<{ name: string; value: any }> = [];
-    const entries = Object.values(zip.files).filter(entry => !entry.dir && /\\.(?:json|json5|txt|zip|naiv4vibe|naiv4vibebundle)$/i.test(entry.name));
+    const entries = Object.values(zip.files).filter(entry => !entry.dir && /\.(?:json|json5|txt|zip|naiv4vibe|naiv4vibebundle)$/i.test(entry.name));
     for (const entry of entries) {
       const content = await entry.async("uint8array");
       const parsed = parseText(new TextDecoder().decode(content));
       if (parsed != null) results.push({ name: entry.name, value: parsed });
-      else if (/\\.(?:naiv4vibebundle|zip)$/i.test(entry.name)) {
+      else if (/\.(?:naiv4vibebundle|zip)$/i.test(entry.name)) {
         results.push(...await readArchive(new Blob([content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer]), depth + 1));
       }
     }
@@ -738,9 +738,9 @@ export async function parseNovelAiVibeImportBundleFile(file: File, model: string
     }
   }
   if (combined.singles.length || combined.groups.length) return combined;
-  const plain = directText.trim().replace(/^data:[^,]*,/, "").replace(/\\s+/g, "");
+  const plain = directText.trim().replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
   if (plain.length > 160 && /^[A-Za-z0-9+/=_-]+$/.test(plain)) {
-    return { singles: [{ name: file.name.replace(/\\.[^.]+$/, "") || "导入的 Vibe", encoding: plain.replace(/-/g, "+").replace(/_/g, "/"), informationExtracted: 1, strength: 0.6 }], groups: [] };
+    return { singles: [{ name: file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe", encoding: plain.replace(/-/g, "+").replace(/_/g, "/"), informationExtracted: 1, strength: 0.6 }], groups: [] };
   }
   throw new Error("没有识别到可用的 Vibe 编码。支持 .naiv4vibe、.naiv4vibeBundle、JSON/JSON5/TXT、拾帧 Vibe 分组导出及包含这些文件的 ZIP；分组会原样保留。");
 }
