@@ -556,7 +556,7 @@ export async function parseNovelAiVibeImport(raw: unknown, model: string): Promi
     if (typeof value !== "object" || seen.has(value)) return;
     seen.add(value);
     if (Array.isArray(value)) { value.forEach(item => walk(item, key, canonical)); return; }
-    if (value.importInfo && Number.isFinite(Number(value.importInfo.information_extracted))) extracted = Number(value.importInfo.information_extracted);
+    if (value.importInfo && Number.isFinite(Number(value.importInfo.information_extracted ?? value.importInfo.informationExtracted))) extracted = Number(value.importInfo.information_extracted);
     if (value.encodings && typeof value.encodings === "object") {
       const entries = Object.entries(value.encodings as Record<string, any>);
       const normalize = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -566,7 +566,7 @@ export async function parseNovelAiVibeImport(raw: unknown, model: string): Promi
         const unwrap = (node: any): string => {
           if (typeof node === "string") return valid(node);
           if (!node || typeof node !== "object") return "";
-          for (const k of ["encoding", "encoded", "data", "payload", "base64"]) { const v = valid(node[k]); if (v) { if (Number.isFinite(Number(node.params?.information_extracted))) extracted = Number(node.params.information_extracted); return v; } }
+          for (const k of ["encoding", "encoded", "data", "payload", "base64"]) { const v = valid(node[k]); if (v) { if (Number.isFinite(Number(node.params?.information_extracted ?? node.params?.informationExtracted))) extracted = Number(node.params.information_extracted); return v; } }
           for (const child of Object.values(node)) { const v = unwrap(child); if (v) return v; }
           return "";
         };
@@ -580,7 +580,7 @@ export async function parseNovelAiVibeImport(raw: unknown, model: string): Promi
   walk(raw);
   if (!encoding) return null;
   const info = Math.max(0, Math.min(1, Number.isFinite(extracted) ? extracted : 1));
-  const strength = Math.max(0, Math.min(1, Number(raw && (raw as any).importInfo?.strength ?? (raw as any).strength ?? 0.6)));
+  const strength = Math.max(0, Math.min(1, Number((raw as any)?.importInfo?.strength ?? (raw as any)?.strength ?? 0.6)));
   return { encoding, informationExtracted: info, strength };
 }
 
