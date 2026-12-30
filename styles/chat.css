@@ -8756,7 +8756,8 @@
   display: grid;
   gap: 10px;
 }
-.chat-decor-grid[data-slot="bubble"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chat-decor-grid[data-slot="bubble"],
+.chat-decor-grid[data-slot="avatar-frame"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .chat-decor-grid[data-slot="pendant"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chat-decor-tile {
   position: relative;
