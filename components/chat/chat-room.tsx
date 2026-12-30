@@ -1350,10 +1350,12 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [groupIdentityVersion, setGroupIdentityVersion] = useState(0);
     const groupUserIdentities = useMemo(
         () => {
-            const saved = getGroupUserIdentities(session);
-            if (saved.length > 0 || session.isGroup) return saved;
-            // 单聊默认继承角色绑定的身份列表；一旦在本聊天切换，就以会话内列表为准。
-            return resolveUserIdentities(session.contactId, "chat");
+            if (session.isGroup) return getGroupUserIdentities(session);
+            const bound = resolveUserIdentities(session.contactId, "chat");
+            const ids = session.userIdentityIds || [];
+            return ids.length > 0
+                ? ids.map(id => bound.find(identity => identity.id === id)).filter((identity): identity is UserIdentity => Boolean(identity))
+                : bound;
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [session.id, session.contactId, session.isGroup, session.isSpectator, (session.userIdentityIds || []).join(","), groupIdentityVersion],
@@ -1626,7 +1628,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // 设置里加 / 删了身份、或者切了发言身份：重新认现在是谁
     useEffect(() => {
         if (groupIdentityVersion === 0) return;
-        setUserIdentity(getActiveGroupUserIdentity(session) ?? resolveUserIdentity(session.contactId, "chat"));
+        setUserIdentity(groupUserIdentities.find(identity => identity.id === session.activeUserIdentityId) ?? getActiveGroupUserIdentity(session) ?? groupUserIdentities[0] ?? resolveUserIdentity(session.contactId, "chat"));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [groupIdentityVersion]);
     /** 双 user 群：换一个身份发言（之后发的消息都记在这个身份名下） */
