@@ -250,6 +250,14 @@ class CallOverlayService : Service() {
             }
         }
 
+        /** 麦克风运行时权限获批后，将已启动的通话服务升级为 microphone FGS。 */
+        fun promoteToMicrophone(context: Context) {
+            if (Build.VERSION.SDK_INT < 29) return
+            val instance = liveInstance ?: return
+            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+            instance.main.post { instance.enableMicrophoneForegroundType() }
+        }
+
         fun stop(context: Context) {
             if (!running) return
             runCatching {
@@ -509,6 +517,17 @@ class CallOverlayService : Service() {
     }
 
     /** 记下时长基准：从现在起，已通话秒数 = base + 经过的墙钟时间。 */
+    /** 仅在用户已授予录音权限、且服务由前台通话流程启动后调用。 */
+    private fun enableMicrophoneForegroundType() {
+        if (Build.VERSION.SDK_INT < 29) return
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        runCatching {
+            val types = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            startForeground(NOTIF_ID, buildNotification(), types)
+        }.onFailure { recordError("promoteToMicrophone", it) }
+    }
+
     private fun setElapsedBase(seconds: Int) {
         baseSeconds = seconds.coerceAtLeast(0)
         baseAtMillis = System.currentTimeMillis()

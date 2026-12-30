@@ -2860,7 +2860,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
       setGlobalCallMinimized(false);
       if (previous?.callId === x.callId) {
         android?.updateCallOverlay?.(next.name, next.avatar, "Float 通话中", 0);
-      } else if (android?.startCallOverlay && android.canDrawOverlay?.()) {
+      } else if (android?.startCallOverlay) {
+        // 通话前台服务不依赖悬浮窗权限；原生服务内部单独处理浮窗可见性。
         android.startCallOverlay(next.name, next.avatar, "Float 通话中", x.callId, 0);
       }
     };

@@ -75,7 +75,14 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
             }
         }
-        if (granted.isEmpty()) request.deny() else request.grant(granted.toTypedArray())
+        if (granted.isEmpty()) {
+            request.deny()
+        } else {
+            request.grant(granted.toTypedArray())
+            if (granted.contains(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                CallOverlayService.promoteToMicrophone(this)
+            }
+        }
     }
 
     private fun webResourcePermissions(resource: String): List<String> = when (resource) {
@@ -138,7 +145,13 @@ class MainActivity : AppCompatActivity() {
                 val missing = supported.flatMap { webResourcePermissions(it) }
                     .distinct()
                     .filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
-                if (missing.isEmpty()) { request.grant(supported.toTypedArray()); return }
+                if (missing.isEmpty()) {
+                    request.grant(supported.toTypedArray())
+                    if (supported.contains(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                        CallOverlayService.promoteToMicrophone(this@MainActivity)
+                    }
+                    return
+                }
                 if (pendingWebPermissionRequest != null) { request.deny(); return }
                 pendingWebPermissionRequest = request
                 webPermissionLauncher.launch(missing.toTypedArray())
@@ -269,7 +282,8 @@ class MainActivity : AppCompatActivity() {
         /** 启动原生通话浮窗；应在通话接通且 Activity 仍在前台时预热。 */
         @JavascriptInterface
         fun startCallOverlay(name: String, avatar: String, meta: String, callId: String, elapsedSeconds: Int): Boolean {
-            if (!isTrustedShellPage() || !CallOverlayService.canDraw(this@MainActivity)) return false
+            if (!isTrustedShellPage()) return false
+            // 通话前台服务不依赖悬浮窗权限；showOverlay 会自行检测悬浮窗授权。
             val avatarRef = CallOverlayService.prepareAvatarRef(this@MainActivity, avatar)
             return CallOverlayService.start(this@MainActivity, name, avatarRef, meta, callId, elapsedSeconds)
         }
