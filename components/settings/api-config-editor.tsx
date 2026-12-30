@@ -152,6 +152,13 @@ export function ApiConfigEditorSheet({
             const names = await fetchModelNames(target);
             fetchedModelsCache.set(target.id, names);
             setFetchedModels(names);
+            const currentSelected = target.selectedModels ?? (target.defaultModel ? [target.defaultModel] : []);
+            const validSelected = currentSelected.filter(name => names.includes(name));
+            if (validSelected.length === 0 && names.length > 0) {
+                onUpdate({ selectedModels: [names[0]], defaultModel: target.defaultModel && names.includes(target.defaultModel) ? target.defaultModel : names[0] });
+            } else {
+                onUpdate({ selectedModels: validSelected, defaultModel: validSelected.includes(target.defaultModel) ? target.defaultModel : validSelected[0] });
+            }
             showResult({ success: true, message: `成功获取 ${names.length} 个模型` });
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);
@@ -235,6 +242,39 @@ export function ApiConfigEditorSheet({
                                 />
                             </div>
 
+                            {fetchedModels && fetchedModels.length > 0 ? (
+                                <div className="flex flex-col gap-2 rounded-xl border border-black/10 p-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="menu-label font-medium">启用模型（可多选）</span>
+                                        <span className="menu-desc">{(config.selectedModels ?? []).length} / {fetchedModels.length}</span>
+                                    </div>
+                                    <div className="flex flex-col gap-1.5 max-h-52 overflow-y-auto">
+                                        {fetchedModels.map((model) => {
+                                            const selected = (config.selectedModels ?? []).includes(model);
+                                            return (
+                                                <label key={model} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-black/5">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selected}
+                                                        onChange={(event) => {
+                                                            const next = event.target.checked
+                                                                ? [...(config.selectedModels ?? []), model]
+                                                                : (config.selectedModels ?? []).filter(item => item !== model);
+                                                            onUpdate({
+                                                                selectedModels: next,
+                                                                defaultModel: next.includes(config.defaultModel) ? config.defaultModel : (next[0] ?? ""),
+                                                            });
+                                                        }}
+                                                        className="h-4 w-4 accent-black"
+                                                    />
+                                                    <span className="min-w-0 break-all">{model}</span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ) : null}
+
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">默认模型 (Default Model)</label>
                                 <div className="flex gap-2">
@@ -244,8 +284,8 @@ export function ApiConfigEditorSheet({
                                             onChange={(e) => onUpdate({ defaultModel: e.target.value })}
                                             className="ui-select flex-1"
                                         >
-                                            <option value="">请选择模型...</option>
-                                            {fetchedModels.map(m => (
+                                            <option value="">请选择默认模型...</option>
+                                            {(config.selectedModels ?? []).map(m => (
                                                 <option key={m} value={m}>{m} 模型</option>
                                             ))}
                                         </select>
