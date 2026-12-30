@@ -10,7 +10,6 @@ import {
     loadPendantImage,
     peekPendantImage,
     resolveDecor,
-    resolveChatLayout,
     useChatDecor,
     type AvatarPendant,
     type ChatDecorState,
@@ -28,29 +27,9 @@ export function ChatDecorStyles({ decor, sessionId }: { decor: ChatDecorState; s
             });
         return () => { cancelled = true; };
     }, [decor.bubbles]);
-    const layout = resolveChatLayout(decor, sessionId);
-    const layoutCss = useMemo(() => {
-        const scope = sessionId ? ".session-" + sessionId.replace(/[^a-zA-Z0-9_-]/g, "") : "";
-        if (!scope) return "";
-        const px = (value: number) => value + "px";
-        const rules = [
-            layout.msgScale !== 100 ? `${scope} .chat-msg-wrapper{zoom:${(layout.msgScale / 100).toFixed(2)} !important}` : "",
-            `${scope} .chat-msg-wrapper{column-gap:${layout.rowGap}px !important}`,
-            `${scope} .chat-msg-avatar .avf-root > div,${scope} .avf-root > .chat-msg-avatar{width:${layout.avatarSize}px !important;height:${layout.avatarSize}px !important;border-radius:${layout.avatarRadius}% !important}`,
-            `${scope} .chat-msg-avatar .chat-avatar-clip,${scope} .avf-root > .chat-msg-avatar .chat-avatar-clip{width:100% !important;height:100% !important;border-radius:${layout.avatarRadius}% !important}`,
-            layout.avatarOffsetY ? `${scope} .chat-msg-avatar{position:relative !important;top:${px(layout.avatarOffsetY)} !important}` : "",
-            layout.bubbleScale !== 100 ? `${scope} .chat-msg-content-wrap .chat-bubble-role-assistant,${scope} .chat-msg-content-wrap .chat-bubble-role-user,${scope} .chat-msg-content-wrap .chat-stream-bubble,${scope} .voice-msg-text-bubble{zoom:${(layout.bubbleScale / 100).toFixed(2)} !important}` : "",
-            layout.bubbleOffsetX < 0 ? `${scope} .chat-msg-wrapper[data-role="assistant"] .chat-msg-content-wrap > .chat-bubble-role-assistant,${scope} .chat-msg-wrapper[data-role="assistant"] .chat-msg-content-wrap > .chat-stream-bubble{margin-left:${px(layout.bubbleOffsetX)} !important;max-width:calc(100% + ${-layout.bubbleOffsetX}px) !important}${scope} .chat-msg-wrapper[data-role="user"] .chat-msg-content-wrap > .chat-bubble-role-user{margin-right:${px(layout.bubbleOffsetX)} !important;max-width:calc(100% + ${-layout.bubbleOffsetX}px) !important}` : "",
-            layout.bubbleOffsetX > 0 ? `${scope} .chat-msg-wrapper[data-role="assistant"] .chat-msg-content-wrap > .chat-bubble-role-assistant,${scope} .chat-msg-wrapper[data-role="assistant"] .chat-msg-content-wrap > .chat-stream-bubble{position:relative !important;left:${px(layout.bubbleOffsetX)} !important}${scope} .chat-msg-wrapper[data-role="user"] .chat-msg-content-wrap > .chat-bubble-role-user{position:relative !important;right:${px(layout.bubbleOffsetX)} !important}` : "",
-            layout.bubbleOffsetY ? `${scope} .chat-msg-content-wrap > .chat-bubble-role-assistant,${scope} .chat-msg-content-wrap > .chat-bubble-role-user,${scope} .chat-msg-content-wrap > .chat-stream-bubble{margin-top:${px(layout.bubbleOffsetY)} !important}` : "",
-            layout.nameOffsetX || layout.nameOffsetY ? `${scope} .chat-msg-wrapper[data-role="assistant"] .chat-group-sender-name,${scope} .chat-msg-wrapper[data-role="assistant"] .chat-msg-meta-name{transform:translate(${px(layout.nameOffsetX)},${px(layout.nameOffsetY)}) !important}${scope} .chat-msg-wrapper[data-role="user"] .chat-group-sender-name,${scope} .chat-msg-wrapper[data-role="user"] .chat-msg-meta-name{transform:translate(${px(-layout.nameOffsetX)},${px(layout.nameOffsetY)}) !important}` : "",
-            layout.metaOffsetX || layout.metaOffsetY ? `${scope} .chat-msg-wrapper[data-role="assistant"] .chat-msg-meta-time{transform:translate(${px(layout.metaOffsetX)},${px(layout.metaOffsetY)}) !important}${scope} .chat-msg-wrapper[data-role="user"] .chat-msg-meta-time{transform:translate(${px(-layout.metaOffsetX)},${px(layout.metaOffsetY)}) !important}` : "",
-        ].filter(Boolean);
-        return rules.join("\n");
-    }, [sessionId, layout]);
     const css = useMemo(
-        () => [...decor.bubbles.map(skin => buildBubbleSkinCss(skin, bubbleImages[skin.id])), ...decor.pendants.map(buildPendantCss), layoutCss].filter(Boolean).join("\n"),
-        [decor.bubbles, decor.pendants, bubbleImages, layoutCss],
+        () => [...decor.bubbles.map(skin => buildBubbleSkinCss(skin, bubbleImages[skin.id])), ...decor.pendants.map(buildPendantCss)].filter(Boolean).join("\n"),
+        [decor.bubbles, decor.pendants, bubbleImages],
     );
     return css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null;
 }
