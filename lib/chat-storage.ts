@@ -372,7 +372,8 @@ export function setUserBlockingCharacter(session: ChatSession, blocked: boolean)
         [key]: { ...(session.accountPairRelations?.[key] || {}), userBlockedCharacter: blocked },
     };
 }
-\nexport type ChatAppSettings = {
+
+export type ChatAppSettings = {
     globalAppBackground?: string; // base64 or URL
     timeAware?: boolean; // When true, inject timestamps into prompt so AI knows message timing (default: true)
     promptViewerEnabled?: boolean; // When true, show the floating prompt viewer entry
