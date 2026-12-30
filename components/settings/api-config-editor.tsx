@@ -213,23 +213,15 @@ export function ApiConfigEditorSheet({
                                     </select>
                                 </div>
                             )}
-                            {/* Custom 必填 Base URL；其他 provider 可选填中转站地址 */}
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">
                                     API URL
-                                    {config.provider === "Google" && (
-                                        <span style={{ color: "#888", marginLeft: 6, fontSize: "0.85em" }}>
-                                            中转站填 https://xxx/v1beta 走原生协议
-                                        </span>
-                                    )}
                                 </label>
                                 <Input
                                     type="url"
                                     value={config.baseUrl || ""}
                                     onChange={(e) => onUpdate({ baseUrl: e.target.value })}
-                                    placeholder={
-                                        "https://api.example.com/v1"
-                                    }
+                                    placeholder="https://api.example.com/v1"
                                 />
                             </div>
 
