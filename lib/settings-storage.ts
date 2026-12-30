@@ -960,12 +960,12 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
             positivePrompt: typeof item.positivePrompt === "string" ? item.positivePrompt : "",
             negativePrompt: typeof item.negativePrompt === "string" ? item.negativePrompt : "",
         }))
-        : [{
-            id: "nai_artist_legacy",
-            name: "默认画师串",
-            positivePrompt: naiPresets[0].positivePrompt || "",
-            negativePrompt: naiPresets[0].negativePrompt || "",
-        }];
+        : naiPresets.map(preset => ({
+            id: `nai_artist_legacy_${preset.id}`,
+            name: preset.name || "默认画师串",
+            positivePrompt: preset.positivePrompt || "",
+            negativePrompt: preset.negativePrompt || "",
+        }));
     const stylePresets: import("./settings-types").NovelAiStylePreset[] = Array.isArray(rawNai?.stylePresets) && rawNai.stylePresets.length
         ? rawNai.stylePresets.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => ({
             id: item.id,
@@ -976,15 +976,17 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
                 ? item.vibeReferenceIds.filter((id: unknown): id is string => typeof id === "string" && vibeReferences.some(vibe => vibe.id === id))
                 : [],
         }))
-        : [{
-            id: "nai_style_legacy",
-            name: "默认预设",
-            artistStringId: artistStrings[0].id,
+        : naiPresets.map(preset => ({
+            id: `nai_style_legacy_${preset.id}`,
+            name: preset.name || "默认预设",
+            artistStringId: `nai_artist_legacy_${preset.id}`,
             vibeReferenceIds: vibeReferences.map(vibe => vibe.id),
-        }];
+        }));
+    const legacyActiveStylePresetId = `nai_style_legacy_${activePresetId}`;
     const activeStylePresetId = typeof rawNai?.activeStylePresetId === "string"
         && stylePresets.some(item => item.id === rawNai.activeStylePresetId)
-        ? rawNai.activeStylePresetId : stylePresets[0].id;
+        ? rawNai.activeStylePresetId
+        : stylePresets.some(item => item.id === legacyActiveStylePresetId) ? legacyActiveStylePresetId : stylePresets[0].id;
     const rawCharacterBindings = rawNai?.characterStylePresetBindings && typeof rawNai.characterStylePresetBindings === "object"
         ? rawNai.characterStylePresetBindings as Record<string, unknown> : {};
     const characterStylePresetBindings = Object.fromEntries(Object.entries(rawCharacterBindings)

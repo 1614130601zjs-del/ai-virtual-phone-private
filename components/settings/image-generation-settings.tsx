@@ -266,6 +266,16 @@ export function ImageGenerationSettings() {
         setNaiLibraryTab("artist");
     }, [naiSettings.artistStrings, updateNovelAi]);
 
+    const deleteArtistString = useCallback((id: string) => {
+        if (naiSettings.artistStrings.length <= 1) return;
+        const nextArtists = naiSettings.artistStrings.filter(item => item.id !== id);
+        const fallbackId = nextArtists[0].id;
+        const stylePresets = naiSettings.stylePresets.map(item => item.artistStringId === id
+            ? { ...item, artistStringId: fallbackId } : item);
+        updateNovelAi({ artistStrings: nextArtists, stylePresets });
+        if (selectedArtistStringId === id) setSelectedArtistStringId(fallbackId);
+    }, [naiSettings, selectedArtistStringId, updateNovelAi]);
+
     const addStylePreset = useCallback(() => {
         const item = {
             id: `nai_style_${Date.now()}`,
@@ -600,7 +610,10 @@ export function ImageGenerationSettings() {
                                         if (!artist) return <span className="menu-desc">还没有画师串。</span>;
                                         return (
                                             <>
-                                                <Input value={artist.name} onChange={event => updateArtistString(artist.id, { name: event.target.value })} placeholder="画师串名称" />
+                                                <div className="flex items-center gap-2">
+                                                    <Input value={artist.name} onChange={event => updateArtistString(artist.id, { name: event.target.value })} placeholder="画师串名称" />
+                                                    {naiSettings.artistStrings.length > 1 && <button type="button" className="ui-link-btn" data-variant="danger" aria-label="删除画师串" onClick={() => deleteArtistString(artist.id)}><Trash2 size={17} /></button>}
+                                                </div>
                                                 <label className="menu-desc">正向画师串 / 质量词</label>
                                                 <Textarea value={artist.positivePrompt} onChange={event => updateArtistString(artist.id, { positivePrompt: event.target.value })} placeholder="masterpiece, best quality, artist:..." rows={4} />
                                                 <label className="menu-desc">负面提示词</label>
