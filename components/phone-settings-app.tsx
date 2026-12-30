@@ -330,6 +330,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                     <div className="page-menu flex flex-col gap-3">
                         <CardGrid
                             label="模型类型"
+                            className="card-grid-model-types"
                             items={[
                                 { id: "languageModels", icon: HardDrive, label: "语言模型", desc: "聊天、MCP、记忆与辅助任务", iconColor: BINDING_ACCENTS.api, onClick: () => setCurrentPage("languageModels") },
                                 { id: "imageGeneration", icon: Image, label: "生图模型", desc: "GPT 生图与 NovelAI 独立配置", iconColor: CONTENT_APP_ACCENTS.moments, onClick: () => setCurrentPage("imageGeneration") },
