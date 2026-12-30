@@ -15,6 +15,7 @@ import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-
 import {
     fetchImageGenerationModels,
     fetchNovelAiModels,
+    parseNovelAiVibeImport,
     filterLikelyImageModels,
     generateImageFromConfiguredApi,
 } from "@/lib/image-generation-service";
@@ -269,16 +270,85 @@ export function ImageGenerationSettings() {
         }
         setIsFetchingNaiModels(true);
         try {
-            const fetched = await fetchNovelAiModels(naiSettings.apiKey);
+            const fetched = await fetchNovelAiModels(naiSettings.apiKey, settings.novelai?.baseUrl);
             setNaiModels(fetched);
             setNaiTokenStatus({
                 success: true,
-                message: `NovelAI Token 有效，已加载 ${fetched.length} 个常用模型。`,
+                message: `NAI Token 有效，已加载 ${fetched.length} 个常用模型。`,
             });
         } catch (err) {
             setNaiTokenStatus({ success: false, message: err instanceof Error ? err.message : String(err) });
         } finally {
             setIsFetchingNaiModels(false);
+        }
+    };
+
+    const importVibeFile = async (file: File) => {
+        try {
+            const raw = JSON.parse(await file.text()) as unknown;
+            const parsed = await parseNovelAiVibeImport(raw, naiSettings.activePreset.model);
+            if (!parsed) throw new Error("没有找到适用于当前模型的 Vibe 编码。请导入 .naiv4vibe 或包含 encodings 数据的 JSON。");
+            const current = settings.novelai?.vibeReferences || [];
+            if (current.length >= 16) throw new Error("最多保存 16 条 Vibe 参考。");
+            updateNovelAi({ vibeReferences: [...current, {
+                id: `nai_vibe_${Date.now()}`,
+                name: file.name.replace(/\\.[^.]+$/, "") || "导入的 Vibe",
+                model: naiSettings.activePreset.model,
+                ...parsed,
+            }] });
+            setNaiTokenStatus({ success: true, message: `已导入 Vibe：${file.name}` });
+        } catch (error) {
+            setNaiTokenStatus({ success: false, message: error instanceof Error ? error.message : String(error) });
+        }
+    };
+
+    const encodeVibeFile = async (file: File) => {
+        try {
+            if (!naiSettings.apiKey.trim()) throw new Error("请先填写 NAI API Token。");
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("图片读取失败"));
+                reader.onerror = () => reject(new Error("图片读取失败"));
+                reader.readAsDataURL(file);
+            });
+            const encoded = await new Promise<string>((resolve, reject) => {
+                const image = new window.Image();
+                image.onload = () => {
+                    const scale = Math.min(1, 1536 / Math.max(image.naturalWidth, image.naturalHeight));
+                    const canvas = document.createElement("canvas");
+                    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                    const context = canvas.getContext("2d");
+                    if (!context) return reject(new Error("无法处理图片"));
+                    context.fillStyle = "#fff";
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL("image/png").split(",")[1]);
+                };
+                image.onerror = () => reject(new Error("图片解码失败"));
+                image.src = dataUrl;
+            });
+            const response = await fetch("/api/image-generation", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    provider: "novelai", action: "encode-vibe", apiKey: naiSettings.apiKey,
+                    baseUrl: settings.novelai?.baseUrl, model: naiSettings.activePreset.model,
+                    image: encoded, informationExtracted: 1,
+                }),
+            });
+            const result = await response.json() as { encoding?: string; error?: string; informationExtracted?: number };
+            if (!response.ok || !result.encoding) throw new Error(result.error || "Vibe 编码失败");
+            const current = settings.novelai?.vibeReferences || [];
+            if (current.length >= 16) throw new Error("最多保存 16 条 Vibe 参考。");
+            updateNovelAi({ vibeReferences: [...current, {
+                id: `nai_vibe_${Date.now()}`, name: file.name.replace(/\\.[^.]+$/, "") || "图片 Vibe",
+                model: naiSettings.activePreset.model, encoding: result.encoding,
+                informationExtracted: result.informationExtracted ?? 1, strength: 0.6,
+            }] });
+            setNaiTokenStatus({ success: true, message: `图片已编码并添加为 Vibe：${file.name}` });
+        } catch (error) {
+            setNaiTokenStatus({ success: false, message: error instanceof Error ? error.message : String(error) });
         }
     };
 
@@ -396,6 +466,53 @@ export function ImageGenerationSettings() {
                                     </Alert>
                                 </div>
                             )}
+                        </div>
+
+                        <div className="flex flex-col gap-3 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
+                            <div className="flex flex-col gap-1">
+                                <label className="menu-desc ml-1">NAI 第三方 API 地址（可选）</label>
+                                <Input
+                                    value={settings.novelai?.baseUrl || ""}
+                                    onChange={(event) => updateNovelAi({ baseUrl: event.target.value })}
+                                    placeholder="留空使用 https://image.novelai.net"
+                                />
+                                <span className="menu-desc ml-1">填写兼容 NovelAI 原生接口的 Base URL；可输入根地址或完整 /ai/generate-image 地址。</span>
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                <label className="menu-desc ml-1">Vibe Transfer</label>
+                                <div className="flex flex-wrap gap-2">
+                                    <label className="ui-btn ui-btn-soft-action min-h-10 cursor-pointer">
+                                        <Upload size={15} />导入 Vibe
+                                        <input type="file" accept=".naiv4vibe,.json,application/json" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void importVibeFile(file); event.currentTarget.value = ""; }} />
+                                    </label>
+                                    <label className="ui-btn ui-btn-soft-action min-h-10 cursor-pointer">
+                                        <Image size={15} />图片编码为 Vibe
+                                        <input type="file" accept="image/*" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void encodeVibeFile(file); event.currentTarget.value = ""; }} />
+                                    </label>
+                                </div>
+                                <label className="flex items-center gap-2 text-xs">
+                                    <input type="checkbox" checked={settings.novelai?.normalizeVibeStrengths !== false} onChange={event => updateNovelAi({ normalizeVibeStrengths: event.target.checked })} />
+                                    归一化 Vibe 强度
+                                </label>
+                                {(settings.novelai?.vibeReferences || []).map((vibe, index) => (
+                                    <div key={vibe.id} className="flex flex-col gap-2 rounded-lg border border-[var(--c-card-border)] p-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <Input value={vibe.name} onChange={event => updateNovelAi({ vibeReferences: (settings.novelai?.vibeReferences || []).map(item => item.id === vibe.id ? { ...item, name: event.target.value } : item) })} />
+                                            <button type="button" className="ui-link-btn" data-variant="danger" aria-label="删除 Vibe" onClick={() => updateNovelAi({ vibeReferences: (settings.novelai?.vibeReferences || []).filter(item => item.id !== vibe.id) })}><Trash2 size={17} /></button>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <label className="flex flex-col gap-1 menu-desc">Strength: {vibe.strength.toFixed(2)}
+                                                <input type="range" min="0" max="1" step="0.01" value={vibe.strength} onChange={event => updateNovelAi({ vibeReferences: (settings.novelai?.vibeReferences || []).map(item => item.id === vibe.id ? { ...item, strength: Number(event.target.value) } : item) })} />
+                                            </label>
+                                            <label className="flex flex-col gap-1 menu-desc">Information Extracted: {vibe.informationExtracted.toFixed(2)}
+                                                <input type="range" min="0" max="1" step="0.01" value={vibe.informationExtracted} onChange={event => updateNovelAi({ vibeReferences: (settings.novelai?.vibeReferences || []).map(item => item.id === vibe.id ? { ...item, informationExtracted: Number(event.target.value) } : item) })} />
+                                            </label>
+                                        </div>
+                                        <span className="menu-desc opacity-70">编码模型：{vibe.model} · {vibe.encoding.length.toLocaleString()} 字符</span>
+                                    </div>
+                                ))}
+                                <span className="menu-desc opacity-70">V3 使用 reference_image_multiple；V4/V4.5 使用 reference_image_multiple_cached。普通预览图不会被当作编码发送。</span>
+                            </div>
                         </div>
 
                         {/* 预设管理栏 */}

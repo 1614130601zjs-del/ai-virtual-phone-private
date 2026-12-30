@@ -251,10 +251,23 @@ export type NovelAiPreset = {
     smeaDyn?: boolean;
 };
 
+export type NovelAiVibeReference = {
+    id: string;
+    name: string;
+    model: string;
+    encoding: string;
+    informationExtracted: number;
+    strength: number;
+};
+
 export type NovelAiSettings = {
     apiKey: string;
+    /** 留空使用官方地址；填写时按第三方 NAI 兼容接口处理。 */
+    baseUrl?: string;
     activePresetId: string;
     presets: NovelAiPreset[];
+    vibeReferences?: NovelAiVibeReference[];
+    normalizeVibeStrengths?: boolean;
 };
 
 export type ImageGenerationSettings = {

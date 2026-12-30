@@ -509,18 +509,96 @@ async function generateImageViaServer(params: {
   }
 }
 
+function normalizeNovelAiBaseUrl(value?: string): string {
+  const base = (value || "https://image.novelai.net").trim().replace(/\\/+$/, "");
+  return (base || "https://image.novelai.net").replace(/\\/ai\\/generate-image$/i, "").replace(/\\/ai\\/encode-vibe$/i, "");
+}
+
+function getNovelAiVibeParameters(model: string, vibes: Array<{ encoding: string; informationExtracted: number; strength: number }>, normalize: boolean): Record<string, unknown> {
+  if (!vibes.length) return {};
+  if (vibes.length > 16) throw new Error("NovelAI 单次最多使用 16 条 Vibe 参考。");
+  if (/^nai-diffusion-5-full$/i.test(model)) throw new Error("NovelAI V5 Full 不支持 Vibe Transfer。");
+  if (vibes.some(v => !v.encoding || v.encoding.length < 160 || !Number.isFinite(v.strength) || v.strength < 0 || v.strength > 1 || !Number.isFinite(v.informationExtracted) || v.informationExtracted < 0 || v.informationExtracted > 1)) {
+    throw new Error("Vibe 编码无效，且强度与 Information Extracted 必须在 0 到 1 之间。");
+  }
+  const common = {
+    reference_strength_multiple: vibes.map(v => v.strength),
+    normalize_reference_strength_multiple: normalize,
+  };
+  if (/nai-diffusion-3/i.test(model)) return {
+    ...common,
+    reference_image_multiple: vibes.map(v => v.encoding),
+    reference_information_extracted_multiple: vibes.map(v => v.informationExtracted),
+  };
+  if (/nai-diffusion-4/i.test(model)) return {
+    ...common,
+    reference_image_multiple_cached: vibes.map(v => ({
+      cache_secret_key: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `vibe-${Math.random().toString(36).slice(2)}`,
+      data: v.encoding,
+    })),
+  };
+  throw new Error("当前 NovelAI 模型不支持 Vibe Transfer，请切换到 V3 或 V4/V4.5。");
+}
+
+export async function parseNovelAiVibeImport(raw: unknown, model: string): Promise<{ encoding: string; informationExtracted: number; strength: number } | null> {
+  const modelKey = /nai-diffusion-3/i.test(model) ? "v3" : /nai-diffusion-4-5-curated/i.test(model) ? "v4-5curated" : /nai-diffusion-4-5-full/i.test(model) ? "v4-5full" : /nai-diffusion-4-curated/i.test(model) ? "v4curated" : /nai-diffusion-4-full/i.test(model) ? "v4full" : "";
+  const clean = (value: unknown) => String(value || "").trim().replace(/^data:(?:application\\/octet-stream|image\\/[^;]+);base64,/i, "").replace(/\\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  const valid = (value: unknown) => { const v = clean(value); return v.length > 160 && /^[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : ""; };
+  const seen = new WeakSet<object>();
+  let encoding = "";
+  let extracted = 1;
+  const walk = (value: any, key = "", canonical = false): void => {
+    if (encoding || value == null) return;
+    if (typeof value === "string") {
+      if (canonical || /^(encoding|encoded|encodedVibe|encoded_vibe|vibeEncoding|vibe_encoding|vibeData|vibe_data|payload|base64|imageBase64|image_base64|referenceImage|reference_image)$/i.test(key)) encoding = valid(value);
+      return;
+    }
+    if (typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) { value.forEach(item => walk(item, key, canonical)); return; }
+    if (value.importInfo && Number.isFinite(Number(value.importInfo.information_extracted))) extracted = Number(value.importInfo.information_extracted);
+    if (value.encodings && typeof value.encodings === "object") {
+      const entries = Object.entries(value.encodings as Record<string, any>);
+      const normalize = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const match = entries.find(([k]) => modelKey && normalize(k).includes(normalize(modelKey)));
+      const candidates = [...(match ? [match] : []), ...entries.filter(x => x !== match)];
+      for (const [, group] of candidates) {
+        const unwrap = (node: any): string => {
+          if (typeof node === "string") return valid(node);
+          if (!node || typeof node !== "object") return "";
+          for (const k of ["encoding", "encoded", "data", "payload", "base64"]) { const v = valid(node[k]); if (v) { if (Number.isFinite(Number(node.params?.information_extracted))) extracted = Number(node.params.information_extracted); return v; } }
+          for (const child of Object.values(node)) { const v = unwrap(child); if (v) return v; }
+          return "";
+        };
+        encoding = unwrap(group);
+        if (encoding) break;
+      }
+    }
+    if (!encoding && value.identifier === "novelai-vibe-transfer" && modelKey === "v3") encoding = valid(value.image);
+    if (!encoding) for (const [k, v] of Object.entries(value)) walk(v, k, value.identifier === "novelai-vibe-transfer");
+  };
+  walk(raw);
+  if (!encoding) return null;
+  const info = Math.max(0, Math.min(1, Number.isFinite(extracted) ? extracted : 1));
+  const strength = Math.max(0, Math.min(1, Number(raw && (raw as any).importInfo?.strength ?? (raw as any).strength ?? 0.6)));
+  return { encoding, informationExtracted: info, strength };
+}
+
 async function generateNovelAiDirect(params: {
   apiKey: string;
+  baseUrl?: string;
   preset: NovelAiPreset;
   prompt: string;
+  vibeReferences?: Array<{ encoding: string; informationExtracted: number; strength: number }>;
+  normalizeVibeStrengths?: boolean;
   signal?: AbortSignal;
 }): Promise<ImageGenerationApiResponse> {
-  const { apiKey, preset, prompt, signal } = params;
+  const { apiKey, baseUrl, preset, prompt, vibeReferences = [], normalizeVibeStrengths = true, signal } = params;
   throwIfAborted(signal);
 
   const { width, height } = getNovelAiResolution(preset.resolution);
 
-  const url = "https://image.novelai.net/ai/generate-image";
+  const url = `${normalizeNovelAiBaseUrl(baseUrl)}/ai/generate-image`;
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
@@ -549,6 +627,7 @@ async function generateNovelAiDirect(params: {
       cfg_rescale: 0,
       noise_schedule: normalizeNovelAiNoiseSchedule(preset.noiseSchedule),
       negative_prompt: preset.negativePrompt || "",
+      ...getNovelAiVibeParameters(normalizeNovelAiModel(preset.model), vibeReferences, normalizeVibeStrengths),
     },
   });
 
@@ -599,11 +678,14 @@ async function generateNovelAiDirect(params: {
 
 async function generateNovelAiViaServer(params: {
   apiKey: string;
+  baseUrl?: string;
   preset: NovelAiPreset;
   prompt: string;
+  vibeReferences?: Array<{ encoding: string; informationExtracted: number; strength: number }>;
+  normalizeVibeStrengths?: boolean;
   signal?: AbortSignal;
 }): Promise<ImageGenerationApiResponse> {
-  const { apiKey, preset, prompt, signal } = params;
+  const { apiKey, baseUrl, preset, prompt, vibeReferences = [], normalizeVibeStrengths = true, signal } = params;
   throwIfAborted(signal);
 
   const controller = new AbortController();
@@ -620,6 +702,7 @@ async function generateNovelAiViaServer(params: {
       body: JSON.stringify({
         provider: "novelai",
         apiKey,
+        baseUrl: normalizeNovelAiBaseUrl(baseUrl),
         model: normalizeNovelAiModel(preset.model),
         prompt,
         size: resolution.value,
@@ -631,6 +714,8 @@ async function generateNovelAiViaServer(params: {
         qualityToggle: preset.qualityToggle,
         smea: preset.smea,
         smeaDyn: preset.smeaDyn,
+        vibeReferences,
+        normalizeVibeStrengths,
       }),
     });
     throwIfAborted(signal);
@@ -690,14 +775,14 @@ async function generateNovelAiViaServer(params: {
   }
 }
 
-export async function fetchNovelAiModels(apiKey: string): Promise<string[]> {
+export async function fetchNovelAiModels(apiKey: string, baseUrl?: string): Promise<string[]> {
   const token = apiKey.trim();
   if (!token) throw new Error("请先填写 NovelAI API Token。");
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
-    const res = await fetch("https://image.novelai.net/user/data", {
+    const res = await fetch(`${normalizeNovelAiBaseUrl(baseUrl)}/user/data`, {
       method: "GET",
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
@@ -774,8 +859,8 @@ export async function generateImageFromConfiguredApi(params: {
     const fullPrompt = positiveParts.join(", ");
 
     const data = settings.requestMode === "direct"
-      ? await generateNovelAiDirect({ apiKey: naiApiKey, preset: activePreset, prompt: fullPrompt, signal: params.signal })
-      : await generateNovelAiViaServer({ apiKey: naiApiKey, preset: activePreset, prompt: fullPrompt, signal: params.signal });
+      ? await generateNovelAiDirect({ apiKey: naiApiKey, baseUrl: settings.novelai?.baseUrl, preset: activePreset, prompt: fullPrompt, vibeReferences: settings.novelai?.vibeReferences || [], normalizeVibeStrengths: settings.novelai?.normalizeVibeStrengths !== false, signal: params.signal })
+      : await generateNovelAiViaServer({ apiKey: naiApiKey, baseUrl: settings.novelai?.baseUrl, preset: activePreset, prompt: fullPrompt, vibeReferences: settings.novelai?.vibeReferences || [], normalizeVibeStrengths: settings.novelai?.normalizeVibeStrengths !== false, signal: params.signal });
 
     throwIfAborted(params.signal);
     const mimeType = data.mimeType || "image/png";

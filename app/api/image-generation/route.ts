@@ -18,6 +18,11 @@ export const maxDuration = 120;
 
 type ImageGenerationRequest = {
   provider?: "openai" | "novelai";
+  action?: "generate" | "encode-vibe";
+  image?: string;
+  informationExtracted?: number;
+  vibeReferences?: Array<{ encoding: string; informationExtracted: number; strength: number }>;
+  normalizeVibeStrengths?: boolean;
   apiKey?: string;
   baseUrl?: string;
   model?: string;
@@ -208,7 +213,9 @@ async function runNovelAiGeneration(input: ImageGenerationRequest): Promise<{ st
 
     const { width, height } = getNovelAiResolution(input.size);
 
-    const url = "https://image.novelai.net/ai/generate-image";
+    const baseUrl = (input.baseUrl || "https://image.novelai.net").trim().replace(/\\/+$/, "").replace(/\\/ai\\/(?:generate-image|encode-vibe)$/i, "");
+    if (!/^https?:\\/\\//i.test(baseUrl)) return { status: 400, body: { error: "NovelAI Base URL 必须是 http(s) 地址" } };
+    const url = `${baseUrl}/ai/generate-image`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -236,6 +243,22 @@ async function runNovelAiGeneration(input: ImageGenerationRequest): Promise<{ st
       noise_schedule: normalizeNovelAiNoiseSchedule(input.noiseSchedule),
       negative_prompt: input.negativePrompt || "",
     };
+    const vibes = Array.isArray(input.vibeReferences) ? input.vibeReferences : [];
+    if (vibes.length > 16) return { status: 400, body: { error: "NovelAI 单次最多使用 16 条 Vibe 参考" } };
+    if (vibes.length) {
+      if (/^nai-diffusion-5-full$/i.test(model)) return { status: 400, body: { error: "NovelAI V5 Full 不支持 Vibe Transfer" } };
+      if (vibes.some(v => !v || typeof v.encoding !== "string" || v.encoding.length < 160 || !Number.isFinite(v.strength) || v.strength < 0 || v.strength > 1 || !Number.isFinite(v.informationExtracted) || v.informationExtracted < 0 || v.informationExtracted > 1)) return { status: 400, body: { error: "Vibe 编码、强度或 Information Extracted 无效" } };
+      parameters.reference_strength_multiple = vibes.map(v => v.strength);
+      parameters.normalize_reference_strength_multiple = input.normalizeVibeStrengths !== false;
+      if (/nai-diffusion-3/i.test(model)) {
+        parameters.reference_image_multiple = vibes.map(v => v.encoding);
+        parameters.reference_information_extracted_multiple = vibes.map(v => v.informationExtracted);
+      } else if (/nai-diffusion-4/i.test(model)) {
+        parameters.reference_image_multiple_cached = vibes.map(v => ({ cache_secret_key: crypto.randomUUID(), data: v.encoding }));
+      } else {
+        return { status: 400, body: { error: "当前模型不支持 Vibe Transfer" } };
+      }
+    }
 
     const body = JSON.stringify({
       input: prompt,
@@ -291,7 +314,40 @@ async function runNovelAiGeneration(input: ImageGenerationRequest): Promise<{ st
   }
 }
 
+async function runNovelAiVibeEncoding(input: ImageGenerationRequest): Promise<{ status: number; body: Record<string, unknown> }> {
+  const apiKey = input.apiKey?.trim();
+  const image = input.image?.trim();
+  const model = input.model?.trim() || NOVELAI_DEFAULT_MODEL;
+  const informationExtracted = input.informationExtracted ?? 1;
+  if (!apiKey || !image) return { status: 400, body: { error: "缺少 NovelAI Token 或图片数据" } };
+  if (image.length > 24_000_000) return { status: 413, body: { error: "Vibe 图片数据过大" } };
+  if (!Number.isFinite(informationExtracted) || informationExtracted < 0.01 || informationExtracted > 1) return { status: 400, body: { error: "Information Extracted 必须在 0.01 到 1 之间" } };
+  const baseUrl = (input.baseUrl || "https://image.novelai.net").trim().replace(/\\/+$/, "").replace(/\\/ai\\/(?:generate-image|encode-vibe)$/i, "");
+  if (!/^https?:\\/\\//i.test(baseUrl)) return { status: 400, body: { error: "NovelAI Base URL 必须是 http(s) 地址" } };
+  try {
+    const response = await externalFetch(`${baseUrl}/ai/encode-vibe`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ image: image.replace(/^data:[^,]*,/, ""), information_extracted: informationExtracted, model }),
+    });
+    if (!response.ok) return { status: 502, body: { error: `NovelAI Vibe 编码失败 ${response.status}: ${(await response.text().catch(() => "")).slice(0, 400)}` } };
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let encoding = "";
+    const decoded = new TextDecoder().decode(bytes).trim();
+    if (decoded.startsWith("{") || decoded.startsWith('"')) {
+      try { const parsed = JSON.parse(decoded); const value = typeof parsed === "string" ? parsed : parsed.encoding || parsed.vibe || parsed.data || parsed.image || ""; if (typeof value === "string") encoding = value.replace(/^data:[^,]*,/, "").replace(/\\s+/g, ""); } catch {}
+    }
+    if (!encoding && /^[A-Za-z0-9+/=\\s]+$/.test(decoded) && decoded.length > 160 && decoded.length === bytes.length) encoding = decoded.replace(/\\s+/g, "");
+    if (!encoding) { let binary = ""; for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]); encoding = Buffer.from(binary, "binary").toString("base64"); }
+    if (encoding.length < 160) return { status: 502, body: { error: "NovelAI 返回的 Vibe 编码过短" } };
+    return { status: 200, body: { encoding, informationExtracted } };
+  } catch (error) {
+    return { status: 502, body: { error: error instanceof Error ? error.message : String(error) } };
+  }
+}
+
 async function runImageGeneration(input: ImageGenerationRequest): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (input.provider === "novelai" && input.action === "encode-vibe") return runNovelAiVibeEncoding(input);
   if (input.provider === "novelai") {
     return runNovelAiGeneration(input);
   }

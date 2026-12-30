@@ -930,8 +930,20 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
 
     const novelai: import("./settings-types").NovelAiSettings = {
         apiKey: typeof rawNai?.apiKey === "string" ? rawNai.apiKey : "",
+        baseUrl: typeof rawNai?.baseUrl === "string" ? rawNai.baseUrl : "",
         activePresetId,
         presets: naiPresets,
+        vibeReferences: Array.isArray(rawNai?.vibeReferences)
+            ? rawNai.vibeReferences.filter((item: any) => item && typeof item.encoding === "string" && item.encoding.length > 160).map((item: any, index: number) => ({
+                id: typeof item.id === "string" ? item.id : `nai_vibe_${Date.now()}_${index}`,
+                name: typeof item.name === "string" ? item.name : `Vibe ${index + 1}`,
+                model: typeof item.model === "string" ? item.model : naiPresets[0].model,
+                encoding: item.encoding.replace(/^data:[^,]*,/, "").replace(/\\s+/g, ""),
+                informationExtracted: Math.max(0, Math.min(1, Number(item.informationExtracted ?? 1))),
+                strength: Math.max(0, Math.min(1, Number(item.strength ?? 0.6))),
+            }))
+            : [],
+        normalizeVibeStrengths: rawNai?.normalizeVibeStrengths !== false,
     };
 
     return {
