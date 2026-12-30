@@ -131,6 +131,7 @@ export function ApiSettings() {
             provider: "Custom",
             apiKey: "",
             defaultModel: "",
+            usageTypes: ["chat"],
             enableNativeTools: true,
             enableImageRecognition: false,
             enableImageGeneration: false,
