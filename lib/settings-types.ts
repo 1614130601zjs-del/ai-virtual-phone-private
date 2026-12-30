@@ -171,6 +171,8 @@ export type ApiConfig = {
     apiKey: string;
     baseUrl?: string;
     defaultModel: string;
+    /** 同一渠道下允许启用的多个模型；defaultModel 保留为当前默认模型。 */
+    selectedModels?: string[];
     /** 语言模型用途；旧配置未设置时兼容为全部用途 */
     usageTypes?: Array<"chat" | "memorySummary" | "embedding" | "mascot" | "reasoningTranslate" | "qa" | "mixology">;
     enableNativeTools?: boolean;
