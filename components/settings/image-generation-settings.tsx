@@ -15,7 +15,7 @@ import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-
 import {
     fetchImageGenerationModels,
     fetchNovelAiModels,
-    parseNovelAiVibeImportFile,
+    parseNovelAiVibeImportBundleFile,
     filterLikelyImageModels,
     generateImageFromConfiguredApi,
 } from "@/lib/image-generation-service";
@@ -78,7 +78,6 @@ export function ImageGenerationSettings() {
     const [testPreviewUrl, setTestPreviewUrl] = useState<string | null>(null);
     const [pendingDeletePresetId, setPendingDeletePresetId] = useState<string | null>(null);
     const [naiLibraryTab, setNaiLibraryTab] = useState<"artist" | "vibe" | "preset">("artist");
-    const [selectedArtistStringId, setSelectedArtistStringId] = useState("nai_artist_legacy");
     const [naiBindingCharacterId, setNaiBindingCharacterId] = useState("");
     const [pendingDeleteOpenAiPresetId, setPendingDeleteOpenAiPresetId] = useState<string | null>(null);
     const openaiPresets = useMemo<OpenAiImagePreset[]>(() => (
@@ -174,30 +173,20 @@ export function ImageGenerationSettings() {
     // NovelAI 预设管理与状态
     const naiSettings = useMemo(() => {
         const nai = settings.novelai;
-        const presets = nai?.presets && nai.presets.length > 0 ? nai.presets : [DEFAULT_NOVELAI_PRESET];
+        const presets = nai?.presets && nai.presets.length ? nai.presets : [DEFAULT_NOVELAI_PRESET];
         const activePreset = presets.find(p => p.id === nai?.activePresetId) || presets[0];
-        const artistStrings = nai?.artistStrings?.length ? nai.artistStrings : [{
-            id: "nai_artist_legacy",
-            name: "默认画师串",
-            positivePrompt: activePreset.positivePrompt || "",
-            negativePrompt: activePreset.negativePrompt || "",
-        }];
+        const vibePool = nai?.vibePool || nai?.vibeReferences || [];
+        const vibeGroups = nai?.vibeGroups || [];
         const stylePresets = nai?.stylePresets?.length ? nai.stylePresets : [{
-            id: "nai_style_default",
-            name: "默认预设",
-            artistStringId: artistStrings[0].id,
-            vibeReferenceIds: (nai?.vibeReferences || []).map(item => item.id),
+            id: "nai_style_default", name: "默认预设", presetId: activePreset.id,
+            vibeGroupIds: [], vibePoolRefs: vibePool.map(item => ({ poolId: item.id })),
         }];
         const activeStylePreset = stylePresets.find(item => item.id === nai?.activeStylePresetId) || stylePresets[0];
         return {
-            apiKey: nai?.apiKey || "",
-            activePresetId: activePreset.id,
-            presets,
-            activePreset,
-            artistStrings,
-            stylePresets,
-            activeStylePresetId: activeStylePreset.id,
-            activeStylePreset,
+            apiKey: nai?.apiKey || "", activePresetId: activePreset.id, presets, activePreset,
+            resolution: nai?.resolution || activePreset.resolution || "832x1216",
+            vibePool, vibeGroups, stylePresets,
+            activeStylePresetId: activeStylePreset.id, activeStylePreset,
             characterStylePresetBindings: nai?.characterStylePresetBindings || {},
         };
     }, [settings.novelai]);
@@ -247,41 +236,17 @@ export function ImageGenerationSettings() {
         updateNovelAi({
             presets: nextPresets,
             activePresetId: nextActivePreset.id,
+            stylePresets: naiSettings.stylePresets.map(item => item.presetId === presetId ? { ...item, presetId: nextActivePreset.id } : item),
         });
     }, [naiSettings, updateNovelAi]);
-
-    const updateArtistString = useCallback((id: string, patch: Partial<import("@/lib/settings-types").NovelAiArtistString>) => {
-        updateNovelAi({ artistStrings: naiSettings.artistStrings.map(item => item.id === id ? { ...item, ...patch } : item) });
-    }, [naiSettings.artistStrings, updateNovelAi]);
-
-    const addArtistString = useCallback(() => {
-        const item = {
-            id: `nai_artist_${Date.now()}`,
-            name: "新画师串",
-            positivePrompt: "",
-            negativePrompt: "",
-        };
-        updateNovelAi({ artistStrings: [...naiSettings.artistStrings, item] });
-        setSelectedArtistStringId(item.id);
-        setNaiLibraryTab("artist");
-    }, [naiSettings.artistStrings, updateNovelAi]);
-
-    const deleteArtistString = useCallback((id: string) => {
-        if (naiSettings.artistStrings.length <= 1) return;
-        const nextArtists = naiSettings.artistStrings.filter(item => item.id !== id);
-        const fallbackId = nextArtists[0].id;
-        const stylePresets = naiSettings.stylePresets.map(item => item.artistStringId === id
-            ? { ...item, artistStringId: fallbackId } : item);
-        updateNovelAi({ artistStrings: nextArtists, stylePresets });
-        if (selectedArtistStringId === id) setSelectedArtistStringId(fallbackId);
-    }, [naiSettings, selectedArtistStringId, updateNovelAi]);
 
     const addStylePreset = useCallback(() => {
         const item = {
             id: `nai_style_${Date.now()}`,
             name: "新预设",
-            artistStringId: naiSettings.activeStylePreset.artistStringId || naiSettings.artistStrings[0]?.id || "",
-            vibeReferenceIds: [...(naiSettings.activeStylePreset.vibeReferenceIds || [])],
+            presetId: naiSettings.activePresetId,
+            vibeGroupIds: [...(naiSettings.activeStylePreset.vibeGroupIds || [])],
+            vibePoolRefs: [...(naiSettings.activeStylePreset.vibePoolRefs || [])],
         };
         updateNovelAi({
             stylePresets: [...naiSettings.stylePresets, item],
@@ -313,11 +278,7 @@ export function ImageGenerationSettings() {
         updateNovelAi({ characterStylePresetBindings: bindings });
     }, [naiSettings.characterStylePresetBindings, updateNovelAi]);
 
-    useEffect(() => {
-        if (!selectedArtistStringId || !naiSettings.artistStrings.some(item => item.id === selectedArtistStringId)) {
-            setSelectedArtistStringId(naiSettings.activeStylePreset.artistStringId || naiSettings.artistStrings[0]?.id || "");
-        }
-    }, [naiSettings.artistStrings, naiSettings.activeStylePreset.artistStringId, selectedArtistStringId]);
+
 
     useEffect(() => {
         if (!naiBindingCharacterId && characters.length) setNaiBindingCharacterId(characters[0].id);
@@ -380,24 +341,29 @@ export function ImageGenerationSettings() {
 
     const importVibeFile = async (file: File) => {
         try {
-            const imported = await parseNovelAiVibeImportFile(file, naiSettings.activePreset.model);
-            const current = settings.novelai?.vibeReferences || [];
-            const remaining = Math.max(0, 16 - current.length);
-            if (!remaining) throw new Error("最多保存 16 条 Vibe 参考，请先删除已有条目。");
-            const accepted = imported.slice(0, remaining);
-            updateNovelAi({ vibeReferences: [...current, ...accepted.map((item, index) => ({
-                id: "nai_vibe_" + Date.now() + "_" + index,
-                name: item.name || file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe",
-                model: naiSettings.activePreset.model,
-                encoding: item.encoding,
-                informationExtracted: item.informationExtracted,
-                strength: item.strength,
-            }))] });
-            const skipped = imported.length - accepted.length;
-            setNaiTokenStatus({
-                success: true,
-                message: "已从 " + file.name + " 导入 " + accepted.length + " 条 Vibe" + (skipped ? "，另有 " + skipped + " 条因达到 16 条上限未导入" : "") + "。",
-            });
+            const imported = await parseNovelAiVibeImportBundleFile(file, naiSettings.activePreset.model);
+            const pool = [...naiSettings.vibePool];
+            const findOrCreate = (item: { name: string; encoding: string; informationExtracted: number; strength: number }) => {
+                const existing = pool.find(entry => entry.encoding === item.encoding);
+                if (existing) return existing.id;
+                const id = `nai_vibe_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                pool.push({ id, name: item.name || "导入的 Vibe", model: naiSettings.activePreset.model,
+                    encoding: item.encoding, informationExtracted: item.informationExtracted, strength: item.strength });
+                return id;
+            };
+            const groups = [...naiSettings.vibeGroups];
+            for (const group of imported.groups) {
+                groups.push({
+                    id: `nai_vibe_group_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    name: group.name || file.name.replace(/\\.[^.]+$/, "") || "导入的 Vibe 组",
+                    refs: group.entries.map(item => ({ poolId: findOrCreate(item), strength: item.strength, informationExtracted: item.informationExtracted })),
+                });
+            }
+            imported.singles.forEach(findOrCreate);
+            const total = imported.singles.length + imported.groups.reduce((sum, group) => sum + group.entries.length, 0);
+            if (!total) throw new Error("文件中没有可导入的 Vibe。");
+            updateNovelAi({ vibePool: pool, vibeGroups: groups });
+            setNaiTokenStatus({ success: true, message: `已导入 ${imported.singles.length} 条独立 Vibe、${imported.groups.length} 个分组（共 ${total} 条编码）；原分组结构已保留。` });
         } catch (error) {
             setNaiTokenStatus({ success: false, message: error instanceof Error ? error.message : String(error) });
         }
@@ -440,10 +406,10 @@ export function ImageGenerationSettings() {
             });
             const result = await response.json() as { encoding?: string; error?: string; informationExtracted?: number };
             if (!response.ok || !result.encoding) throw new Error(result.error || "Vibe 编码失败");
-            const current = settings.novelai?.vibeReferences || [];
-            if (current.length >= 16) throw new Error("最多保存 16 条 Vibe 参考。");
-            updateNovelAi({ vibeReferences: [...current, {
-                id: `nai_vibe_${Date.now()}`, name: file.name.replace(/\.[^.]+$/, "") || "图片 Vibe",
+            const current = naiSettings.vibePool;
+            if (current.length >= 64) throw new Error("Vibe 池最多保存 64 条，请先清理不再使用的条目。");
+            updateNovelAi({ vibePool: [...current, {
+                id: `nai_vibe_${Date.now()}`, name: file.name.replace(/\\.[^.]+$/, "") || "图片 Vibe",
                 model: naiSettings.activePreset.model, encoding: result.encoding,
                 informationExtracted: result.informationExtracted ?? 1, strength: 0.6,
             }] });
@@ -599,37 +565,26 @@ export function ImageGenerationSettings() {
                             {naiLibraryTab === "artist" && (
                                 <div className="flex flex-col gap-3 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
                                     <div className="flex items-center justify-between gap-2">
-                                        <label className="menu-label text-sm font-semibold">画师串库</label>
-                                        <button type="button" onClick={addArtistString} className="ui-btn ui-btn-soft-action min-h-10 !px-3 text-xs"><Plus size={14} />新增画师串</button>
+                                        <label className="menu-label text-sm font-semibold">画师串与完整生图参数</label>
+                                        <span className="menu-desc">当前编辑：{naiSettings.activePreset.name}</span>
                                     </div>
-                                    <Select value={selectedArtistStringId} onChange={event => setSelectedArtistStringId(event.target.value)}>
-                                        {naiSettings.artistStrings.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                                    </Select>
-                                    {(() => {
-                                        const artist = naiSettings.artistStrings.find(item => item.id === selectedArtistStringId) || naiSettings.artistStrings[0];
-                                        if (!artist) return <span className="menu-desc">还没有画师串。</span>;
-                                        return (
-                                            <>
-                                                <div className="flex items-center gap-2">
-                                                    <Input value={artist.name} onChange={event => updateArtistString(artist.id, { name: event.target.value })} placeholder="画师串名称" />
-                                                    {naiSettings.artistStrings.length > 1 && <button type="button" className="ui-link-btn" data-variant="danger" aria-label="删除画师串" onClick={() => deleteArtistString(artist.id)}><Trash2 size={17} /></button>}
-                                                </div>
-                                                <label className="menu-desc">正向画师串 / 质量词</label>
-                                                <Textarea value={artist.positivePrompt} onChange={event => updateArtistString(artist.id, { positivePrompt: event.target.value })} placeholder="masterpiece, best quality, artist:..." rows={4} />
-                                                <label className="menu-desc">负面提示词</label>
-                                                <Textarea value={artist.negativePrompt} onChange={event => updateArtistString(artist.id, { negativePrompt: event.target.value })} placeholder="lowres, bad anatomy, bad hands..." rows={4} />
-                                            </>
-                                        );
-                                    })()}
+                                    <label className="menu-desc">正向画师串 / 质量词</label>
+                                    <Textarea value={naiSettings.activePreset.positivePrompt} onChange={event => updateActivePreset({ positivePrompt: event.target.value })} placeholder="masterpiece, best quality, artist:..." rows={4} />
+                                    <label className="menu-desc">负面提示词</label>
+                                    <Textarea value={naiSettings.activePreset.negativePrompt} onChange={event => updateActivePreset({ negativePrompt: event.target.value })} placeholder="lowres, bad anatomy, bad hands..." rows={4} />
+                                    <span className="menu-desc opacity-70">模型、步数、CFG、采样器、调度器、质量词开关和 SMEA 也保存在这条画师串预设中；只有画面尺寸是全局共享设置。</span>
                                 </div>
                             )}
 
                             {naiLibraryTab === "vibe" && (
-                                <div className="flex flex-col gap-2 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
-                                    <label className="menu-label text-sm font-semibold">Vibe Transfer</label>
+                                <div className="flex flex-col gap-3 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <label className="menu-label text-sm font-semibold">Vibe 池与分组</label>
+                                        <span className="menu-desc">{naiSettings.vibePool.length} 条 · {naiSettings.vibeGroups.length} 组</span>
+                                    </div>
                                     <div className="flex flex-wrap gap-2">
                                         <label className="ui-btn ui-btn-soft-action min-h-10 cursor-pointer">
-                                            <Upload size={15} />导入 Vibe
+                                            <Upload size={15} />导入 Vibe / Vibe 组
                                             <input type="file" accept=".naiv4vibe,.naiv4vibeBundle,.json,.json5,.txt,.zip,application/json,text/plain,application/zip" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void importVibeFile(file); event.currentTarget.value = ""; }} />
                                         </label>
                                         <label className="ui-btn ui-btn-soft-action min-h-10 cursor-pointer">
@@ -641,29 +596,46 @@ export function ImageGenerationSettings() {
                                         <input type="checkbox" checked={settings.novelai?.normalizeVibeStrengths !== false} onChange={event => updateNovelAi({ normalizeVibeStrengths: event.target.checked })} />
                                         归一化 Vibe 强度
                                     </label>
-                                    {(settings.novelai?.vibeReferences || []).map(vibe => (
-                                        <div key={vibe.id} className="flex flex-col gap-2 rounded-lg border border-[var(--c-card-border)] p-3">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <Input value={vibe.name} onChange={event => updateNovelAi({ vibeReferences: (settings.novelai?.vibeReferences || []).map(item => item.id === vibe.id ? { ...item, name: event.target.value } : item) })} />
-                                                <button type="button" className="ui-link-btn" data-variant="danger" aria-label="删除 Vibe" onClick={() => {
-                                                    updateNovelAi({
-                                                        vibeReferences: (settings.novelai?.vibeReferences || []).filter(item => item.id !== vibe.id),
-                                                        stylePresets: naiSettings.stylePresets.map(preset => ({ ...preset, vibeReferenceIds: preset.vibeReferenceIds.filter(id => id !== vibe.id) })),
-                                                    });
-                                                }}><Trash2 size={17} /></button>
+                                    <div className="flex flex-col gap-2">
+                                        <label className="menu-desc font-semibold">独立 Vibe 池（可直接被预设引用）</label>
+                                        {naiSettings.vibePool.length ? naiSettings.vibePool.map(vibe => (
+                                            <div key={vibe.id} className="flex flex-col gap-2 rounded-lg border border-[var(--c-card-border)] p-3">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <Input value={vibe.name} onChange={event => updateNovelAi({ vibePool: naiSettings.vibePool.map(item => item.id === vibe.id ? { ...item, name: event.target.value } : item) })} />
+                                                    <button type="button" className="ui-link-btn" data-variant="danger" aria-label="删除 Vibe" onClick={() => updateNovelAi({
+                                                        vibePool: naiSettings.vibePool.filter(item => item.id !== vibe.id),
+                                                        vibeGroups: naiSettings.vibeGroups.map(group => ({ ...group, refs: group.refs.filter(ref => ref.poolId !== vibe.id) })),
+                                                        stylePresets: naiSettings.stylePresets.map(preset => ({ ...preset, vibePoolRefs: preset.vibePoolRefs.filter(ref => ref.poolId !== vibe.id) })),
+                                                    })}><Trash2 size={17} /></button>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-3">
+                                                    <label className="flex flex-col gap-1 menu-desc">Strength: {vibe.strength.toFixed(2)}
+                                                        <input type="range" min="0" max="1" step="0.01" value={vibe.strength} onChange={event => updateNovelAi({ vibePool: naiSettings.vibePool.map(item => item.id === vibe.id ? { ...item, strength: Number(event.target.value) } : item) })} />
+                                                    </label>
+                                                    <label className="flex flex-col gap-1 menu-desc">Information Extracted: {vibe.informationExtracted.toFixed(2)}
+                                                        <input type="range" min="0" max="1" step="0.01" value={vibe.informationExtracted} onChange={event => updateNovelAi({ vibePool: naiSettings.vibePool.map(item => item.id === vibe.id ? { ...item, informationExtracted: Number(event.target.value) } : item) })} />
+                                                    </label>
+                                                </div>
+                                                <span className="menu-desc opacity-70">编码模型：{vibe.model} · {vibe.encoding.length.toLocaleString()} 字符</span>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-3">
-                                                <label className="flex flex-col gap-1 menu-desc">Strength: {vibe.strength.toFixed(2)}
-                                                    <input type="range" min="0" max="1" step="0.01" value={vibe.strength} onChange={event => updateNovelAi({ vibeReferences: (settings.novelai?.vibeReferences || []).map(item => item.id === vibe.id ? { ...item, strength: Number(event.target.value) } : item) })} />
-                                                </label>
-                                                <label className="flex flex-col gap-1 menu-desc">Information Extracted: {vibe.informationExtracted.toFixed(2)}
-                                                    <input type="range" min="0" max="1" step="0.01" value={vibe.informationExtracted} onChange={event => updateNovelAi({ vibeReferences: (settings.novelai?.vibeReferences || []).map(item => item.id === vibe.id ? { ...item, informationExtracted: Number(event.target.value) } : item) })} />
-                                                </label>
+                                        )) : <span className="menu-desc">池里还没有独立 Vibe。导入单条文件或编码图片即可添加。</span>}
+                                    </div>
+                                    <div className="flex flex-col gap-2 border-t border-[var(--c-card-border)] pt-3">
+                                        <label className="menu-desc font-semibold">保留原始结构的 Vibe 组</label>
+                                        {naiSettings.vibeGroups.length ? naiSettings.vibeGroups.map(group => (
+                                            <div key={group.id} className="flex items-center gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2">
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="text-sm font-medium truncate">{group.name}</div>
+                                                    <div className="menu-desc">{group.refs.length} 条引用 · 组内参数独立保留</div>
+                                                </div>
+                                                <button type="button" className="ui-link-btn" data-variant="danger" aria-label="删除 Vibe 组" onClick={() => updateNovelAi({
+                                                    vibeGroups: naiSettings.vibeGroups.filter(item => item.id !== group.id),
+                                                    stylePresets: naiSettings.stylePresets.map(preset => ({ ...preset, vibeGroupIds: preset.vibeGroupIds.filter(id => id !== group.id) })),
+                                                })}><Trash2 size={17} /></button>
                                             </div>
-                                            <span className="menu-desc opacity-70">编码模型：{vibe.model} · {vibe.encoding.length.toLocaleString()} 字符</span>
-                                        </div>
-                                    ))}
-                                    <span className="menu-desc opacity-70">V3 使用 reference_image_multiple；V4/V4.5 使用 reference_image_multiple_cached。普通预览图不会被当作编码发送。</span>
+                                        )) : <span className="menu-desc">导入包含分组结构的文件后，原分组会显示在这里。</span>}
+                                    </div>
+                                    <span className="menu-desc opacity-70">组成员只引用池内编码，不重复保存编码数据；V3/V4/V4.5 按各自接口格式发送。</span>
                                 </div>
                             )}
 
@@ -672,45 +644,49 @@ export function ImageGenerationSettings() {
                                     <div className="flex items-center justify-between gap-2">
                                         <label className="menu-label text-sm font-semibold">画师串 + Vibe 组合预设</label>
                                         <div className="flex gap-2">
-                                            <button type="button" onClick={addStylePreset} className="ui-btn ui-btn-soft-action min-h-10 !px-3 text-xs"><Plus size={14} />新建</button>
-                                            {naiSettings.stylePresets.length > 1 && <button type="button" onClick={deleteStylePreset} className="ui-btn ui-btn-danger min-h-10 !px-3 text-xs"><Trash2 size={14} />删除</button>}
+                                            <button type="button" onClick={addStylePreset} className="ui-btn ui-btn-soft-action min-h-10 !px-3 text-xs"><Plus size={14} />新建组合</button>
+                                            {naiSettings.stylePresets.length > 1 && <button type="button" onClick={deleteStylePreset} className="ui-btn ui-btn-danger min-h-10 !px-3 text-xs"><Trash2 size={14} />删除组合</button>}
                                         </div>
                                     </div>
                                     <Select value={naiSettings.activeStylePresetId} onChange={event => updateNovelAi({ activeStylePresetId: event.target.value })}>
                                         {naiSettings.stylePresets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                                     </Select>
-                                    <Input value={naiSettings.activeStylePreset.name} onChange={event => updateStylePreset({ name: event.target.value })} placeholder="预设名称" />
-                                    <label className="menu-desc">绑定画师串</label>
-                                    <Select value={naiSettings.activeStylePreset.artistStringId} onChange={event => updateStylePreset({ artistStringId: event.target.value })}>
-                                        {naiSettings.artistStrings.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                                    <Input value={naiSettings.activeStylePreset.name} onChange={event => updateStylePreset({ name: event.target.value })} placeholder="组合预设名称" />
+                                    <label className="menu-desc">绑定完整画师串 / 生图参数</label>
+                                    <Select value={naiSettings.activeStylePreset.presetId} onChange={event => updateStylePreset({ presetId: event.target.value })}>
+                                        {naiSettings.presets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                                     </Select>
-                                    <label className="menu-desc">绑定 Vibe（可多选）</label>
-                                    {(settings.novelai?.vibeReferences || []).length ? (settings.novelai?.vibeReferences || []).map(vibe => (
+                                    <label className="menu-desc">引用 Vibe 组（保留组内成员关系）</label>
+                                    {naiSettings.vibeGroups.length ? naiSettings.vibeGroups.map(group => (
+                                        <label key={group.id} className="flex items-center gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2 text-sm">
+                                            <input type="checkbox" checked={naiSettings.activeStylePreset.vibeGroupIds.includes(group.id)}
+                                                onChange={event => updateStylePreset({ vibeGroupIds: event.target.checked ? [...naiSettings.activeStylePreset.vibeGroupIds, group.id] : naiSettings.activeStylePreset.vibeGroupIds.filter(id => id !== group.id) })} />
+                                            <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                                            <span className="menu-desc">{group.refs.length} 条</span>
+                                        </label>
+                                    )) : <span className="menu-desc">目前没有 Vibe 组。</span>}
+                                    <label className="menu-desc pt-2">直接引用 Vibe 池中的单条编码</label>
+                                    {naiSettings.vibePool.length ? naiSettings.vibePool.map(vibe => (
                                         <label key={vibe.id} className="flex items-center gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2 text-sm">
-                                            <input type="checkbox" checked={naiSettings.activeStylePreset.vibeReferenceIds.includes(vibe.id)}
-                                                onChange={event => updateStylePreset({
-                                                    vibeReferenceIds: event.target.checked
-                                                        ? [...naiSettings.activeStylePreset.vibeReferenceIds, vibe.id]
-                                                        : naiSettings.activeStylePreset.vibeReferenceIds.filter(id => id !== vibe.id),
-                                                })} />
+                                            <input type="checkbox" checked={naiSettings.activeStylePreset.vibePoolRefs.some(ref => ref.poolId === vibe.id)}
+                                                onChange={event => updateStylePreset({ vibePoolRefs: event.target.checked ? [...naiSettings.activeStylePreset.vibePoolRefs, { poolId: vibe.id }] : naiSettings.activeStylePreset.vibePoolRefs.filter(ref => ref.poolId !== vibe.id) })} />
                                             <span className="min-w-0 flex-1 truncate">{vibe.name}</span>
                                             <span className="menu-desc">S {vibe.strength.toFixed(2)}</span>
                                         </label>
-                                    )) : <span className="menu-desc">先在 Vibe 页导入或编码参考图。</span>}
+                                    )) : <span className="menu-desc">先在 Vibe 池导入或编码单条 Vibe。</span>}
                                     <div className="border-t border-[var(--c-card-border)] pt-3 flex flex-col gap-2">
-                                        <label className="menu-label text-sm font-semibold">按角色绑定预设</label>
+                                        <label className="menu-label text-sm font-semibold">按角色绑定组合预设</label>
                                         <Select value={naiBindingCharacterId} onChange={event => setNaiBindingCharacterId(event.target.value)}>
                                             <option value="">选择角色</option>
                                             {characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}
                                         </Select>
                                         {naiBindingCharacterId && (
-                                            <Select value={naiSettings.characterStylePresetBindings[naiBindingCharacterId] || ""}
-                                                onChange={event => bindStylePresetToCharacter(naiBindingCharacterId, event.target.value)}>
-                                                <option value="">跟随通用预设</option>
+                                            <Select value={naiSettings.characterStylePresetBindings[naiBindingCharacterId] || ""} onChange={event => bindStylePresetToCharacter(naiBindingCharacterId, event.target.value)}>
+                                                <option value="">跟随通用组合</option>
                                                 {naiSettings.stylePresets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                                             </Select>
                                         )}
-                                        <span className="menu-desc">角色绑定优先于通用预设；未绑定的角色继续使用当前通用预设。</span>
+                                        <span className="menu-desc">角色绑定优先于通用组合；未绑定角色继续使用当前通用组合。</span>
                                     </div>
                                 </div>
                             )}
@@ -719,7 +695,7 @@ export function ImageGenerationSettings() {
                         {/* 预设管理栏 */}
                         <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
                             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <label className="menu-label text-sm font-semibold">基础生图参数方案</label>
+                                <label className="menu-label text-sm font-semibold">画师串与生图参数</label>
                                 <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                                     <button
                                         type="button"
@@ -815,8 +791,8 @@ export function ImageGenerationSettings() {
                         <div className="flex flex-col gap-1">
                             <label className="menu-desc ml-1">分辨率 (Resolution)</label>
                             <Select
-                                value={naiSettings.activePreset.resolution}
-                                onChange={(event) => updateActivePreset({ resolution: event.target.value })}
+                                value={naiSettings.resolution}
+                                onChange={(event) => updateNovelAi({ resolution: event.target.value })}
                             >
                                 {NOVELAI_RESOLUTION_OPTIONS.map(opt => (
                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -880,7 +856,7 @@ export function ImageGenerationSettings() {
                         </div>
 
                         <div className="rounded-lg border border-[var(--c-card-border)] p-3">
-                            <span className="menu-desc">画师串与负面提示词已独立放入「画师串」库；此处只保留模型、分辨率与采样参数。</span>
+                            <span className="menu-desc">模型、采样器、调度器、步数、CFG、正负提示词及质量选项都归属于当前画师串；只有画面尺寸为全局共享。</span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 pt-1">
