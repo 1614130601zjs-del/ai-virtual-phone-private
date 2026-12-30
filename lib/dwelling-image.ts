@@ -16,7 +16,10 @@ export type DwellingImageAvailability = {
 
 export function getDwellingImageAvailability(): DwellingImageAvailability {
     const s = loadImageGenerationSettings();
-    const configured = Boolean(s.enabled && s.apiKey.trim() && s.baseUrl.trim() && s.model.trim());
+    const providerConfigured = s.provider === "novelai"
+        ? Boolean(s.novelai?.apiKey?.trim() && s.novelai?.presets?.length)
+        : Boolean(s.apiKey.trim() && s.baseUrl.trim() && s.model.trim());
+    const configured = Boolean(s.enabled && providerConfigured);
     const dwellingEnabled = loadDwellingImageEnabled();
     return { configured, dwellingEnabled, available: configured && dwellingEnabled };
 }
