@@ -1957,7 +1957,9 @@ export async function buildChatPromptMessages(
         ? sessionIdentityIds.map(id => boundUserIdentities.find(identity => identity.id === id)).filter((identity): identity is NonNullable<typeof identity> => Boolean(identity))
         : boundUserIdentities;
     const userIdentity = userIdentities.find(identity => identity.id === session.activeUserIdentityId) ?? userIdentities[0] ?? null;
-    const userMacroName = joinUserIdentityNames(userIdentities);
+    // 单聊只向角色暴露当前正在使用的 User 身份，其他小号保持未知；群聊仍保留多身份上下文。
+    const promptUserIdentities = session.isGroup ? userIdentities : (userIdentity ? [userIdentity] : []);
+    const userMacroName = joinUserIdentityNames(promptUserIdentities);
     const attachedImages = config.enableImageRecognition === true ? options?.attachedImages : undefined;
     const historyForPrompt: ChatMessage[] = attachedImages?.length
         ? [
@@ -2056,7 +2058,7 @@ export async function buildChatPromptMessages(
         worldBooks,
         regexes,
         userIdentity,
-        userIdentities,
+        userIdentities: promptUserIdentities,
         appId: resolvedAppId,
         appTags: effectiveAppTags,
         initialStateValues: getLatestCharacterStateValues(character.id),
