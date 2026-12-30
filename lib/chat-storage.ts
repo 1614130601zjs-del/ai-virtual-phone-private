@@ -53,6 +53,10 @@ export type ChatSession = {
     avatarOverrides?: Record<string, string>;
     videoBackground?: string;
     voiceBackground?: string;
+    /** 单聊/群聊当前会话可使用的 User 身份；为空时沿用原绑定身份。 */
+    userIdentityIds?: string[];
+    /** 当前发言的 User 身份。 */
+    activeUserIdentityId?: string;
     /** 角色拉黑当前用户；仅作用于该角色的单聊会话。 */
     isBlacklisted?: boolean;
     blacklistReason?: string;
