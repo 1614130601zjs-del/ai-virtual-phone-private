@@ -290,6 +290,8 @@ export type NovelAiStylePreset = {
 
 export type NovelAiSettings = {
     apiKey: string;
+    /** NAI 官方 Token 或第三方接口凭证的接入方式。 */
+    connectionMode?: "official" | "thirdParty";
     /** 留空使用官方地址；填写时按第三方 NAI 兼容接口处理。 */
     baseUrl?: string;
     activePresetId: string;
