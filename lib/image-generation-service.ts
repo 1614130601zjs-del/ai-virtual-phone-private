@@ -658,33 +658,46 @@ function collectNovelAiVibeCandidates(raw: any, fileName: string): Array<{ name:
   return output;
 }
 
-export function parseNovelAiVibeImports(raw: unknown, model: string, fileName = "导入的 Vibe"): NovelAiVibeImport[] {
+export type NovelAiVibeImportGroup = { name: string; entries: NovelAiVibeImport[] };
+export type NovelAiVibeImportBatch = { singles: NovelAiVibeImport[]; groups: NovelAiVibeImportGroup[] };
+
+export function parseNovelAiVibeImportBatch(raw: unknown, model: string, fileName = "导入的 Vibe"): NovelAiVibeImportBatch {
   const candidates = collectNovelAiVibeCandidates(raw, fileName);
-  const output: NovelAiVibeImport[] = [];
+  const output: NovelAiVibeImportBatch = { singles: [], groups: [] };
   const seen = new Set<string>();
+  const parseItem = (item: any, fallbackName: string): NovelAiVibeImport | null => {
+    const source = item?.raw ? { ...item.raw, image: item.image || item.raw.image || "" } : item;
+    const parsed = parseNovelAiVibeEntry(source, model);
+    if (!parsed || seen.has(parsed.encoding)) return null;
+    seen.add(parsed.encoding);
+    return {
+      name: String(item?.name || item?.title || item?.label || item?.filename || fallbackName).trim(),
+      ...parsed,
+      informationExtracted: Math.max(0, Math.min(1, Number(item?.informationExtracted ?? item?.information_extracted ?? parsed.informationExtracted))),
+      strength: Math.max(0, Math.min(1, Number(item?.strength ?? parsed.strength))),
+    };
+  };
   for (const candidate of candidates) {
     const name = candidate.name || fileName;
-    const entries = candidate.entries || [candidate.raw];
-    for (const [index, item] of entries.entries()) {
-      const source = item?.raw ? { ...item.raw, image: item.image || item.raw.image || "" } : item;
-      const parsed = parseNovelAiVibeEntry(source, model);
-      if (!parsed || seen.has(parsed.encoding)) continue;
-      seen.add(parsed.encoding);
-      output.push({
-        name: String(item?.name || item?.title || item?.label || item?.filename || candidate.raw?.name || candidate.raw?.title
-          || (entries.length > 1 ? name + " " + (index + 1) : name)).trim(),
-        ...parsed,
-        informationExtracted: Math.max(0, Math.min(1, Number(item?.informationExtracted ?? item?.information_extracted ?? parsed.informationExtracted))),
-        strength: Math.max(0, Math.min(1, Number(item?.strength ?? parsed.strength))),
-      });
+    if (candidate.entries?.length) {
+      const entries = candidate.entries.map((item, index) => parseItem(item, name + " " + (index + 1))).filter((item): item is NovelAiVibeImport => Boolean(item));
+      if (entries.length) output.groups.push({ name, entries });
+    } else {
+      const item = parseItem(candidate.raw, name);
+      if (item) output.singles.push(item);
     }
   }
   return output;
 }
 
-export async function parseNovelAiVibeImportFile(file: File, model: string): Promise<NovelAiVibeImport[]> {
+export function parseNovelAiVibeImports(raw: unknown, model: string, fileName = "导入的 Vibe"): NovelAiVibeImport[] {
+  const batch = parseNovelAiVibeImportBatch(raw, model, fileName);
+  return [...batch.singles, ...batch.groups.flatMap(group => group.entries)];
+}
+
+export async function parseNovelAiVibeImportBundleFile(file: File, model: string): Promise<NovelAiVibeImportBatch> {
   const parseText = (text: string): any => {
-    const trimmed = text.replace(/^\uFEFF/, "").trim();
+    const trimmed = text.replace(/^\\uFEFF/, "").trim();
     if (!trimmed) return null;
     try { return JSON.parse(trimmed); } catch {
       try { return JSON.parse(jsonrepair(trimmed)); } catch { return null; }
@@ -693,35 +706,48 @@ export async function parseNovelAiVibeImportFile(file: File, model: string): Pro
   const directText = await file.text().catch(() => "");
   const direct = parseText(directText);
   if (direct != null) {
-    const parsed = parseNovelAiVibeImports(direct, model, file.name);
-    if (parsed.length) return parsed;
+    const parsed = parseNovelAiVibeImportBatch(direct, model, file.name);
+    if (parsed.singles.length || parsed.groups.length) return parsed;
   }
-  const readArchive = async (blob: Blob, depth = 0): Promise<any[]> => {
+  const readArchive = async (blob: Blob, depth = 0): Promise<Array<{ name: string; value: any }>> => {
     if (depth > 3) return [];
     let zip: JSZip;
     try { zip = await JSZip.loadAsync(blob); } catch { return []; }
-    const results: any[] = [];
-    const files = Object.values(zip.files).filter(entry => !entry.dir
-      && /\.(?:json|json5|txt|zip|naiv4vibe|naiv4vibebundle)$/i.test(entry.name));
-    for (const entry of files) {
+    const results: Array<{ name: string; value: any }> = [];
+    const entries = Object.values(zip.files).filter(entry => !entry.dir && /\\.(?:json|json5|txt|zip|naiv4vibe|naiv4vibebundle)$/i.test(entry.name));
+    for (const entry of entries) {
       const content = await entry.async("uint8array");
-      const text = new TextDecoder().decode(content);
-      const parsed = parseText(text);
-      if (parsed != null) results.push(parsed);
-      else if (/\.(?:naiv4vibebundle|zip)$/i.test(entry.name)) {
+      const parsed = parseText(new TextDecoder().decode(content));
+      if (parsed != null) results.push({ name: entry.name, value: parsed });
+      else if (/\\.(?:naiv4vibebundle|zip)$/i.test(entry.name)) {
         results.push(...await readArchive(new Blob([content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer]), depth + 1));
       }
     }
     return results;
   };
   const archived = await readArchive(file);
-  const results = archived.flatMap((item, index) => parseNovelAiVibeImports(item, model, file.name + " " + (index + 1)));
-  if (results.length) return results;
-  const plain = directText.trim().replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
-  if (plain.length > 160 && /^[A-Za-z0-9+/=_-]+$/.test(plain)) {
-    return [{ name: file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe", encoding: plain.replace(/-/g, "+").replace(/_/g, "/"), informationExtracted: 1, strength: 0.6 }];
+  const combined: NovelAiVibeImportBatch = { singles: [], groups: [] };
+  const seen = new Set<string>();
+  for (const item of archived) {
+    const batch = parseNovelAiVibeImportBatch(item.value, model, item.name || file.name);
+    for (const single of batch.singles) if (!seen.has(single.encoding)) { seen.add(single.encoding); combined.singles.push(single); }
+    for (const group of batch.groups) {
+      const entries = group.entries.filter(entry => !seen.has(entry.encoding));
+      entries.forEach(entry => seen.add(entry.encoding));
+      if (entries.length) combined.groups.push({ ...group, entries });
+    }
   }
-  throw new Error("没有识别到可用的 Vibe 编码。支持 .naiv4vibe、.naiv4vibeBundle、JSON/JSON5/TXT、拾帧 Vibe 分组导出及包含这些文件的 ZIP；普通预览图不能代替编码。");
+  if (combined.singles.length || combined.groups.length) return combined;
+  const plain = directText.trim().replace(/^data:[^,]*,/, "").replace(/\\s+/g, "");
+  if (plain.length > 160 && /^[A-Za-z0-9+/=_-]+$/.test(plain)) {
+    return { singles: [{ name: file.name.replace(/\\.[^.]+$/, "") || "导入的 Vibe", encoding: plain.replace(/-/g, "+").replace(/_/g, "/"), informationExtracted: 1, strength: 0.6 }], groups: [] };
+  }
+  throw new Error("没有识别到可用的 Vibe 编码。支持 .naiv4vibe、.naiv4vibeBundle、JSON/JSON5/TXT、拾帧 Vibe 分组导出及包含这些文件的 ZIP；分组会原样保留。");
+}
+
+export async function parseNovelAiVibeImportFile(file: File, model: string): Promise<NovelAiVibeImport[]> {
+  const batch = await parseNovelAiVibeImportBundleFile(file, model);
+  return [...batch.singles, ...batch.groups.flatMap(group => group.entries)];
 }
 
 export async function parseNovelAiVibeImport(raw: unknown, model: string): Promise<{ encoding: string; informationExtracted: number; strength: number } | null> {
@@ -993,36 +1019,52 @@ export async function generateImageFromConfiguredApi(params: {
     const naiApiKey = settings.novelai?.apiKey?.trim();
     if (!naiApiKey) return null;
 
-    const presets = settings.novelai?.presets && settings.novelai.presets.length > 0
-      ? settings.novelai.presets
-      : [DEFAULT_NOVELAI_PRESET];
-    const activePreset = presets.find(p => p.id === settings.novelai?.activePresetId) || presets[0];
-
     const nai = settings.novelai;
+    const presets = nai?.presets && nai.presets.length > 0 ? nai.presets : [DEFAULT_NOVELAI_PRESET];
+    const fallbackPreset = presets.find(p => p.id === nai?.activePresetId) || presets[0];
     const stylePresets = nai?.stylePresets || [];
     const characterStylePresetId = params.characterId ? nai?.characterStylePresetBindings?.[params.characterId] : undefined;
     const stylePreset = stylePresets.find(item => item.id === characterStylePresetId)
       || stylePresets.find(item => item.id === nai?.activeStylePresetId)
       || stylePresets[0];
-    const artistString = nai?.artistStrings?.find(item => item.id === stylePreset?.artistStringId);
-    const legacyArtist = !nai?.artistStrings?.length ? {
-      positivePrompt: activePreset.positivePrompt || "",
-      negativePrompt: activePreset.negativePrompt || "",
-    } : null;
+    const activePreset = presets.find(preset => preset.id === stylePreset?.presetId) || fallbackPreset;
     const positiveParts: string[] = [];
-    const artistPrompt = artistString?.positivePrompt ?? legacyArtist?.positivePrompt ?? "";
-    if (artistPrompt.trim()) positiveParts.push(artistPrompt.trim());
+    if (activePreset.positivePrompt?.trim()) positiveParts.push(activePreset.positivePrompt.trim());
     if (description) positiveParts.push(description);
     const fullPrompt = positiveParts.join(", ");
+    // Canvas dimensions are shared; all other NAI parameters follow the character's artist preset.
     const activeGenerationPreset = {
       ...activePreset,
-      negativePrompt: artistString?.negativePrompt ?? legacyArtist?.negativePrompt ?? activePreset.negativePrompt,
+      resolution: nai?.resolution || fallbackPreset.resolution || activePreset.resolution || "832x1216",
     };
-    const allVibeReferences = nai?.vibeReferences || [];
-    const selectedVibeIds = stylePreset?.vibeReferenceIds;
-    const vibeReferences = stylePreset
-      ? allVibeReferences.filter(item => selectedVibeIds?.includes(item.id))
-      : allVibeReferences;
+    const vibePool = nai?.vibePool || nai?.vibeReferences || [];
+    const selectedGroupIds = stylePreset?.vibeGroupIds || [];
+    const selectedPoolRefs = stylePreset?.vibePoolRefs || (stylePreset?.vibeReferenceIds || []).map(poolId => ({ poolId }));
+    const materialized: Array<{ poolId: string; encoding: string; informationExtracted: number; strength: number }> = [];
+    for (const group of (nai?.vibeGroups || []).filter(item => selectedGroupIds.includes(item.id))) {
+      for (const ref of group.refs || []) {
+        const poolItem = vibePool.find(item => item.id === ref.poolId);
+        if (!poolItem) continue;
+        materialized.push({
+          poolId: poolItem.id, encoding: poolItem.encoding,
+          informationExtracted: Number(ref.informationExtracted ?? poolItem.informationExtracted),
+          strength: Number(ref.strength ?? poolItem.strength),
+        });
+      }
+    }
+    for (const ref of selectedPoolRefs) {
+      const poolItem = vibePool.find(item => item.id === ref.poolId);
+      if (poolItem) materialized.push({
+        poolId: poolItem.id, encoding: poolItem.encoding,
+        informationExtracted: poolItem.informationExtracted, strength: poolItem.strength,
+      });
+    }
+    const seenVibeIds = new Set<string>();
+    const vibeReferences = materialized.filter(item => {
+      if (seenVibeIds.has(item.poolId)) return false;
+      seenVibeIds.add(item.poolId);
+      return true;
+    }).map(({ encoding, informationExtracted, strength }) => ({ encoding, informationExtracted, strength }));
 
     const data = settings.requestMode === "direct"
       ? await generateNovelAiDirect({ apiKey: naiApiKey, baseUrl: nai?.baseUrl, preset: activeGenerationPreset, prompt: fullPrompt, vibeReferences, normalizeVibeStrengths: nai?.normalizeVibeStrengths !== false, signal: params.signal })

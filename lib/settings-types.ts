@@ -239,7 +239,8 @@ export type NovelAiPreset = {
     id: string;
     name: string;
     model: string;
-    resolution: string; // e.g. "832x1216", "1216x832", "1024x1024", "1024x1536"
+    /** @deprecated Resolution is stored globally on NovelAiSettings. */
+    resolution?: string; // legacy migration only
     steps: number;
     scale: number;
     sampler: string; // e.g. "k_euler", "k_dpmpp_2m", "k_euler_ancestral"
@@ -260,6 +261,12 @@ export type NovelAiVibeReference = {
     strength: number;
 };
 
+export type NovelAiVibeGroup = {
+    id: string;
+    name: string;
+    refs: Array<{ poolId: string; strength?: number; informationExtracted?: number }>;
+};
+
 /** 可复用的画师串素材；不再和采样参数预设混在一起。 */
 export type NovelAiArtistString = {
     id: string;
@@ -268,12 +275,17 @@ export type NovelAiArtistString = {
     negativePrompt: string;
 };
 
-/** 画师串与一组 Vibe 的组合；角色绑定只保存组合 ID。 */
+/** 完整画师串/生图参数预设与 Vibe 组、单条 Vibe 的组合。 */
 export type NovelAiStylePreset = {
     id: string;
     name: string;
-    artistStringId: string;
-    vibeReferenceIds: string[];
+    presetId: string;
+    vibeGroupIds: string[];
+    vibePoolRefs: Array<{ poolId: string }>;
+    /** @deprecated Migrated into vibePoolRefs. */
+    vibeReferenceIds?: string[];
+    /** @deprecated Migrated into presetId. */
+    artistStringId?: string;
 };
 
 export type NovelAiSettings = {
@@ -282,7 +294,13 @@ export type NovelAiSettings = {
     baseUrl?: string;
     activePresetId: string;
     presets: NovelAiPreset[];
+    /** Shared canvas dimensions; the only generation setting outside artist presets. */
+    resolution?: string;
+    vibePool?: NovelAiVibeReference[];
+    vibeGroups?: NovelAiVibeGroup[];
+    /** @deprecated Migrated into vibePool. */
     vibeReferences?: NovelAiVibeReference[];
+    /** @deprecated Migrated into presets. */
     artistStrings?: NovelAiArtistString[];
     stylePresets?: NovelAiStylePreset[];
     activeStylePresetId?: string;

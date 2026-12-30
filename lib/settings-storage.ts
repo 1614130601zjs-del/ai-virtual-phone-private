@@ -836,17 +836,15 @@ export const DEFAULT_IMAGE_GENERATION_SETTINGS: ImageGenerationSettings = {
         apiKey: "",
         activePresetId: DEFAULT_NOVELAI_PRESET.id,
         presets: [DEFAULT_NOVELAI_PRESET],
-        artistStrings: [{
-            id: "nai_artist_default",
-            name: "默认画师串",
-            positivePrompt: DEFAULT_NOVELAI_PRESET.positivePrompt,
-            negativePrompt: DEFAULT_NOVELAI_PRESET.negativePrompt,
-        }],
+        resolution: DEFAULT_NOVELAI_PRESET.resolution || "832x1216",
+        vibePool: [],
+        vibeGroups: [],
         stylePresets: [{
             id: "nai_style_default",
             name: "默认预设",
-            artistStringId: "nai_artist_default",
-            vibeReferenceIds: [],
+            presetId: DEFAULT_NOVELAI_PRESET.id,
+            vibeGroupIds: [],
+            vibePoolRefs: [],
         }],
         activeStylePresetId: "nai_style_default",
         characterStylePresetBindings: {},
@@ -942,47 +940,72 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         activePresetId = naiPresets[0].id;
     }
 
-    const vibeReferences = Array.isArray(rawNai?.vibeReferences)
-        ? rawNai.vibeReferences.filter((item: any) => item && typeof item.encoding === "string" && item.encoding.length > 160).map((item: any, index: number) => ({
+    const rawVibePool = Array.isArray(rawNai?.vibePool) ? rawNai.vibePool
+        : Array.isArray(rawNai?.vibeReferences) ? rawNai.vibeReferences : [];
+    const vibePool: import("./settings-types").NovelAiVibeReference[] = rawVibePool
+        .filter((item: any) => item && typeof item.encoding === "string" && item.encoding.length > 160)
+        .map((item: any, index: number) => ({
             id: typeof item.id === "string" ? item.id : `nai_vibe_${Date.now()}_${index}`,
             name: typeof item.name === "string" ? item.name : `Vibe ${index + 1}`,
             model: typeof item.model === "string" ? item.model : naiPresets[0].model,
             encoding: item.encoding.replace(/^data:[^,]*,/, "").replace(/\\s+/g, ""),
             informationExtracted: Math.max(0, Math.min(1, Number(item.informationExtracted ?? 1))),
             strength: Math.max(0, Math.min(1, Number(item.strength ?? 0.6))),
-        }))
-        : [];
-    // 旧版正/负面提示词自动迁移为独立画师串，旧 Vibe 默认整体放入迁移后的组合。
-    const artistStrings: import("./settings-types").NovelAiArtistString[] = Array.isArray(rawNai?.artistStrings) && rawNai.artistStrings.length
-        ? rawNai.artistStrings.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => ({
-            id: item.id,
-            name: typeof item.name === "string" ? item.name : `画师串 ${index + 1}`,
-            positivePrompt: typeof item.positivePrompt === "string" ? item.positivePrompt : "",
-            negativePrompt: typeof item.negativePrompt === "string" ? item.negativePrompt : "",
-        }))
-        : naiPresets.map(preset => ({
-            id: `nai_artist_legacy_${preset.id}`,
-            name: preset.name || "默认画师串",
-            positivePrompt: preset.positivePrompt || "",
-            negativePrompt: preset.negativePrompt || "",
         }));
+    const validPoolIds = new Set(vibePool.map(item => item.id));
+    const vibeGroups: import("./settings-types").NovelAiVibeGroup[] = Array.isArray(rawNai?.vibeGroups)
+        ? rawNai.vibeGroups.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => ({
+            id: item.id,
+            name: typeof item.name === "string" ? item.name : `Vibe 组 ${index + 1}`,
+            refs: (Array.isArray(item.refs) ? item.refs : Array.isArray(item.entries) ? item.entries : [])
+                .map((ref: any) => ({
+                    poolId: String(ref?.poolId ?? ref?.id ?? ""),
+                    ...(ref?.strength != null ? { strength: Math.max(0, Math.min(1, Number(ref.strength))) } : {}),
+                    ...(ref?.informationExtracted != null ? { informationExtracted: Math.max(0, Math.min(1, Number(ref.informationExtracted))) } : {}),
+                })).filter((ref: any) => validPoolIds.has(ref.poolId)),
+        })) : [];
+
+    // Merge the previously split artist-string records back into complete parameter presets.
+    const legacyArtists = Array.isArray(rawNai?.artistStrings) ? rawNai.artistStrings : [];
+    const artistPresetMap = new Map<string, string>();
+    for (const artist of legacyArtists) {
+        if (!artist || typeof artist.id !== "string") continue;
+        const legacyPreset = naiPresets.find(preset => artist.id === `nai_artist_legacy_${preset.id}`);
+        if (legacyPreset) { artistPresetMap.set(artist.id, legacyPreset.id); continue; }
+        const migratedId = `preset_from_artist_${artist.id}`;
+        if (!naiPresets.some(preset => preset.id === migratedId)) {
+            const base = naiPresets.find(preset => preset.id === activePresetId) || naiPresets[0];
+            naiPresets.push(normalizeNovelAiPreset({
+                ...base, id: migratedId,
+                name: typeof artist.name === "string" ? artist.name : "画师串",
+                positivePrompt: typeof artist.positivePrompt === "string" ? artist.positivePrompt : "",
+                negativePrompt: typeof artist.negativePrompt === "string" ? artist.negativePrompt : "",
+            }, naiPresets.length));
+        }
+        artistPresetMap.set(artist.id, migratedId);
+    }
+
     const stylePresets: import("./settings-types").NovelAiStylePreset[] = Array.isArray(rawNai?.stylePresets) && rawNai.stylePresets.length
-        ? rawNai.stylePresets.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => ({
-            id: item.id,
-            name: typeof item.name === "string" ? item.name : `预设 ${index + 1}`,
-            artistStringId: typeof item.artistStringId === "string" && artistStrings.some(artist => artist.id === item.artistStringId)
-                ? item.artistStringId : artistStrings[0].id,
-            vibeReferenceIds: Array.isArray(item.vibeReferenceIds)
-                ? item.vibeReferenceIds.filter((id: unknown): id is string => typeof id === "string" && vibeReferences.some(vibe => vibe.id === id))
-                : [],
-        }))
+        ? rawNai.stylePresets.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => {
+            const mappedPresetId = typeof item.presetId === "string" && naiPresets.some(preset => preset.id === item.presetId)
+                ? item.presetId : (typeof item.artistStringId === "string" ? artistPresetMap.get(item.artistStringId) : undefined);
+            const directRefs = Array.isArray(item.vibePoolRefs) ? item.vibePoolRefs
+                : (Array.isArray(item.vibeReferenceIds) ? item.vibeReferenceIds.map((poolId: string) => ({ poolId })) : []);
+            return {
+                id: item.id, name: typeof item.name === "string" ? item.name : `预设 ${index + 1}`,
+                presetId: mappedPresetId || activePresetId,
+                vibeGroupIds: Array.isArray(item.vibeGroupIds)
+                    ? item.vibeGroupIds.filter((id: unknown): id is string => typeof id === "string" && vibeGroups.some(group => group.id === id)) : [],
+                vibePoolRefs: directRefs.map((ref: any) => ({ poolId: String(ref?.poolId ?? ref?.id ?? "") }))
+                    .filter((ref: any) => validPoolIds.has(ref.poolId)),
+            };
+        })
         : naiPresets.map(preset => ({
-            id: `nai_style_legacy_${preset.id}`,
-            name: preset.name || "默认预设",
-            artistStringId: `nai_artist_legacy_${preset.id}`,
-            vibeReferenceIds: vibeReferences.map(vibe => vibe.id),
+            id: `nai_style_legacy_${preset.id}`, name: preset.name || "默认预设", presetId: preset.id,
+            vibeGroupIds: [], vibePoolRefs: vibePool.map(vibe => ({ poolId: vibe.id })),
         }));
-    const legacyActiveStylePresetId = `nai_style_legacy_${activePresetId}`;
+    const resolvedCanvas = typeof rawNai?.resolution === "string" && rawNai.resolution.trim()
+        ? rawNai.resolution : (naiPresets.find(preset => preset.id === activePresetId)?.resolution || DEFAULT_NOVELAI_PRESET.resolution || "832x1216");
     const activeStylePresetId = typeof rawNai?.activeStylePresetId === "string"
         && stylePresets.some(item => item.id === rawNai.activeStylePresetId)
         ? rawNai.activeStylePresetId
@@ -997,8 +1020,9 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         baseUrl: typeof rawNai?.baseUrl === "string" ? rawNai.baseUrl : "",
         activePresetId,
         presets: naiPresets,
-        vibeReferences,
-        artistStrings,
+        resolution: resolvedCanvas,
+        vibePool,
+        vibeGroups,
         stylePresets,
         activeStylePresetId,
         characterStylePresetBindings,
