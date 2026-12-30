@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, chatAccountPairKey, isCharacterBlockingUser, setCharacterBlockingUser } from "@/lib/chat-storage";
+import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, chatAccountPairKey, isCharacterBlockingUser, isUserBlockingCharacter, setCharacterBlockingUser, setUserBlockingCharacter } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
 import { parseStateValues, mergeStateValues } from "@/lib/state-value-parser";
@@ -1294,6 +1294,16 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         all[index] = { ...all[index], alternateAccounts: accounts, updatedAt: new Date().toISOString() };
         saveCharacters(all);
         setCharacter(all[index]);
+    };
+    const toggleUserBlockForCharacter = () => {
+        setUserBlockingCharacter(session, !isUserBlockingCharacter(session));
+        const sessions = loadChatSessions();
+        const index = sessions.findIndex(item => item.id === session.id);
+        if (index >= 0) {
+            sessions[index] = { ...sessions[index], accountPairRelations: session.accountPairRelations };
+            saveChatSessions(sessions);
+        }
+        setGroupIdentityVersion(version => version + 1);
     };
     const [isGenerating, setIsGenerating] = useState(false);
     const [offlineMode, setOfflineMode] = useState(false);
@@ -7714,6 +7724,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     activeAccountId={activeCharacterAccountId}
                     onSelect={selectCharacterAccount}
                     onSave={saveCharacterAccounts}
+                    userBlocked={isUserBlockingCharacter(session)}
+                    onToggleUserBlock={toggleUserBlockForCharacter}
                     onClose={() => setShowCharacterAccounts(false)}
                 />
             )}
