@@ -117,7 +117,7 @@ export async function handleAcceptFriendRequest(
         : resolveUserIdentity(characterId, "chat"))?.name ?? "用户";
 
     // Re-add to contacts and reopen the exact account pair in this session.
-    addChatContact(characterId);
+    addChatContact(characterId, userIdentityId || session.activeUserIdentityId, characterAccountId);
 
     // Get or create session
     const session = createOrGetSession(characterId);
