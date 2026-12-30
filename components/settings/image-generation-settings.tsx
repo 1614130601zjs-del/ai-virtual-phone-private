@@ -79,6 +79,7 @@ export function ImageGenerationSettings() {
     const [pendingDeletePresetId, setPendingDeletePresetId] = useState<string | null>(null);
     const [naiLibraryTab, setNaiLibraryTab] = useState<"artist" | "vibe" | "preset">("artist");
     const [naiBindingCharacterId, setNaiBindingCharacterId] = useState("");
+    const [expandedVibeGroupIds, setExpandedVibeGroupIds] = useState<string[]>([]);
     const [pendingDeleteOpenAiPresetId, setPendingDeleteOpenAiPresetId] = useState<string | null>(null);
     const openaiPresets = useMemo<OpenAiImagePreset[]>(() => (
         settings.openaiPresets?.length ? settings.openaiPresets : [{
@@ -277,6 +278,19 @@ export function ImageGenerationSettings() {
         else delete bindings[characterId];
         updateNovelAi({ characterStylePresetBindings: bindings });
     }, [naiSettings.characterStylePresetBindings, updateNovelAi]);
+
+    const updateVibeGroupMember = useCallback((
+        groupId: string,
+        refIndex: number,
+        patch: { strength?: number; informationExtracted?: number },
+    ) => {
+        updateNovelAi({
+            vibeGroups: naiSettings.vibeGroups.map(group => group.id !== groupId ? group : ({
+                ...group,
+                refs: group.refs.map((ref, index) => index === refIndex ? { ...ref, ...patch } : ref),
+            })),
+        });
+    }, [naiSettings.vibeGroups, updateNovelAi]);
 
 
 
@@ -820,18 +834,67 @@ export function ImageGenerationSettings() {
                                     </div>
                                     <div className="flex flex-col gap-2 border-t border-[var(--c-card-border)] pt-3">
                                         <label className="menu-desc font-semibold">保留原始结构的 Vibe 组</label>
-                                        {naiSettings.vibeGroups.length ? naiSettings.vibeGroups.map(group => (
-                                            <div key={group.id} className="flex items-center gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2">
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="text-sm font-medium truncate">{group.name}</div>
-                                                    <div className="menu-desc">{group.refs.length} 条引用 · 组内参数独立保留</div>
+                                        {naiSettings.vibeGroups.length ? naiSettings.vibeGroups.map(group => {
+                                            const expanded = expandedVibeGroupIds.includes(group.id);
+                                            return (
+                                                <div key={group.id} className="flex flex-col gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <button
+                                                            type="button"
+                                                            className="ui-link-btn shrink-0"
+                                                            aria-label={expanded ? "收起 Vibe 组成员" : "展开 Vibe 组成员"}
+                                                            aria-expanded={expanded}
+                                                            onClick={() => setExpandedVibeGroupIds(current => expanded
+                                                                ? current.filter(id => id !== group.id)
+                                                                : [...current, group.id])}
+                                                        >
+                                                            <ChevronDown size={16} className={expanded ? "rotate-180 transition-transform" : "transition-transform"} />
+                                                        </button>
+                                                        <div className="min-w-0 flex-1">
+                                                            <Input
+                                                                value={group.name}
+                                                                aria-label="Vibe 组名称"
+                                                                onChange={event => updateNovelAi({
+                                                                    vibeGroups: naiSettings.vibeGroups.map(item => item.id === group.id ? { ...item, name: event.target.value } : item),
+                                                                })}
+                                                            />
+                                                            <div className="menu-desc mt-1">{group.refs.length} 条成员 · 每条 Strength / Information Extracted 独立保存</div>
+                                                        </div>
+                                                        <button type="button" className="ui-link-btn shrink-0" data-variant="danger" aria-label="删除 Vibe 组" onClick={() => updateNovelAi({
+                                                            vibeGroups: naiSettings.vibeGroups.filter(item => item.id !== group.id),
+                                                            stylePresets: naiSettings.stylePresets.map(preset => ({ ...preset, vibeGroupIds: preset.vibeGroupIds.filter(id => id !== group.id) })),
+                                                        })}><Trash2 size={17} /></button>
+                                                    </div>
+                                                    {expanded && (
+                                                        <div className="flex flex-col gap-3 border-t border-[var(--c-card-border)] pt-3">
+                                                            {group.refs.map((ref, index) => {
+                                                                const poolItem = naiSettings.vibePool.find(item => item.id === ref.poolId);
+                                                                const strength = Number(ref.strength ?? poolItem?.strength ?? 0.6);
+                                                                const informationExtracted = Number(ref.informationExtracted ?? poolItem?.informationExtracted ?? 1);
+                                                                return (
+                                                                    <div key={group.id + ":" + index} className="flex flex-col gap-2">
+                                                                        <span className="text-sm font-medium">{poolItem?.name || "缺失的 Vibe 编码"}</span>
+                                                                        <div className="grid grid-cols-2 gap-3">
+                                                                            <label className="flex flex-col gap-1 menu-desc">
+                                                                                Strength: {strength.toFixed(2)}
+                                                                                <input type="range" min="0" max="1" step="0.01" value={strength}
+                                                                                    onChange={event => updateVibeGroupMember(group.id, index, { strength: Number(event.target.value) })} />
+                                                                            </label>
+                                                                            <label className="flex flex-col gap-1 menu-desc">
+                                                                                Information Extracted: {informationExtracted.toFixed(2)}
+                                                                                <input type="range" min="0" max="1" step="0.01" value={informationExtracted}
+                                                                                    onChange={event => updateVibeGroupMember(group.id, index, { informationExtracted: Number(event.target.value) })} />
+                                                                            </label>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                            {!group.refs.length && <span className="menu-desc">这个分组暂时没有成员。</span>}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <button type="button" className="ui-link-btn" data-variant="danger" aria-label="删除 Vibe 组" onClick={() => updateNovelAi({
-                                                    vibeGroups: naiSettings.vibeGroups.filter(item => item.id !== group.id),
-                                                    stylePresets: naiSettings.stylePresets.map(preset => ({ ...preset, vibeGroupIds: preset.vibeGroupIds.filter(id => id !== group.id) })),
-                                                })}><Trash2 size={17} /></button>
-                                            </div>
-                                        )) : <span className="menu-desc">导入包含分组结构的文件后，原分组会显示在这里。</span>}
+                                            );
+                                        }) : <span className="menu-desc">导入包含分组结构的文件后，原分组会显示在这里。</span>}
                                     </div>
                                     <span className="menu-desc opacity-70">组成员只引用池内编码，不重复保存编码数据；V3/V4/V4.5 按各自接口格式发送。</span>
                                 </div>
