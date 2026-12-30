@@ -1010,6 +1010,26 @@ export function ChatSettingsPanel({
                     )}
                 </div>
 
+                {/* Chat appearance shortcuts: keep per-chat styling near the top. */}
+                <div className="menu-group">
+                    <button className="menu-item" onClick={() => setShowDecor(true)}>
+                        <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.api} />
+                        <div className="menu-label-group">
+                            <span className="menu-label">气泡与头像框</span>
+                            <span className="menu-desc">设置当前聊天中我和 TA 的外观</span>
+                        </div>
+                        <div className="menu-right"><ChevronRight size={16} /></div>
+                    </button>
+                    <button className="menu-item" onClick={() => setShowChatLayout(true)}>
+                        <ChatInfoIcon icon={SlidersHorizontal} color={BINDING_ACCENTS.api} />
+                        <div className="menu-label-group">
+                            <span className="menu-label">聊天排版</span>
+                            <span className="menu-desc">调整消息宽度、间距、昵称与 CSS</span>
+                        </div>
+                        <div className="menu-right"><ChevronRight size={16} /></div>
+                    </button>
+                </div>
+
                 {/* 我在群里的身份：一个群里可以有好几个我，点身份改群昵称 */}
                 {showIdentityGroup && (
                     <div className="menu-group" data-ui="group-identities">
@@ -1561,19 +1581,6 @@ export function ChatSettingsPanel({
                             {customCSS && <span className="menu-desc mr-1">已设置</span>}
                             <ChevronRight size={16} />
                         </div>
-                    </button>
-                    <button className="menu-item" onClick={() => setShowDecor(true)}>
-                        <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.api} />
-                        <div className="menu-label-group"><span className="menu-label">气泡和挂件</span></div>
-                        <div className="menu-right"><ChevronRight size={16} /></div>
-                    </button>
-                    <button className="menu-item" onClick={() => setShowChatLayout(true)}>
-                        <ChatInfoIcon icon={SlidersHorizontal} color={BINDING_ACCENTS.api} />
-                        <div className="menu-label-group">
-                            <span className="menu-label">聊天排版</span>
-                            <span className="menu-desc">独立预览与调整当前聊天布局</span>
-                        </div>
-                        <div className="menu-right"><ChevronRight size={16} /></div>
                     </button>
                 </div>
 
