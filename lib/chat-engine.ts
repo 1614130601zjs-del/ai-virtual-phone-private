@@ -21,7 +21,7 @@ import {
     createResponseBatchId,
     createToolExecutionId,
     isSessionStreamingEnabled,
-    chatAccountPairKey,
+    getChatSessionAccountPairKey,
     isCharacterBlockingUser,
 } from "./chat-storage";
 import { extractTextToolDirectiveText, stripTextToolDirectives } from "./text-tool-protocol";
