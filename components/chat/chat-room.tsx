@@ -31,6 +31,7 @@ import { createPortal } from "react-dom";
 import { loadCharacters, saveCharacters } from "@/lib/character-storage";
 import { Character, type CharacterAccount } from "@/lib/character-types";
 import { CharacterAccountSheet } from "./character-account-sheet";
+import { UserAccountSheet } from "./user-account-sheet";
 import { loadCustomAppChatPlusActions, type RegisteredCustomAppChatPlusAction } from "@/lib/custom-app-chat-directives";
 import { CUSTOM_APPS_UPDATED_EVENT, getInstalledCustomApp } from "@/lib/custom-app-storage";
 import { toCustomAppIconId, type InstalledCustomApp } from "@/lib/custom-app-types";
@@ -48,7 +49,7 @@ import { BottomSheet, ConfirmDialog, ContentDialog } from "@/components/ui/modal
 import { downloadFile } from "@/lib/download-utils";
 import { addChatMoment, type MomentChatLineDraft } from "@/lib/moment-storage";
 import { deleteWeixinCloudMessagesFromCloud, emitWeixinSyncToast, syncAllWeixinBotRuntimesToCloud } from "@/lib/weixin-cloud-sync";
-import { loadBindingConfig, loadPresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities } from "@/lib/settings-storage";
+import { loadBindingConfig, loadPresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities, loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
 import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNickname, groupUserAvatarKey } from "@/lib/group-user-identities";
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
 import { chatFanwaiSessionId, formatChatFanwaiEpisode, isChatFanwaiInstruction, loadChatFanwaiTemplate, parseChatFanwaiOutput, saveChatFanwaiTemplate, type ChatFanwaiItem, type ChatFanwaiTemplate } from "@/lib/chat-fanwai";
@@ -1286,6 +1287,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     });
     const [activeCharacterAccountId, setActiveCharacterAccountId] = useState<string | undefined>(session.activeCharacterAccountId);
     const [showCharacterAccounts, setShowCharacterAccounts] = useState(false);
+    const [activeUserAccountId, setActiveUserAccountId] = useState<string | undefined>(session.activeUserAccountId);
+    const [showUserAccounts, setShowUserAccounts] = useState(false);
     const activeCharacterAccount = character?.alternateAccounts?.find(account => account.id === activeCharacterAccountId);
     const activeCharacter: Character | null = character ? (activeCharacterAccount ? {
         ...character,
@@ -1305,6 +1308,34 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         setActiveCharacterAccountId(accountId);
         setShowCharacterAccounts(false);
     };
+    const selectUserAccount = (accountId?: string) => {
+        const sessions = loadChatSessions();
+        const index = sessions.findIndex(item => item.id === session.id);
+        if (index >= 0) {
+            sessions[index] = { ...sessions[index], activeUserAccountId: accountId };
+            saveChatSessions(sessions);
+        }
+        Object.assign(session, { activeUserAccountId: accountId });
+        setActiveUserAccountId(accountId);
+        setShowUserAccounts(false);
+        setGroupIdentityVersion(version => version + 1);
+    };
+    const saveUserAccounts = (accounts: NonNullable<UserIdentity["alternateAccounts"]>) => {
+        const identities = loadUserIdentities();
+        const ownerId = session.activeUserIdentityId || resolveUserIdentity(session.contactId, "chat")?.id;
+        if (!ownerId) return;
+        const index = identities.findIndex(item => item.id === ownerId || item.alternateAccounts?.some(account => account.id === activeUserAccountId));
+        if (index < 0) return;
+        identities[index] = { ...identities[index], alternateAccounts: accounts };
+        saveUserIdentities(identities);
+        setGroupIdentityVersion(version => version + 1);
+    };
+    const userAccountOwner = (() => {
+        const identities = loadUserIdentities();
+        return identities.find(item => item.id === (session.activeUserIdentityId || resolveUserIdentity(session.contactId, "chat")?.id))
+            || identities.find(item => item.alternateAccounts?.some(account => account.id === activeUserAccountId))
+            || resolveUserIdentity(session.contactId, "chat");
+    })();
     const saveCharacterAccounts = (accounts: CharacterAccount[]) => {
         const all = loadCharacters();
         const index = all.findIndex(item => item.id === session.contactId);
@@ -1381,12 +1412,17 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             if (session.isGroup) return getGroupUserIdentities(session);
             const bound = resolveUserIdentities(session.contactId, "chat");
             const ids = session.userIdentityIds || [];
-            return ids.length > 0
+            const selected = ids.length > 0
                 ? ids.map(id => bound.find(identity => identity.id === id)).filter((identity): identity is UserIdentity => Boolean(identity))
                 : bound;
+            if (!activeUserAccountId) return selected;
+            return selected.map(identity => {
+                const account = identity.alternateAccounts?.find(item => item.id === activeUserAccountId);
+                return account ? { ...identity, ...account, id: account.id, note: identity.note, folderId: identity.folderId, alternateAccounts: identity.alternateAccounts } : identity;
+            });
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [session.id, session.contactId, session.isGroup, session.isSpectator, (session.userIdentityIds || []).join(","), groupIdentityVersion],
+        [session.id, session.contactId, session.isGroup, session.isSpectator, activeUserAccountId, (session.userIdentityIds || []).join(","), groupIdentityVersion],
     );
     const isMultiUser = groupUserIdentities.length > 1;
     const [showSpeakerPicker, setShowSpeakerPicker] = useState(false);
@@ -6631,6 +6667,13 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                             ? `${session.groupName || "群聊"}(${(session.participantIds?.length || 0) + (session.isSpectator ? 0 : Math.max(groupUserIdentities.length, 1))})`
                             : (session.alias || activeCharacter?.name || `User_${session.contactId.slice(-4)}`)}
                         {/* 双 user 群：标题下面一行「以 XX 发言」，点开换身份；对方输入中时让位给输入提示 */}
+                        {!session.isGroup && userAccountOwner && (
+                            <button type="button" className="chat-speaker-switch" onClick={() => setShowUserAccounts(true)} aria-label="切换用户账号">
+                                {(userIdentity?.avatarUrl || userAccountOwner.avatarUrl) && <img src={userIdentity?.avatarUrl || userAccountOwner.avatarUrl} alt="" />}
+                                <span className="chat-speaker-switch-text">我：{userIdentity?.name || userAccountOwner.name}</span>
+                                <ChevronDown size={11} strokeWidth={2.2} />
+                            </button>
+                        )}
                         {!session.isGroup && character && (
                             <button type="button" className="chat-speaker-switch" onClick={() => setShowCharacterAccounts(true)} aria-label="切换角色账号">
                                 {activeCharacter?.avatar && <img src={activeCharacter.avatar} alt="" />}
@@ -7768,6 +7811,15 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 wrapperRef.current,
             )}
             {/* 双 user 群：以谁发言 */}
+            {showUserAccounts && userAccountOwner && (
+                <UserAccountSheet
+                    identity={userAccountOwner}
+                    activeAccountId={activeUserAccountId}
+                    onSelect={selectUserAccount}
+                    onSave={saveUserAccounts}
+                    onClose={() => setShowUserAccounts(false)}
+                />
+            )}
             {showCharacterAccounts && character && (
                 <CharacterAccountSheet
                     character={character}
