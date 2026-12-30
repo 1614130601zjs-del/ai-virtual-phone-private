@@ -6560,6 +6560,24 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 className="chat-plugin-header chat-room-main-pane"
             />
 
+            {!session.isGroup && session.isBlacklisted && (
+                <div className="mx-3 my-2 rounded-xl border border-red-300/40 bg-red-500/10 px-3 py-3 text-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <div className="font-medium">你已被 {character?.name || "对方"} 拉黑</div>
+                        {session.blacklistReason && <div className="mt-1 opacity-70 break-words">{session.blacklistReason}</div>}
+                    </div>
+                    <button type="button" className="shrink-0 rounded-lg border px-3 py-2 text-xs" onClick={() => {
+                        const sessions = loadChatSessions();
+                        const index = sessions.findIndex(item => item.id === session.id);
+                        if (index >= 0) { sessions[index] = { ...sessions[index], isBlacklisted: false, blacklistReason: undefined }; saveChatSessions(sessions); }
+                        session.isBlacklisted = false;
+                        session.blacklistReason = undefined;
+                        setMessages(prev => [...prev]);
+                        showChatToast("已解除拉黑");
+                    }}>解除拉黑</button>
+                </div>
+            )}
+
             {/* Message List */}
             {/* data-has-bg-image 和外框上的一样，再挂一份在这里：单个聊天的自定义 CSS 选不到外框自己，
                 美化主题要靠它分辨「这个聊天设了背景图没有」 */}
