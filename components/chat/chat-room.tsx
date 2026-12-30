@@ -2096,7 +2096,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const displayRegexMacroEngine = useMemo(() => {
         const charName = session.isGroup
             ? (session.groupName || groupCharacterNames || "群聊")
-            : (character?.name || "对方");
+            : (activeCharacter?.name || "对方");
         const engine = new MacroEngine(charName, userIdentity?.name || "你");
         engine.group = groupCharacterNames || (session.isGroup ? (session.groupName || "群聊") : "");
         return engine;
@@ -3782,7 +3782,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const nameSwaps = new Map<string, string>();
         // 双 user 群：「你」分不清是哪个身份，名字照写
         if (userN && !isMultiUser) nameSwaps.set(userN, "你");
-        if (sysNoticeAlias && character?.name && !nameSwaps.has(activeCharacter.name)) nameSwaps.set(character.name, sysNoticeAlias);
+        if (sysNoticeAlias && activeCharacter?.name && !nameSwaps.has(activeCharacter.name)) nameSwaps.set(activeCharacter.name, sysNoticeAlias);
         if (nameSwaps.size > 0) {
             const pattern = [...nameSwaps.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
             text = text.replace(new RegExp(pattern, "g"), hit => nameSwaps.get(hit) ?? hit);
@@ -6705,7 +6705,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 <div className="chat-offline-entry" data-role="assistant">
                                     {/* 头像占位：默认 display:none（见 chat.css），供自定义 CSS 显示 */}
                                     <div className="chat-offline-avatar" aria-hidden="true">
-                                        {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(character)!} alt="" /> : <ChatFallbackAvatar />}
+                                        {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(activeCharacter)!} alt="" /> : <ChatFallbackAvatar />}
                                     </div>
                                     <div className="chat-offline-label-row">
                                         <div className="chat-offline-label">{session.isGroup ? (session.groupName || "群聊") : (character?.name || "对方")}</div>
