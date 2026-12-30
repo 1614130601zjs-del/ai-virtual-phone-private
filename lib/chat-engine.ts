@@ -21,6 +21,7 @@ import {
     createResponseBatchId,
     createToolExecutionId,
     isSessionStreamingEnabled,
+    chatAccountPairKey,
 } from "./chat-storage";
 import { extractTextToolDirectiveText, stripTextToolDirectives } from "./text-tool-protocol";
 import type { ApiConfig, PresetConfig, Prompt, PromptOrderEntry, RegexConfig } from "./settings-types";
@@ -1961,9 +1962,12 @@ export async function buildChatPromptMessages(
     const promptUserIdentities = session.isGroup ? userIdentities : (userIdentity ? [userIdentity] : []);
     const userMacroName = joinUserIdentityNames(promptUserIdentities);
     const attachedImages = config.enableImageRecognition === true ? options?.attachedImages : undefined;
+    const currentAccountPairKey = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    // 被角色拉黑期间的消息只留在用户端；即使之后解除拉黑，也不会倒灌进角色历史。
+    const visibleHistory = history.filter(message => message.hiddenFromCharacterAccountPair !== currentAccountPairKey);
     const historyForPrompt: ChatMessage[] = attachedImages?.length
         ? [
-            ...history,
+            ...visibleHistory,
             ...attachedImages.map((imageUrl, index): ChatMessage => ({
                 id: `video-frame-${Date.now()}-${index}`,
                 sessionId: session.id,
@@ -1976,7 +1980,7 @@ export async function buildChatPromptMessages(
                 mediaData: { label: "视频通话当前画面" },
             })),
         ]
-        : history;
+        : visibleHistory;
 
     const now = new Date();
     const promptTimeContext = buildCharacterTimeContext(character.timeZone, now);
