@@ -2051,7 +2051,7 @@ export function ChatSettingsPanel({
             {showDecor && (
                 <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "#ffffff" }}>
                 <div style={{ position: "absolute", inset: 0, background: "var(--c-page-body-bg)" }}>
-                    <ChatDecorPage sessionId={session.id} people={decorPeople} onBack={() => setShowDecor(false)} />
+                    <ChatDecorPage mode="session" sessionId={session.id} people={decorPeople} onBack={() => setShowDecor(false)} />
                 </div>
                 </div>
             )}
