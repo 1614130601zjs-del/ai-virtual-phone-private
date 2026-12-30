@@ -22,6 +22,7 @@ import {
     createToolExecutionId,
     isSessionStreamingEnabled,
     chatAccountPairKey,
+    isCharacterBlockingUser,
 } from "./chat-storage";
 import { extractTextToolDirectiveText, stripTextToolDirectives } from "./text-tool-protocol";
 import type { ApiConfig, PresetConfig, Prompt, PromptOrderEntry, RegexConfig } from "./settings-types";
@@ -2106,9 +2107,9 @@ export async function buildChatPromptMessages(
             content: [
                 "### 角色拉黑用户权限",
                 "你拥有决定是否拉黑当前用户的角色权限。你可以根据自己的性格、关系状态、持续冲突或明确剧情事件自主决定，也可以在剧情发展到合理节点时触发；不要把普通拌嘴、撒娇或一次小争执随意升级成拉黑。",
-                "当你确实决定拉黑用户时，在回复中单独输出协议标记：[拉黑用户:原因]。原因可省略。该标记会真实限制当前聊天继续发送消息，不要把它当作普通台词。",
+                "当你确实决定拉黑当前账号时，在回复中单独输出协议标记：[拉黑用户]。该标记只屏蔽当前 User 与当前角色账号的组合；用户仍可发送消息，但你不会看到或回应拉黑后发送的消息。",
                 "只有你明确决定结束拉黑时才输出：[解除拉黑]。不要在没有真实改变决定时输出该标记。",
-                session.isBlacklisted ? "当前你已经拉黑了用户。用户发送 /申诉 时，请结合角色性格、此前冲突和这次申诉判断是否解除；愿意和解才输出 [解除拉黑]，否则保持拉黑并简短说明。" : "是否拉黑由你结合角色人设和当前剧情判断，不需要用户先点击按钮或请求。"
+                isCharacterBlockingUser(session) ? "当前你已经拉黑了这个 User 账号。该账号发送的普通消息不会进入你的聊天上下文；如果收到 /申诉，请结合角色性格、此前冲突和申诉内容判断是否解除，愿意和解才输出 [解除拉黑]，否则保持拉黑。" : "是否拉黑由你结合角色人设和当前剧情判断，不需要用户先点击按钮或请求。"
             ].join("\n"),
         });
     }
