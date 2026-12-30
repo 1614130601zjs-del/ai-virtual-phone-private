@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BottomSheet } from "@/components/ui/modal";
 import type { Character, CharacterAccount } from "@/lib/character-types";
 
