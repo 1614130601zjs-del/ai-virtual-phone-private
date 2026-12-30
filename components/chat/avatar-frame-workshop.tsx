@@ -298,6 +298,19 @@ export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, 
     <div className={embedded ? "relative min-h-0 flex-1 overflow-y-auto bg-[var(--c-page-bg)] p-3 sm:p-5" : "fixed inset-0 z-[240] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"} onClick={embedded ? undefined : onClose}>
       <section className={embedded ? "mx-auto min-h-full w-full max-w-3xl bg-[var(--c-card)] text-[var(--c-text)] p-4 sm:p-5 space-y-4" : "w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--c-card)] text-[var(--c-text)] p-4 space-y-4"} onClick={e => e.stopPropagation()}>
         <header className="flex items-center justify-between"><div><h2 className="text-base font-semibold">{onSavePreset ? "头像框编辑" : "头像框工坊"}</h2><p className="text-xs opacity-65 mt-1">调整外观与位置，保存后回到共用作品库</p></div><button onClick={onClose} aria-label="关闭"><X size={20}/></button></header>
+        {onSavePreset && (
+          <div className="rounded-xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 space-y-2">
+            <label className="block text-xs opacity-70">作品名称</label>
+            <input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="给头像框起个名字" maxLength={40} className="w-full rounded-lg border border-[var(--c-border)] bg-transparent px-3 py-2 text-sm"/>
+            <div className="flex gap-2">
+              <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm">取消</button>
+              {initialPreset && onDeletePreset && <button type="button" onClick={() => {
+                if (window.confirm("确定删除「" + initialPreset.name + "」这个头像框作品吗？删除后无法恢复。")) onDeletePreset(initialPreset.id);
+              }} className="rounded-lg border border-[var(--c-danger)] px-3 py-2 text-sm text-[var(--c-danger)]">删除</button>}
+              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 py-2 text-sm font-semibold shadow-sm">保存</button>
+            </div>
+          </div>
+        )}
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
           <div className={"avf-root avf-preview relative w-24 h-24 shrink-0 overflow-visible flex items-center justify-center"} style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
             <div className="w-20 h-20 overflow-hidden rounded-[28%] bg-[var(--c-input)] border border-[var(--c-border)]">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" draggable={false}/> : <div className="flex h-full w-full items-center justify-center text-xs opacity-45">头像</div>}</div>
@@ -340,20 +353,7 @@ export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, 
           <button onClick={() => setDraft(cloneFrame(DEFAULT_AVATAR_FRAME))} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
         </div>
         {status && <p className="text-xs opacity-75" role="status">{status}</p>}
-        {onSavePreset ? (
-          <div className="sticky bottom-0 z-30 -mx-4 border-t border-[var(--c-border)] bg-[var(--c-card)]/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur space-y-2">
-            <label className="block text-xs opacity-70">作品名称</label>
-            <input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="给头像框起个名字" maxLength={40} className="w-full rounded-lg border border-[var(--c-border)] bg-transparent px-3 py-2 text-sm"/>
-            {status && <p className="text-xs opacity-70" role="status">{status}</p>}
-            <div className="flex gap-2">
-              <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm">取消</button>
-              {initialPreset && onDeletePreset && <button type="button" onClick={() => {
-                if (window.confirm(`确定删除「${initialPreset.name}」这个头像框作品吗？删除后无法恢复。`)) onDeletePreset(initialPreset.id);
-              }} className="rounded-lg border border-[var(--c-danger)] px-3 py-2 text-sm text-[var(--c-danger)]">删除</button>}
-              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 py-2 text-sm font-semibold shadow-sm">保存</button>
-            </div>
-          </div>
-        ) : (
+        {!onSavePreset && (
           <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
             <div className="text-sm font-medium">头像框预设库</div>
             <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 text-sm font-semibold shadow-sm">保存方案</button></div>
