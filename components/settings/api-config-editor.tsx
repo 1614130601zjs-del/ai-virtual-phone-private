@@ -268,30 +268,6 @@ export function ApiConfigEditorSheet({
                                 />
                             </div>
 
-                            <div className="flex flex-col gap-2">
-                                <label className="menu-desc ml-1">适用用途（可多选）</label>
-                                <div className="grid grid-cols-2 gap-2">
-                                    {([
-                                        ["chat", "聊天模型"], ["memorySummary", "记忆总结"],
-                                        ["embedding", "向量检索"], ["mascot", "小卷助手"],
-                                        ["reasoningTranslate", "思维链翻译"], ["qa", "工坊答疑"],
-                                        ["mixology", "独家特调"],
-                                    ] as const).map(([value, label]) => {
-                                        const all = ["chat", "memorySummary", "embedding", "mascot", "reasoningTranslate", "qa", "mixology"] as const;
-                                        const selected = config.usageTypes === undefined || config.usageTypes.includes(value);
-                                        return <label key={value} className="flex items-center gap-2 rounded-xl border border-[var(--c-border)] px-3 py-2 text-sm">
-                                            <input type="checkbox" checked={selected} onChange={(event) => {
-                                                const current = config.usageTypes ?? [...all];
-                                                const next = event.target.checked ? [...new Set([...current, value])] : current.filter(item => item !== value);
-                                                onUpdate({ usageTypes: next });
-                                            }} />
-                                            {label}
-                                        </label>;
-                                    })}
-                                </div>
-                                <p className="menu-desc !mt-0">只会出现在勾选用途对应的 API 槽位中。</p>
-                            </div>
-
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">默认模型 (Default Model)</label>
                                 <div className="flex gap-2">
