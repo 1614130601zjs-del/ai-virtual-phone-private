@@ -151,7 +151,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const handleAccept = async (req: FriendRequest) => {
         setIsProcessing(true);
         try {
-            const session = await handleAcceptFriendRequest(req.characterId, req.message);
+            const session = await handleAcceptFriendRequest(req.characterId, req.message, req.userIdentityId, req.characterAccountId);
             setSelectedRequest(null);
             setShowRequestList(false);
             refresh();
@@ -171,7 +171,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
             setSelectedRequest(null);
 
             // Trigger AI's next attempt (fire-and-forget)
-            triggerRejectReaction(req.characterId).catch(() => {});
+            triggerRejectReaction(req.characterId, req.userIdentityId, req.characterAccountId).catch(() => {});
             refresh();
         } finally {
             setIsProcessing(false);
@@ -180,6 +180,12 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
 
     const getCharForRequest = (req: FriendRequest) =>
         chars.find(c => c.id === req.characterId);
+
+    const getRequestDisplay = (req: FriendRequest) => {
+        const char = getCharForRequest(req);
+        const account = char?.alternateAccounts?.find(item => item.id === req.characterAccountId);
+        return { name: account?.name || char?.name || "未知角色", avatar: account?.avatar || char?.avatar || null };
+    };
 
     return (
         <div className="relative flex-1 h-full">
@@ -335,7 +341,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                         ) : (
                             <div className="freq-list">
                                 {pendingRequests.map(req => {
-                                    const char = getCharForRequest(req);
+                                    const display = getRequestDisplay(req);
                                     return (
                                         <div
                                             key={req.id}
@@ -343,17 +349,17 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                             onClick={() => setSelectedRequest(req)}
                                         >
                                             <div className="freq-avatar">
-                                                {char?.avatar ? (
-                                                    <img src={char.avatar} alt="" />
+                                                {display.avatar ? (
+                                                    <img src={display.avatar} alt="" />
                                                 ) : (
                                                     <div className="freq-avatar-fallback">
-                                                        {(char?.name || "?")[0]}
+                                                        {display.name[0]}
                                                     </div>
                                                 )}
                                             </div>
                                             <div className="flex-1 overflow-hidden">
                                                 <div className="menu-label font-medium truncate">
-                                                    {char?.name || "未知角色"}
+                                                    {display.name}
                                                 </div>
                                                 <div className="ts-12 text-[var(--c-text)] truncate mt-[2px]">
                                                     {req.message}
