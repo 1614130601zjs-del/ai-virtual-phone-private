@@ -213,8 +213,8 @@ async function runNovelAiGeneration(input: ImageGenerationRequest): Promise<{ st
 
     const { width, height } = getNovelAiResolution(input.size);
 
-    const baseUrl = (input.baseUrl || "https://image.novelai.net").trim().replace(/\\/+$/, "").replace(/\\/ai\\/(?:generate-image|encode-vibe)$/i, "");
-    if (!/^https?:\\/\\//i.test(baseUrl)) return { status: 400, body: { error: "NovelAI Base URL 必须是 http(s) 地址" } };
+    const baseUrl = (input.baseUrl || "https://image.novelai.net").trim().replace(/\/+$/, "").replace(/\/ai\/(?:generate-image|encode-vibe)$/i, "");
+    if (!/^https?:\/\//i.test(baseUrl)) return { status: 400, body: { error: "NovelAI Base URL 必须是 http(s) 地址" } };
     const url = `${baseUrl}/ai/generate-image`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${apiKey}`,
@@ -322,8 +322,8 @@ async function runNovelAiVibeEncoding(input: ImageGenerationRequest): Promise<{ 
   if (!apiKey || !image) return { status: 400, body: { error: "缺少 NovelAI Token 或图片数据" } };
   if (image.length > 24_000_000) return { status: 413, body: { error: "Vibe 图片数据过大" } };
   if (!Number.isFinite(informationExtracted) || informationExtracted < 0.01 || informationExtracted > 1) return { status: 400, body: { error: "Information Extracted 必须在 0.01 到 1 之间" } };
-  const baseUrl = (input.baseUrl || "https://image.novelai.net").trim().replace(/\\/+$/, "").replace(/\\/ai\\/(?:generate-image|encode-vibe)$/i, "");
-  if (!/^https?:\\/\\//i.test(baseUrl)) return { status: 400, body: { error: "NovelAI Base URL 必须是 http(s) 地址" } };
+  const baseUrl = (input.baseUrl || "https://image.novelai.net").trim().replace(/\/+$/, "").replace(/\/ai\/(?:generate-image|encode-vibe)$/i, "");
+  if (!/^https?:\/\//i.test(baseUrl)) return { status: 400, body: { error: "NovelAI Base URL 必须是 http(s) 地址" } };
   try {
     const response = await externalFetch(`${baseUrl}/ai/encode-vibe`, {
       method: "POST",
@@ -335,9 +335,9 @@ async function runNovelAiVibeEncoding(input: ImageGenerationRequest): Promise<{ 
     let encoding = "";
     const decoded = new TextDecoder().decode(bytes).trim();
     if (decoded.startsWith("{") || decoded.startsWith('"')) {
-      try { const parsed = JSON.parse(decoded); const value = typeof parsed === "string" ? parsed : parsed.encoding || parsed.vibe || parsed.data || parsed.image || ""; if (typeof value === "string") encoding = value.replace(/^data:[^,]*,/, "").replace(/\\s+/g, ""); } catch {}
+      try { const parsed = JSON.parse(decoded); const value = typeof parsed === "string" ? parsed : parsed.encoding || parsed.vibe || parsed.data || parsed.image || ""; if (typeof value === "string") encoding = value.replace(/^data:[^,]*,/, "").replace(/\s+/g, ""); } catch {}
     }
-    if (!encoding && /^[A-Za-z0-9+/=\\s]+$/.test(decoded) && decoded.length > 160 && decoded.length === bytes.length) encoding = decoded.replace(/\\s+/g, "");
+    if (!encoding && /^[A-Za-z0-9+/=\s]+$/.test(decoded) && decoded.length > 160 && decoded.length === bytes.length) encoding = decoded.replace(/\s+/g, "");
     if (!encoding) { let binary = ""; for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]); encoding = Buffer.from(binary, "binary").toString("base64"); }
     if (encoding.length < 160) return { status: 502, body: { error: "NovelAI 返回的 Vibe 编码过短" } };
     return { status: 200, body: { encoding, informationExtracted } };

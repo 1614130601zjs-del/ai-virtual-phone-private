@@ -292,7 +292,7 @@ export function ImageGenerationSettings() {
             if (current.length >= 16) throw new Error("最多保存 16 条 Vibe 参考。");
             updateNovelAi({ vibeReferences: [...current, {
                 id: `nai_vibe_${Date.now()}`,
-                name: file.name.replace(/\\.[^.]+$/, "") || "导入的 Vibe",
+                name: file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe",
                 model: naiSettings.activePreset.model,
                 ...parsed,
             }] });
@@ -342,7 +342,7 @@ export function ImageGenerationSettings() {
             const current = settings.novelai?.vibeReferences || [];
             if (current.length >= 16) throw new Error("最多保存 16 条 Vibe 参考。");
             updateNovelAi({ vibeReferences: [...current, {
-                id: `nai_vibe_${Date.now()}`, name: file.name.replace(/\\.[^.]+$/, "") || "图片 Vibe",
+                id: `nai_vibe_${Date.now()}`, name: file.name.replace(/\.[^.]+$/, "") || "图片 Vibe",
                 model: naiSettings.activePreset.model, encoding: result.encoding,
                 informationExtracted: result.informationExtracted ?? 1, strength: 0.6,
             }] });

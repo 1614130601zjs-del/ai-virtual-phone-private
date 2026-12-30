@@ -510,7 +510,7 @@ async function generateImageViaServer(params: {
 }
 
 function normalizeNovelAiBaseUrl(value?: string): string {
-  const base = (value || "https://image.novelai.net").trim().replace(/\\/+$/, "");
+  const base = (value || "https://image.novelai.net").trim().replace(/\/+$/, "");
   return (base || "https://image.novelai.net").replace(/\\/ai\\/generate-image$/i, "").replace(/\\/ai\\/encode-vibe$/i, "");
 }
 
@@ -542,7 +542,7 @@ function getNovelAiVibeParameters(model: string, vibes: Array<{ encoding: string
 
 export async function parseNovelAiVibeImport(raw: unknown, model: string): Promise<{ encoding: string; informationExtracted: number; strength: number } | null> {
   const modelKey = /nai-diffusion-3/i.test(model) ? "v3" : /nai-diffusion-4-5-curated/i.test(model) ? "v4-5curated" : /nai-diffusion-4-5-full/i.test(model) ? "v4-5full" : /nai-diffusion-4-curated/i.test(model) ? "v4curated" : /nai-diffusion-4-full/i.test(model) ? "v4full" : "";
-  const clean = (value: unknown) => String(value || "").trim().replace(/^data:(?:application\\/octet-stream|image\\/[^;]+);base64,/i, "").replace(/\\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  const clean = (value: unknown) => String(value || "").trim().replace(/^data:(?:application\/octet-stream|image\/[^;]+);base64,/i, "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   const valid = (value: unknown) => { const v = clean(value); return v.length > 160 && /^[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : ""; };
   const seen = new WeakSet<object>();
   let encoding = "";
