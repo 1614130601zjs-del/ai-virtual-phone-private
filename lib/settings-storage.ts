@@ -996,8 +996,11 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
                 presetId: mappedPresetId || activePresetId,
                 vibeGroupIds: Array.isArray(item.vibeGroupIds)
                     ? item.vibeGroupIds.filter((id: unknown): id is string => typeof id === "string" && vibeGroups.some(group => group.id === id)) : [],
-                vibePoolRefs: directRefs.map((ref: any) => ({ poolId: String(ref?.poolId ?? ref?.id ?? "") }))
-                    .filter((ref: any) => validPoolIds.has(ref.poolId)),
+                vibePoolRefs: directRefs.map((ref: any) => ({
+                    poolId: String(ref?.poolId ?? ref?.id ?? ""),
+                    ...(ref?.strength != null ? { strength: Math.max(0, Math.min(1, Number(ref.strength))) } : {}),
+                    ...(ref?.informationExtracted != null ? { informationExtracted: Math.max(0, Math.min(1, Number(ref.informationExtracted))) } : {}),
+                })).filter((ref: any) => validPoolIds.has(ref.poolId)),
             };
         })
         : naiPresets.map(preset => ({

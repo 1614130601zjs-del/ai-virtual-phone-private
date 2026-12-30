@@ -862,14 +862,40 @@ export function ImageGenerationSettings() {
                                         </label>
                                     )) : <span className="menu-desc">目前没有 Vibe 组。</span>}
                                     <label className="menu-desc pt-2">直接引用 Vibe 池中的单条编码</label>
-                                    {naiSettings.vibePool.length ? naiSettings.vibePool.map(vibe => (
-                                        <label key={vibe.id} className="flex items-center gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2 text-sm">
-                                            <input type="checkbox" checked={naiSettings.activeStylePreset.vibePoolRefs.some(ref => ref.poolId === vibe.id)}
-                                                onChange={event => updateStylePreset({ vibePoolRefs: event.target.checked ? [...naiSettings.activeStylePreset.vibePoolRefs, { poolId: vibe.id }] : naiSettings.activeStylePreset.vibePoolRefs.filter(ref => ref.poolId !== vibe.id) })} />
-                                            <span className="min-w-0 flex-1 truncate">{vibe.name}</span>
-                                            <span className="menu-desc">S {vibe.strength.toFixed(2)}</span>
-                                        </label>
-                                    )) : <span className="menu-desc">先在 Vibe 池导入或编码单条 Vibe。</span>}
+                                    {naiSettings.vibePool.length ? naiSettings.vibePool.map(vibe => {
+                                        const selectedRef = naiSettings.activeStylePreset.vibePoolRefs.find(ref => ref.poolId === vibe.id);
+                                        const updateSingleRef = (patch: { strength?: number; informationExtracted?: number }) => {
+                                            updateStylePreset({
+                                                vibePoolRefs: naiSettings.activeStylePreset.vibePoolRefs.map(ref => ref.poolId === vibe.id ? { ...ref, ...patch } : ref),
+                                            });
+                                        };
+                                        return (
+                                            <div key={vibe.id} className="flex flex-col gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2 text-sm">
+                                                <label className="flex items-center gap-2">
+                                                    <input type="checkbox" checked={!!selectedRef}
+                                                        onChange={event => updateStylePreset({
+                                                            vibePoolRefs: event.target.checked
+                                                                ? [...naiSettings.activeStylePreset.vibePoolRefs, { poolId: vibe.id, strength: vibe.strength, informationExtracted: vibe.informationExtracted }]
+                                                                : naiSettings.activeStylePreset.vibePoolRefs.filter(ref => ref.poolId !== vibe.id),
+                                                        })} />
+                                                    <span className="min-w-0 flex-1 truncate">{vibe.name}</span>
+                                                    <span className="menu-desc">{vibe.model}</span>
+                                                </label>
+                                                {selectedRef && (
+                                                    <div className="grid grid-cols-2 gap-3 pl-6">
+                                                        <label className="flex flex-col gap-1 menu-desc">Strength: {Number(selectedRef.strength ?? vibe.strength).toFixed(2)}
+                                                            <input type="range" min="0" max="1" step="0.01" value={selectedRef.strength ?? vibe.strength}
+                                                                onChange={event => updateSingleRef({ strength: Number(event.target.value) })} />
+                                                        </label>
+                                                        <label className="flex flex-col gap-1 menu-desc">Information Extracted: {Number(selectedRef.informationExtracted ?? vibe.informationExtracted).toFixed(2)}
+                                                            <input type="range" min="0" max="1" step="0.01" value={selectedRef.informationExtracted ?? vibe.informationExtracted}
+                                                                onChange={event => updateSingleRef({ informationExtracted: Number(event.target.value) })} />
+                                                        </label>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    }) : <span className="menu-desc">先在 Vibe 池导入或编码单条 Vibe。</span>}
                                     <div className="border-t border-[var(--c-card-border)] pt-3 flex flex-col gap-2">
                                         <label className="menu-label text-sm font-semibold">按角色绑定组合预设</label>
                                         <Select value={naiBindingCharacterId} onChange={event => setNaiBindingCharacterId(event.target.value)}>

@@ -281,7 +281,7 @@ export type NovelAiStylePreset = {
     name: string;
     presetId: string;
     vibeGroupIds: string[];
-    vibePoolRefs: Array<{ poolId: string }>;
+    vibePoolRefs: Array<{ poolId: string; strength?: number; informationExtracted?: number }>;
     /** @deprecated Migrated into vibePoolRefs. */
     vibeReferenceIds?: string[];
     /** @deprecated Migrated into presetId. */

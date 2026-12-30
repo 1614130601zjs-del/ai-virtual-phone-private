@@ -637,6 +637,47 @@ function collectNovelAiVibeCandidates(raw: any, fileName: string): Array<{ name:
     seen.add(value);
     if (Array.isArray(value)) { value.forEach((item, index) => walk(item, fallbackName + " " + (index + 1))); return; }
     const name = String(value.name || value.title || value.label || value.filename || fallbackName || "导入的 Vibe").trim();
+
+    // Shizhen stores encoded Vibes once in vibePool and keeps each original group
+    // as refs to those pool IDs. Import both layers: the pool remains available
+    // for single-item selection, while each refs array becomes an intact group.
+    const shizhenPool = Array.isArray(value.vibePool) ? value.vibePool
+      : Array.isArray(value.vibeReferences) ? value.vibeReferences : null;
+    const shizhenGroups = Array.isArray(value.vibes) ? value.vibes
+      : Array.isArray(value.vibeGroups) ? value.vibeGroups : null;
+    if (shizhenPool && shizhenGroups) {
+      for (let index = 0; index < shizhenPool.length; index++) {
+        const item = shizhenPool[index];
+        if (item && typeof item === "object") output.push({
+          name: String(item.name || item.title || `Vibe ${index + 1}`),
+          raw: item,
+        });
+      }
+      const poolById = new Map(shizhenPool.filter((item: any) => item && typeof item === "object" && item.id != null)
+        .map((item: any) => [String(item.id), item]));
+      for (let index = 0; index < shizhenGroups.length; index++) {
+        const group = shizhenGroups[index];
+        if (!group || typeof group !== "object") continue;
+        const refs = Array.isArray(group.refs) ? group.refs : Array.isArray(group.entries) ? group.entries : [];
+        const entries = refs.map((ref: any) => {
+          const poolItem = poolById.get(String(ref?.poolId ?? ref?.id ?? ""));
+          const item = poolItem || ref;
+          if (!item || typeof item !== "object") return null;
+          return {
+            ...item,
+            ...(ref?.strength != null ? { strength: ref.strength } : {}),
+            ...(ref?.informationExtracted != null ? { informationExtracted: ref.informationExtracted } : {}),
+          };
+        }).filter(Boolean);
+        if (entries.length) output.push({
+          name: String(group.name || group.title || `Vibe 组 ${index + 1}`),
+          raw: group,
+          entries,
+        });
+      }
+      return;
+    }
+
     const entriesKey = directArrays.find(key => Array.isArray(value[key]) && value[key].length);
     if (entriesKey && value[entriesKey].some((item: any) => item && typeof item === "object"
       && ("image" in item || "raw" in item || "encoding" in item || "identifier" in item || "encodings" in item))) {
@@ -1067,7 +1108,8 @@ export async function generateImageFromConfiguredApi(params: {
       const poolItem = vibePool.find(item => item.id === ref.poolId);
       if (poolItem) materialized.push({
         poolId: poolItem.id, encoding: poolItem.encoding,
-        informationExtracted: poolItem.informationExtracted, strength: poolItem.strength,
+        informationExtracted: Number(ref.informationExtracted ?? poolItem.informationExtracted),
+        strength: Number(ref.strength ?? poolItem.strength),
       });
     }
     const seenVibeIds = new Set<string>();
