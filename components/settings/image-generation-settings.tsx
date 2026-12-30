@@ -81,6 +81,8 @@ export function ImageGenerationSettings() {
     const [naiBindingCharacterId, setNaiBindingCharacterId] = useState("");
     const [expandedVibeGroupIds, setExpandedVibeGroupIds] = useState<string[]>([]);
     const [pendingDeleteOpenAiPresetId, setPendingDeleteOpenAiPresetId] = useState<string | null>(null);
+    const [editingNaiArtistPrompt, setEditingNaiArtistPrompt] = useState(false);
+    const [editingOpenAiPrompt, setEditingOpenAiPrompt] = useState(false);
     const openaiPresets = useMemo<OpenAiImagePreset[]>(() => (
         settings.openaiPresets?.length ? settings.openaiPresets : [{
             id: "preset_openai_default",
@@ -154,7 +156,8 @@ export function ImageGenerationSettings() {
 
     const addOpenAiPreset = useCallback(() => {
         const newId = `preset_openai_${Date.now()}`;
-        const newPreset = { ...activeOpenAiPreset, id: newId, name: `${activeOpenAiPreset.name || "默认方案"}（副本）` };
+        const newPreset = { ...activeOpenAiPreset, id: newId, name: "新建提示词", extraPrompt: "" };
+        setEditingOpenAiPrompt(true);
         persist({ ...settings, openaiPresets: [...openaiPresets, newPreset], activeOpenAiPresetId: newId, requestMode: newPreset.requestMode, apiKey: newPreset.apiKey, baseUrl: newPreset.baseUrl, model: newPreset.model, size: newPreset.size, quality: newPreset.quality, extraPrompt: newPreset.extraPrompt });
     }, [activeOpenAiPreset, openaiPresets, persist, settings]);
 
@@ -221,8 +224,11 @@ export function ImageGenerationSettings() {
         const newPreset: NovelAiPreset = {
             ...naiSettings.activePreset,
             id: newId,
-            name: `${naiSettings.activePreset.name} (副本)`,
+            name: "新建画师串",
+            positivePrompt: "",
+            negativePrompt: "",
         };
+        setEditingNaiArtistPrompt(true);
         updateNovelAi({
             presets: [...naiSettings.presets, newPreset],
             activePresetId: newId,
@@ -594,70 +600,34 @@ export function ImageGenerationSettings() {
                             </div>
 
                             {naiLibraryTab === "artist" && (
-                            <>
                                 <div className="flex flex-col gap-3 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <label className="menu-label text-sm font-semibold">画师串与完整生图参数</label>
-                                        <span className="menu-desc">当前编辑：{naiSettings.activePreset.name}</span>
+                                    <div className="flex items-center gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <Select aria-label="当前画师串" value={naiSettings.activePresetId} onChange={event => {
+                                                updateStylePreset({ presetId: event.target.value });
+                                                setEditingNaiArtistPrompt(false);
+                                            }}>
+                                                {naiSettings.presets.map(p => <option key={p.id} value={p.id}>{p.name || "未命名画师串"}</option>)}
+                                            </Select>
+                                        </div>
+                                        <button type="button" onClick={addPreset} className="ui-btn ui-btn-soft-action min-h-10 shrink-0 !px-3 text-xs"><Plus size={14} />新建</button>
+                                        <button type="button" onClick={() => setEditingNaiArtistPrompt(value => !value)} className="ui-btn ui-btn-soft-action min-h-10 shrink-0 !px-3 text-xs">{editingNaiArtistPrompt ? "收起" : "编辑"}</button>
                                     </div>
-                                    <label className="menu-desc">正向画师串 / 质量词</label>
-                                    <Textarea value={naiSettings.activePreset.positivePrompt} onChange={event => updateActivePreset({ positivePrompt: event.target.value })} placeholder="masterpiece, best quality, artist:..." rows={4} />
-                                    <label className="menu-desc">负面提示词</label>
-                                    <Textarea value={naiSettings.activePreset.negativePrompt} onChange={event => updateActivePreset({ negativePrompt: event.target.value })} placeholder="lowres, bad anatomy, bad hands..." rows={4} />
-                                    <span className="menu-desc opacity-70">模型、步数、CFG、采样器、调度器、质量词开关和 SMEA 也保存在这条画师串预设中；只有画面尺寸是全局共享设置。</span>
-                                </div>
-                                                        {/* 预设管理栏 */}
-                        <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
-                            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <label className="menu-label text-sm font-semibold">画师串库 · 完整生图参数</label>
-                                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                                    <button
-                                        type="button"
-                                        onClick={addPreset}
-                                        className="ui-btn ui-btn-soft-action min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"
-                                        title="复制当前画师串的完整参数"
-                                    >
-                                        <Plus size={14} />
-                                        新建画师串
-                                    </button>
-                                    {naiSettings.presets.length > 1 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setPendingDeletePresetId(naiSettings.activePresetId)}
-                                            className="ui-btn ui-btn-danger min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"
-                                            title="删除当前选中的预设"
-                                        >
-                                            <Trash2 size={14} />
-                                            删除预设
-                                        </button>
+                                    {editingNaiArtistPrompt && (
+                                        <div className="flex flex-col gap-2 border-t border-[var(--c-card-border)] pt-3">
+                                            <label className="menu-desc">画师串名称</label>
+                                            <Input value={naiSettings.activePreset.name} onChange={event => updateActivePreset({ name: event.target.value })} placeholder="画师串名称" />
+                                            <label className="menu-desc">正向画师串 / 质量词</label>
+                                            <Textarea value={naiSettings.activePreset.positivePrompt} onChange={event => updateActivePreset({ positivePrompt: event.target.value })} placeholder="masterpiece, best quality, artist:..." rows={4} />
+                                            <label className="menu-desc">负面提示词</label>
+                                            <Textarea value={naiSettings.activePreset.negativePrompt} onChange={event => updateActivePreset({ negativePrompt: event.target.value })} placeholder="lowres, bad anatomy, bad hands..." rows={4} />
+                                            <div className="flex justify-end">
+                                                {naiSettings.presets.length > 1 && <button type="button" onClick={() => setPendingDeletePresetId(naiSettings.activePresetId)} className="ui-btn ui-btn-danger min-h-9 !px-3 text-xs"><Trash2 size={14} />删除当前画师串</button>}
+                                            </div>
+                                        </div>
                                     )}
                                 </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">选择要编辑的画师串（同时更新当前组合引用）</span>
-                                    <Select
-                                        value={naiSettings.activePresetId}
-                                        onChange={(event) => updateStylePreset({ presetId: event.target.value })}
-                                    >
-                                        {naiSettings.presets.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name}</option>
-                                        ))}
-                                    </Select>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">预设名称</span>
-                                    <Input
-                                        type="text"
-                                        value={naiSettings.activePreset.name}
-                                        onChange={(event) => updateActivePreset({ name: event.target.value })}
-                                        placeholder="预设名称"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
+                            )}
                         {/* 预设详细参数 */}
                         <div className="flex flex-col gap-1">
                             <label className="menu-desc ml-1">模型 (Model)</label>
@@ -1010,15 +980,27 @@ export function ImageGenerationSettings() {
                             </Select>
                         </div>
                         <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
-                            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <label className="menu-label text-sm font-semibold">OpenAI API 配置预设</label>
-                                <div className="grid grid-cols-2 gap-2 sm:flex">
-                                    <button type="button" onClick={addOpenAiPreset} className="ui-btn ui-btn-soft-action min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"><Plus size={14} />新建预设</button>
-                                    {openaiPresets.length > 1 && <button type="button" onClick={() => setPendingDeleteOpenAiPresetId(activeOpenAiPresetId)} className="ui-btn ui-btn-danger min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"><Trash2 size={14} />删除预设</button>}
+                            <div className="flex items-center gap-2">
+                                <div className="min-w-0 flex-1">
+                                    <Select aria-label="当前 GPT 提示词" value={activeOpenAiPresetId} onChange={event => {
+                                        selectOpenAiPreset(event.target.value);
+                                        setEditingOpenAiPrompt(false);
+                                    }}>
+                                        {openaiPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name.trim() || "未命名提示词"}</option>)}
+                                    </Select>
                                 </div>
+                                <button type="button" onClick={addOpenAiPreset} className="ui-btn ui-btn-soft-action min-h-10 shrink-0 !px-3 text-xs"><Plus size={14} />新建</button>
+                                <button type="button" onClick={() => setEditingOpenAiPrompt(value => !value)} className="ui-btn ui-btn-soft-action min-h-10 shrink-0 !px-3 text-xs">{editingOpenAiPrompt ? "收起" : "编辑"}</button>
                             </div>
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <div className="flex flex-col gap-1">
+                            {editingOpenAiPrompt && (
+                                <div className="flex flex-col gap-2 border-t border-[var(--c-card-border)] pt-3">
+                                    <label className="menu-desc">GPT 提示词名称</label>
+                                    <Input type="text" value={activeOpenAiPreset.name} onChange={event => updateOpenAiPreset({ name: event.target.value })} placeholder="提示词名称" />
+                                    {openaiPresets.length > 1 && <div className="flex justify-end"><button type="button" onClick={() => setPendingDeleteOpenAiPresetId(activeOpenAiPresetId)} className="ui-btn ui-btn-danger min-h-9 !px-3 text-xs"><Trash2 size={14} />删除当前提示词</button></div>}
+                                </div>
+                            )}
+                        </div>
+                        <div className="flex flex-col gap-1">
                                     <span className="menu-desc ml-1">当前预设</span>
                                     <Select value={activeOpenAiPresetId} onChange={(event) => selectOpenAiPreset(event.target.value)}>
                                         {openaiPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name.trim() || "未命名预设"}</option>)}
@@ -1117,18 +1099,20 @@ export function ImageGenerationSettings() {
                             </div>
                         </div>
 
-                        <div className="flex flex-col gap-1">
-                            <label className="menu-desc ml-1">补充提示词</label>
-                            <Textarea
-                                value={activeOpenAiPreset.extraPrompt}
-                                onChange={(event) => updateOpenAiPreset({ extraPrompt: event.target.value })}
-                                placeholder="会和角色输出的图片描述一起发送给生图模型。"
-                                rows={4}
-                            />
-                            <p className="menu-desc ml-1 opacity-70">
-                                选择尺寸后会自动在末尾追加一句「{RATIO_HINT_MARKER}…」构图提示，用于纠正部分不认 size 参数的接口（如 gpt-image-2）。可手动修改或删除。
-                            </p>
-                        </div>
+                        {editingOpenAiPrompt && (
+                            <div className="flex flex-col gap-1">
+                                <label className="menu-desc ml-1">补充提示词</label>
+                                <Textarea
+                                    value={activeOpenAiPreset.extraPrompt}
+                                    onChange={(event) => updateOpenAiPreset({ extraPrompt: event.target.value })}
+                                    placeholder="会和角色输出的图片描述一起发送给生图模型。"
+                                    rows={4}
+                                />
+                                <p className="menu-desc ml-1 opacity-70">
+                                    选择尺寸后会自动在末尾追加一句「{RATIO_HINT_MARKER}…」构图提示，用于纠正部分不认 size 参数的接口（如 gpt-image-2）。可手动修改或删除。
+                                </p>
+                            </div>
+                        )}
                     </>
                 )}
 
