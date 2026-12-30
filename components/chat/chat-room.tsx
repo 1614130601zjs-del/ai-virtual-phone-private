@@ -1385,7 +1385,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         window.addEventListener(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, handler);
         return () => window.removeEventListener(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, handler);
     }, [session]);
-    const charAvatarUrl = (target: Character | null | undefined): string | null => (target ? avatarUrls[target.id] || target.avatar || null : null);
+    const charAvatarUrl = (target: Character | null | undefined): string | null => (target ? (target.id === character?.id && activeCharacterAccount ? activeCharacterAccount.avatar || avatarUrls[target.id] || character.avatar || null : avatarUrls[target.id] || target.avatar || null) : null);
     /** 选了身份的群：每个身份各自的头像（主身份沿用 "self" 那张聊天头像，其余 self:身份id） */
     const personaAvatarUrl = (identity: UserIdentity | null | undefined): string | null => (
         identity ? avatarUrls[groupUserAvatarKey(session, identity.id)] || identity.avatarUrl || null : null
