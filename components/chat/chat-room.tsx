@@ -6668,10 +6668,31 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                             : (session.alias || activeCharacter?.name || `User_${session.contactId.slice(-4)}`)}
                         {/* 双 user 群：标题下面一行「以 XX 发言」，点开换身份；对方输入中时让位给输入提示 */}
                         {!session.isGroup && userAccountOwner && (
-                            <button type="button" className="chat-speaker-switch" onClick={() => setShowUserAccounts(true)} aria-label="切换用户账号">
-                                {(userIdentity?.avatarUrl || userAccountOwner.avatarUrl) && <img src={userIdentity?.avatarUrl || userAccountOwner.avatarUrl} alt="" />}
-                                <span className="chat-speaker-switch-text">我：{userIdentity?.name || userAccountOwner.name}</span>
-                                <ChevronDown size={11} strokeWidth={2.2} />
+                            <button
+                                type="button"
+                                className="chat-user-account-avatar-trigger"
+                                onClick={() => setShowUserAccounts(true)}
+                                aria-label={`切换用户账号，当前：${userIdentity?.name || userAccountOwner.name}`}
+                                title={`切换账号：${userIdentity?.name || userAccountOwner.name}`}
+                                style={{
+                                    width: 36,
+                                    height: 36,
+                                    minWidth: 36,
+                                    padding: 0,
+                                    borderRadius: "50%",
+                                    overflow: "hidden",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    border: "1px solid var(--c-border)",
+                                    background: "var(--c-card)",
+                                    cursor: "pointer",
+                                    verticalAlign: "middle",
+                                }}
+                            >
+                                {userAvatarUrl
+                                    ? <img src={userAvatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                                    : <User size={19} color="var(--c-text)" />}
                             </button>
                         )}
                         {!session.isGroup && character && (
