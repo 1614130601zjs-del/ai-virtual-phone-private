@@ -627,7 +627,6 @@ export function ImageGenerationSettings() {
                                         </div>
                                     )}
                                 </div>
-                            )}
                         {/* 预设详细参数 */}
                         <div className="flex flex-col gap-1">
                             <label className="menu-desc ml-1">模型 (Model)</label>
@@ -999,19 +998,6 @@ export function ImageGenerationSettings() {
                                 </div>
                             )}
                         </div>
-                        <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">当前预设</span>
-                                    <Select value={activeOpenAiPresetId} onChange={(event) => selectOpenAiPreset(event.target.value)}>
-                                        {openaiPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name.trim() || "未命名预设"}</option>)}
-                                    </Select>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">预设备注</span>
-                                    <Input type="text" value={activeOpenAiPreset.name} onChange={(event) => updateOpenAiPreset({ name: event.target.value })} placeholder="未命名预设" />
-                                </div>
-                            </div>
-                        </div>
-
                         <div className="flex flex-col gap-1">
                             <label className="menu-desc ml-1">请求方式</label>
                             <Select value={activeOpenAiPreset.requestMode} onChange={(event) => updateOpenAiPreset({ requestMode: event.target.value as ImageGenerationSettingsType["requestMode"] })}>
