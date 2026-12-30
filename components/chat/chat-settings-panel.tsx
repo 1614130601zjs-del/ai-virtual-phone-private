@@ -609,6 +609,7 @@ export function ChatSettingsPanel({
 
     // ── 气泡和挂件：这个聊天里的每个人，头像用聊天窗里正显示的那张 ──
     const [showDecor, setShowDecor] = useState(false);
+    const [showChatLayout, setShowChatLayout] = useState(false);
     const decorAvatars = useChatAvatarOverrides(session.avatarOverrides);
     const decorPeople: DecorPerson[] = [
         ...(session.isGroup ? groupChars : [character])
@@ -1564,6 +1565,14 @@ export function ChatSettingsPanel({
                         <div className="menu-label-group"><span className="menu-label">气泡和挂件</span></div>
                         <div className="menu-right"><ChevronRight size={16} /></div>
                     </button>
+                    <button className="menu-item" onClick={() => setShowChatLayout(true)}>
+                        <ChatInfoIcon icon={SlidersHorizontal} color={BINDING_ACCENTS.api} />
+                        <div className="menu-label-group">
+                            <span className="menu-label">聊天排版</span>
+                            <span className="menu-desc">独立预览与调整当前聊天布局</span>
+                        </div>
+                        <div className="menu-right"><ChevronRight size={16} /></div>
+                    </button>
                 </div>
 
                 {/* Destructive Actions */}
@@ -2045,6 +2054,36 @@ export function ChatSettingsPanel({
                     }}
                     onCancel={() => setShowConfirmDelete(false)}
                 />
+            )}
+
+            {/* Sub-page: 当前聊天独立排版 */}
+            {showChatLayout && (
+                <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "var(--c-page-body-bg)" }}>
+                    <PageShell title="聊天排版" onBack={() => setShowChatLayout(false)}>
+                        <ChatLayoutPage
+                            embedded
+                            saveLabel="保存当前聊天排版"
+                            value={session.chatLayoutStyle?.layout}
+                            customCSS={session.chatLayoutStyle?.css || ""}
+                            userAvatar={decorAvatars.self || userIdentity?.avatarUrl || null}
+                            charAvatar={character ? (decorAvatars[character.id] || character.avatar || null) : null}
+                            userName={chatUserName}
+                            charName={characterName}
+                            onBack={() => setShowChatLayout(false)}
+                            onSave={(layout, css) => {
+                                const chatLayoutStyle = { layout, css };
+                                Object.assign(session, { chatLayoutStyle });
+                                const sessions = loadChatSessions();
+                                const index = sessions.findIndex(item => item.id === session.id);
+                                if (index >= 0) {
+                                    sessions[index] = { ...sessions[index], chatLayoutStyle };
+                                    saveChatSessions(sessions);
+                                }
+                                window.dispatchEvent(new CustomEvent("chat-session-layout-updated", { detail: { sessionId: session.id } }));
+                            }}
+                        />
+                    </PageShell>
+                </div>
             )}
 
             {/* Sub-page: 气泡和挂件 */}
