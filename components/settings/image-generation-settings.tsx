@@ -603,10 +603,10 @@ export function ImageGenerationSettings() {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">切换当前预设</span>
+                                    <span className="menu-desc ml-1">选择要编辑的画师串（同时更新当前组合引用）</span>
                                     <Select
                                         value={naiSettings.activePresetId}
-                                        onChange={(event) => updateNovelAi({ activePresetId: event.target.value })}
+                                        onChange={(event) => updateStylePreset({ presetId: event.target.value })}
                                     >
                                         {naiSettings.presets.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
