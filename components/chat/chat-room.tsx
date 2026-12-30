@@ -1395,7 +1395,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         window.addEventListener(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, handler);
         return () => window.removeEventListener(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, handler);
     }, [session]);
-    const charAvatarUrl = (target: Character | null | undefined): string | null => (target ? (target.id === character?.id && activeCharacterAccount ? activeCharacterAccount.avatar || avatarUrls[target.id] || character.avatar || null : avatarUrls[target.id] || target.avatar || null) : null);
+    const charAvatarUrl = (target: Character | null | undefined): string | null => (target ? (target.id === character?.id && target !== character ? target.avatar || avatarUrls[target.id] || character.avatar || null : avatarUrls[target.id] || target.avatar || null) : null);
     /** 选了身份的群：每个身份各自的头像（主身份沿用 "self" 那张聊天头像，其余 self:身份id） */
     const personaAvatarUrl = (identity: UserIdentity | null | undefined): string | null => (
         identity ? avatarUrls[groupUserAvatarKey(session, identity.id)] || identity.avatarUrl || null : null
@@ -7223,9 +7223,16 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             ) : (
                                                 <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0" {...pendantHostProps(personDecor.pendant)}>
                                                     {(() => {
+                                                        const savedCharacterAccount = !session.isGroup && msg.senderCharacterAccountId
+                                                            ? character?.alternateAccounts?.find(account => account.id === msg.senderCharacterAccountId)
+                                                            : undefined;
                                                         const senderChar = session.isGroup && msg.senderCharacterId
                                                             ? groupCharMap.get(msg.senderCharacterId) || character
-                                                            : character;
+                                                            : savedCharacterAccount && character ? {
+                                                                ...character,
+                                                                name: savedCharacterAccount.name,
+                                                                avatar: savedCharacterAccount.avatar,
+                                                            } : character;
                                                         return (
                                                             <>
                                                     <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id}>
@@ -7236,9 +7243,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                             window.clearTimeout(avatarTapTimerRef.current);
                                                             avatarTapTimerRef.current = null;
                                                         }
-                                                        const targetChar = session.isGroup && msg.senderCharacterId
-                                                            ? groupCharMap.get(msg.senderCharacterId) || character
-                                                            : character;
+                                                        const targetChar = senderChar;
                                                         if (targetChar) sendRichMessage("poke", { pokeTarget: targetChar.name });
                                                     }} className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden cursor-pointer" {...pendantFrameProps(personDecor.pendant)}>
                                                         <PendantAvatar pendant={personDecor.pendant}>
