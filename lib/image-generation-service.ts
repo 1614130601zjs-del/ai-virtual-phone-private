@@ -664,12 +664,11 @@ export type NovelAiVibeImportBatch = { singles: NovelAiVibeImport[]; groups: Nov
 export function parseNovelAiVibeImportBatch(raw: unknown, model: string, fileName = "导入的 Vibe"): NovelAiVibeImportBatch {
   const candidates = collectNovelAiVibeCandidates(raw, fileName);
   const output: NovelAiVibeImportBatch = { singles: [], groups: [] };
-  const seen = new Set<string>();
+  const seenSingles = new Set<string>();
   const parseItem = (item: any, fallbackName: string): NovelAiVibeImport | null => {
     const source = item?.raw ? { ...item.raw, image: item.image || item.raw.image || "" } : item;
     const parsed = parseNovelAiVibeEntry(source, model);
-    if (!parsed || seen.has(parsed.encoding)) return null;
-    seen.add(parsed.encoding);
+    if (!parsed) return null;
     return {
       name: String(item?.name || item?.title || item?.label || item?.filename || fallbackName).trim(),
       ...parsed,
@@ -680,11 +679,21 @@ export function parseNovelAiVibeImportBatch(raw: unknown, model: string, fileNam
   for (const candidate of candidates) {
     const name = candidate.name || fileName;
     if (candidate.entries?.length) {
-      const entries = candidate.entries.map((item, index) => parseItem(item, name + " " + (index + 1))).filter((item): item is NovelAiVibeImport => Boolean(item));
+      // Keep the same pool item in every group that originally referenced it.
+      const seenInGroup = new Set<string>();
+      const entries = candidate.entries.map((item, index) => parseItem(item, name + " " + (index + 1)))
+        .filter((item): item is NovelAiVibeImport => {
+          if (!item || seenInGroup.has(item.encoding)) return false;
+          seenInGroup.add(item.encoding);
+          return true;
+        });
       if (entries.length) output.groups.push({ name, entries });
     } else {
       const item = parseItem(candidate.raw, name);
-      if (item) output.singles.push(item);
+      if (item && !seenSingles.has(item.encoding)) {
+        seenSingles.add(item.encoding);
+        output.singles.push(item);
+      }
     }
   }
   return output;
@@ -727,15 +736,17 @@ export async function parseNovelAiVibeImportBundleFile(file: File, model: string
   };
   const archived = await readArchive(file);
   const combined: NovelAiVibeImportBatch = { singles: [], groups: [] };
-  const seen = new Set<string>();
+  const seenSingles = new Set<string>();
   for (const item of archived) {
     const batch = parseNovelAiVibeImportBatch(item.value, model, item.name || file.name);
-    for (const single of batch.singles) if (!seen.has(single.encoding)) { seen.add(single.encoding); combined.singles.push(single); }
-    for (const group of batch.groups) {
-      const entries = group.entries.filter(entry => !seen.has(entry.encoding));
-      entries.forEach(entry => seen.add(entry.encoding));
-      if (entries.length) combined.groups.push({ ...group, entries });
+    for (const single of batch.singles) {
+      if (!seenSingles.has(single.encoding)) {
+        seenSingles.add(single.encoding);
+        combined.singles.push(single);
+      }
     }
+    // Group membership is semantic: shared Vibe entries must remain in each original group.
+    combined.groups.push(...batch.groups);
   }
   if (combined.singles.length || combined.groups.length) return combined;
   const plain = directText.trim().replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
