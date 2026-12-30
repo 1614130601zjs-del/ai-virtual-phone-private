@@ -8,6 +8,9 @@ import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 export type FriendRequest = {
     id: string;
     characterId: string;
+    /** 发起申请时使用的 User / Character 账号组合；旧数据缺省代表双方主号。 */
+    userIdentityId?: string;
+    characterAccountId?: string;
     message: string;         // AI's friend request message
     status: "pending" | "accepted" | "rejected" | "abandoned";
     round: number;           // attempt number (1, 2, 3)
@@ -32,11 +35,13 @@ function saveFriendRequests(requests: FriendRequest[]): void {
     kvSet(STORAGE_KEY, JSON.stringify(requests));
 }
 
-export function addFriendRequest(characterId: string, message: string, round: number): FriendRequest {
+export function addFriendRequest(characterId: string, message: string, round: number, userIdentityId?: string, characterAccountId?: string): FriendRequest {
     const all = loadFriendRequests();
     const req: FriendRequest = {
         id: `freq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         characterId,
+        userIdentityId,
+        characterAccountId,
         message,
         status: "pending",
         round,
@@ -70,7 +75,8 @@ export function getPendingFriendRequests(): FriendRequest[] {
 
     const activeRequests = all.filter(r => {
         if (r.status !== "pending") return true;
-        const stale = !characterIds.has(r.characterId) || contactCharacterIds.has(r.characterId);
+        const isMainPair = !r.userIdentityId && !r.characterAccountId;
+        const stale = !characterIds.has(r.characterId) || (isMainPair && contactCharacterIds.has(r.characterId));
         if (stale) {
             changed = true;
             return false;
@@ -83,16 +89,20 @@ export function getPendingFriendRequests(): FriendRequest[] {
 }
 
 /** Get the latest request for a character (any status). */
-export function getLatestRequestForCharacter(characterId: string): FriendRequest | null {
-    const all = loadFriendRequests().filter(r => r.characterId === characterId);
+export function getLatestRequestForCharacter(characterId: string, userIdentityId?: string, characterAccountId?: string): FriendRequest | null {
+    const all = loadFriendRequests().filter(r => r.characterId === characterId
+        && (r.userIdentityId || undefined) === userIdentityId
+        && (r.characterAccountId || undefined) === characterAccountId);
     if (all.length === 0) return null;
     return all[all.length - 1];
 }
 
 /** Clean up all requests for a character (e.g., after accepting). */
-export function clearRequestsForCharacter(characterId: string): void {
+export function clearRequestsForCharacter(characterId: string, userIdentityId?: string, characterAccountId?: string): void {
     const all = loadFriendRequests();
-    saveFriendRequests(all.filter(r => r.characterId !== characterId));
+    saveFriendRequests(all.filter(r => r.characterId !== characterId
+        || (r.userIdentityId || undefined) !== userIdentityId
+        || (r.characterAccountId || undefined) !== characterAccountId));
 }
 
 /** Dispatch event for UI refresh. */
