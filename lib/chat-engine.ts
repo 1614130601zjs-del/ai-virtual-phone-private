@@ -1963,7 +1963,7 @@ export async function buildChatPromptMessages(
     const promptUserIdentities = session.isGroup ? userIdentities : (userIdentity ? [userIdentity] : []);
     const userMacroName = joinUserIdentityNames(promptUserIdentities);
     const attachedImages = config.enableImageRecognition === true ? options?.attachedImages : undefined;
-    const currentAccountPairKey = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    const currentAccountPairKey = getChatSessionAccountPairKey(session);
     // 被角色拉黑期间的消息只留在用户端；即使之后解除拉黑，也不会倒灌进角色历史。
     const visibleHistory = history.filter(message => message.hiddenFromCharacterAccountPair !== currentAccountPairKey);
     const historyForPrompt: ChatMessage[] = attachedImages?.length
