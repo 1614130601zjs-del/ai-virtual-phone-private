@@ -1006,6 +1006,7 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         }));
     const resolvedCanvas = typeof rawNai?.resolution === "string" && rawNai.resolution.trim()
         ? rawNai.resolution : (naiPresets.find(preset => preset.id === activePresetId)?.resolution || DEFAULT_NOVELAI_PRESET.resolution || "832x1216");
+    const legacyActiveStylePresetId = `nai_style_legacy_${activePresetId}`;
     const activeStylePresetId = typeof rawNai?.activeStylePresetId === "string"
         && stylePresets.some(item => item.id === rawNai.activeStylePresetId)
         ? rawNai.activeStylePresetId
