@@ -190,7 +190,7 @@ export function AvatarFrameOverlay({ side, targetId, children, frameOverride, se
     return () => { alive = false; };
   }, [frame.imageId, frame.imageUrl]);
   const imageMode = frame.mode === "image" && Boolean(image);
-  const scopeClass = "avf-" + side + "-" + (targetId || "default").replace(/[^a-z0-9_-]/gi, "_");
+  const scopeClass = "avf-" + side + "-" + (targetId || "default").replace(/[^a-z0-9_-]/gi, "_") + (sessionId ? "-s-" + sessionId.replace(/[^a-z0-9_-]/gi, "_") : "");
   const customCss = frame.mode === "css" ? cssForFrame(frame.css, "." + scopeClass) : "";
   return (
     <div className={"avf-root " + scopeClass} style={{ position: "relative", display: "inline-flex", overflow: "visible", isolation: "isolate" }}>
