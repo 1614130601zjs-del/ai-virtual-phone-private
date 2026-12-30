@@ -330,14 +330,19 @@ export function chatAccountPairKey(userIdentityId?: string, characterAccountId?:
     return `${userIdentityId || "user-main"}::${characterAccountId || "character-main"}`;
 }
 
+export function getChatSessionAccountPairKey(session: ChatSession): string {
+    const defaultIdentityId = session.userIdentityIds?.[0] || resolveUserIdentity(session.contactId, "chat")?.id;
+    return chatAccountPairKey(session.activeUserIdentityId || defaultIdentityId, session.activeCharacterAccountId);
+}
+
 export function isCharacterBlockingUser(session: ChatSession): boolean {
-    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    const key = getChatSessionAccountPairKey(session);
     const value = session.accountPairRelations?.[key]?.characterBlockedUser;
     return value ?? (!session.activeUserIdentityId && !session.activeCharacterAccountId && session.isBlacklisted === true);
 }
 
 export function setCharacterBlockingUser(session: ChatSession, blocked: boolean): void {
-    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    const key = getChatSessionAccountPairKey(session);
     session.accountPairRelations = {
         ...(session.accountPairRelations || {}),
         [key]: { ...(session.accountPairRelations?.[key] || {}), characterBlockedUser: blocked },
