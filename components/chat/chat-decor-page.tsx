@@ -17,9 +17,6 @@ import {
     resolveDecor,
     saveAvatarPendant,
     saveBubbleSkin,
-    saveChatLayout,
-    resolveChatLayout,
-    type ChatLayoutConfig,
     setSessionDecor,
     setSharedDecor,
     sharedDecorKey,
@@ -128,21 +125,6 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const decor = useChatDecor();
     const [personKey, setPersonKey] = useState(people[0]?.key ?? "self");
     const [editing, setEditing] = useState<Editing | null>(null);
-    const [layout, setLayout] = useState<ChatLayoutConfig>(() => resolveChatLayout(decor, sessionId));
-    useEffect(() => setLayout(resolveChatLayout(decor, sessionId)), [sessionId]);
-    const patchLayout = (patch: Partial<ChatLayoutConfig>) => {
-        setLayout(current => {
-            const next = { ...current, ...patch };
-            saveChatLayout(sessionId, next);
-            return next;
-        });
-    };
-    const layoutSlider = (label: string, key: keyof ChatLayoutConfig, min: number, max: number, suffix = "") => (
-        <label key={key} className="block min-w-0 text-xs">
-            <span className="mb-1 flex justify-between gap-2"><span>{label}</span><span className="tabular-nums">{layout[key]}{suffix}</span></span>
-            <input className="w-full" type="range" min={min} max={max} step={1} value={layout[key]} onChange={event => patchLayout({ [key]: Number(event.target.value) })} />
-        </label>
-    );
     const [frameStore, setFrameStore] = useState(() => readAvatarFrameStore());
     const [editingFrame, setEditingFrame] = useState<{ preset: AvatarFramePreset; isNew: boolean } | null>(null);
     useEffect(() => {
@@ -318,33 +300,6 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                         renderPreview={skin => <DecorBubble skinId={skin.id} side={side}>{sampleText}</DecorBubble>}
                     />
                 </div>
-
-                <div className="chat-decor-heading">聊天布局与位置</div>
-                <section className="rounded-xl border border-[var(--c-border)] p-3 space-y-3">
-                    <p className="text-xs opacity-65">{sessionId ? "仅作用于当前聊天" : "作用于全部聊天"}。可分别调整头像、气泡、昵称和时间戳的位置。</p>
-                    <div className="text-xs font-medium">头像</div>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                        {layoutSlider("头像大小", "avatarSize", 28, 64, "px")}
-                        {layoutSlider("头像圆角", "avatarRadius", 0, 50, "%")}
-                        {layoutSlider("头像上下偏移", "avatarOffsetY", -36, 36, "px")}
-                    </div>
-                    <div className="text-xs font-medium">整体与气泡</div>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                        {layoutSlider("整体缩放（头像＋气泡）", "msgScale", 65, 135, "%")}
-                        {layoutSlider("独立气泡缩放", "bubbleScale", 65, 135, "%")}
-                        {layoutSlider("头像与气泡间距", "rowGap", 4, 28, "px")}
-                        {layoutSlider("气泡水平偏移", "bubbleOffsetX", -40, 40, "px")}
-                        {layoutSlider("气泡垂直偏移", "bubbleOffsetY", -36, 36, "px")}
-                    </div>
-                    <div className="text-xs font-medium">昵称与时间戳</div>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                        {layoutSlider("昵称水平偏移", "nameOffsetX", -36, 36, "px")}
-                        {layoutSlider("昵称垂直偏移", "nameOffsetY", -28, 28, "px")}
-                        {layoutSlider("时间戳水平偏移", "metaOffsetX", -28, 28, "px")}
-                        {layoutSlider("时间戳垂直偏移", "metaOffsetY", -28, 28, "px")}
-                    </div>
-                    <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => patchLayout({ avatarSize:40, avatarRadius:50, msgScale:100, bubbleScale:100, rowGap:10, bubbleOffsetX:0, bubbleOffsetY:0, avatarOffsetY:0, nameOffsetX:0, nameOffsetY:0, metaOffsetX:0, metaOffsetY:0 })}>重置布局参数</button>
-                </section>
 
                 <div className="chat-decor-heading">头像框 <span className="text-xs font-normal opacity-60">作品库共用</span></div>
                 <p className="mb-2 text-xs opacity-60">保存一次，user 和 char 都能使用；两边可分别选择，char 自动镜像。</p>
