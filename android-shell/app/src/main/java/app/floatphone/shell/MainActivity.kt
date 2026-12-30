@@ -262,6 +262,16 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun getVersion(): String = VERSION
 
+        /** 保存本地聊天活跃日期快照，由 Android 闹钟在每天指定时间离线提醒。 */
+        @JavascriptInterface
+        fun updateChatStreakReminder(snapshotJson: String, time: String): Boolean {
+            if (!isTrustedShellPage()) return false
+            return runCatching {
+                ChatStreakReminderScheduler.update(this@MainActivity, snapshotJson, time)
+                true
+            }.getOrDefault(false)
+        }
+
         /** 现实桥：只报告当前设备能力和授权状态，不会主动申请敏感权限。 */
         @JavascriptInterface
         fun getDeviceActionCapabilities(): String =
