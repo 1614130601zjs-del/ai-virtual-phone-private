@@ -8,7 +8,7 @@ import { ChatRoom } from "./chat-room";
 import { MascotChatRoom } from "./mascot-chat-room";
 import { UserProfilePanel } from "./user-profile-panel";
 import { MessageCircle, Users, Aperture, UserRound } from "lucide-react";
-import { ChatSession, loadChatSessions, pushChatMessage, hydrateChatStorage } from "@/lib/chat-storage";
+import { ChatSession, loadChatSessions, pushChatMessage, hydrateChatStorage, CHAT_MESSAGE_PUSHED_EVENT } from "@/lib/chat-storage";
 import { notifyMascotPageContext } from "@/lib/mascot-events";
 import { loadCharacters } from "@/lib/character-storage";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
@@ -18,6 +18,7 @@ import { formatXiaohongshuShareForPrompt, type ChatSharePayload } from "@/lib/ch
 import { CHAT_OPEN_SESSION_EVENT, CHAT_OPEN_ADD_CONTACT_EVENT } from "@/lib/chat-notification-events";
 import { CHAT_SESSIONS_MERGED_EVENT, type ChatSessionsMergedDetail } from "@/lib/chat-session-merge";
 import { getMascotSettingsSnapshot } from "@/lib/mascot-settings";
+import { getChatStreakSnapshot, getChatStreakReminders, type ChatStreakReminder } from "@/lib/chat-streak-reminder";
 
 type TabKey = "messages" | "contacts" | "feeds" | "me";
 
@@ -41,6 +42,7 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
     const [visitedSessions, setVisitedSessions] = useState<Map<string, ChatSession>>(new Map());
     const [dbReady, setDbReady] = useState(false);
     const [hideTabBar, setHideTabBar] = useState(false);
+    const [streakReminders, setStreakReminders] = useState<ChatStreakReminder[]>([]);
 
     // Hydrate IndexedDB → in-memory caches on mount
     useEffect(() => {
@@ -53,6 +55,34 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
             }
         });
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Local streak reminder: refresh the IndexedDB-derived snapshot and hand it to the Android alarm.
+    useEffect(() => {
+        if (!dbReady) return;
+        const refreshStreakReminder = () => {
+            const snapshot = getChatStreakSnapshot();
+            const nativeShell = (window as Window & {
+                AndroidShell?: { updateChatStreakReminder?: (json: string, time: string) => boolean };
+            }).AndroidShell;
+            try {
+                nativeShell?.updateChatStreakReminder?.(JSON.stringify(snapshot), "23:55");
+            } catch (error) {
+                console.warn("[ChatStreak] native alarm sync failed:", error);
+            }
+            const now = new Date();
+            const isReminderWindow = now.getHours() === 23 && now.getMinutes() >= 55;
+            setStreakReminders(isReminderWindow ? getChatStreakReminders(snapshot, now) : []);
+        };
+        refreshStreakReminder();
+        const interval = window.setInterval(refreshStreakReminder, 15000);
+        window.addEventListener(CHAT_MESSAGE_PUSHED_EVENT, refreshStreakReminder);
+        window.addEventListener("visibilitychange", refreshStreakReminder);
+        return () => {
+            window.clearInterval(interval);
+            window.removeEventListener(CHAT_MESSAGE_PUSHED_EVENT, refreshStreakReminder);
+            window.removeEventListener("visibilitychange", refreshStreakReminder);
+        };
+    }, [dbReady]);
 
     // React to external session navigation (e.g., incoming call acceptance)
     // Only fires when initialSessionId CHANGES after mount (mount case handled by hydration above)
@@ -240,6 +270,37 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
             {...(activeSession || activeMascot ? { "data-room-active": "" } : {})}
             {...(hideTabBar ? { "data-tabbar-hidden": "" } : {})}
         >
+            {streakReminders.length > 0 && (
+                <div
+                    role="status"
+                    style={{
+                        position: "absolute", zIndex: 80, left: 12, right: 12, bottom: "calc(76px + env(safe-area-inset-bottom))",
+                        padding: "14px 16px", borderRadius: 18, background: "var(--c-card, rgba(30,30,34,.96))",
+                        color: "var(--c-text, #fff)", border: "1px solid var(--c-border, rgba(255,255,255,.16))",
+                        boxShadow: "0 10px 34px rgba(0,0,0,.24)", backdropFilter: "blur(18px)",
+                    }}
+                >
+                    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 5 }}>今天的聊天火花快要熄灭了</div>
+                    <div style={{ fontSize: 12, opacity: .78, marginBottom: 10 }}>
+                        {streakReminders.length} 个聊天还没有续上今天的连续记录
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                        {streakReminders.map(item => (
+                            <button
+                                key={item.sessionId}
+                                type="button"
+                                onClick={() => {
+                                    window.dispatchEvent(new CustomEvent(CHAT_OPEN_SESSION_EVENT, { detail: { sessionId: item.sessionId } }));
+                                    setStreakReminders([]);
+                                }}
+                                style={{ borderRadius: 999, padding: "7px 11px", fontSize: 12, background: "var(--c-bg, rgba(255,255,255,.1))", color: "inherit", border: "1px solid var(--c-border, rgba(255,255,255,.16))" }}
+                            >
+                                {item.name} · {item.streakDays}天
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
             {/* Chat app-level custom CSS (lower priority than per-session CSS) */}
             <SessionCustomCSS css={chatAppCSS || ""} scope=".chat-app" nightKey={nightSlotKeys.chatApp} />
             {/* The Main Content Area */}
