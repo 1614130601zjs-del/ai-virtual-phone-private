@@ -10,6 +10,7 @@ export type AvatarFrameConfig = {
   offsetX: number;
   offsetY: number;
   rotate: number;
+  flipX: boolean;
   opacity: number;
   layer: "front" | "back";
   css: string;
@@ -27,7 +28,7 @@ export type AvatarFrameStore = {
 export const AVATAR_FRAME_STORAGE_KEY = "ai_phone_avatar_frame_workshop_v1";
 export const DEFAULT_AVATAR_FRAME: AvatarFrameConfig = {
   mode: "preset", preset: "cute", imageId: "", imageUrl: "",
-  sizePct: 132, offsetX: 0, offsetY: 0, rotate: 0, opacity: 100,
+  sizePct: 132, offsetX: 0, offsetY: 0, rotate: 0, flipX: false, opacity: 100,
   layer: "front", css: "",
 };
 export const DEFAULT_NPC_AVATAR_FRAME: AvatarFrameConfig = {
@@ -48,6 +49,7 @@ function normalizeFrame(value: unknown, fallback: AvatarFrameConfig = DEFAULT_AV
     offsetX: clamp(raw.offsetX, -80, 80, fallback.offsetX),
     offsetY: clamp(raw.offsetY, -80, 80, fallback.offsetY),
     rotate: clamp(raw.rotate, -180, 180, fallback.rotate),
+    flipX: typeof raw.flipX === "boolean" ? raw.flipX : fallback.flipX,
     opacity: clamp(raw.opacity, 0, 100, fallback.opacity),
     layer: raw.layer === "back" || raw.layer === "front" ? raw.layer : fallback.layer,
     css: typeof raw.css === "string" ? raw.css.slice(0, 30000) : fallback.css,
