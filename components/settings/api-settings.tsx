@@ -346,13 +346,6 @@ export function ApiSettings() {
 
     return (
         <div className="flex flex-col gap-6">
-            {!currentFolder ? (
-                <div className="flex justify-end">
-                    <button type="button" onClick={addConfig} className="ui-btn ui-btn-primary rounded-[20px]">
-                        <Plus size={16} /> 新增渠道
-                    </button>
-                </div>
-            ) : null}
             {currentFolder ? (
                 <>
                     {/* 文件夹名已经在顶上标题栏里了，这里不再写一遍大字；最前面的图钉是置顶这个文件夹，变黑就是已置顶 */}
