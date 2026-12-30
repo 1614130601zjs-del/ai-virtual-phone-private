@@ -2210,7 +2210,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     );
 
     useEffect(() => {
-        setUserIdentity(getActiveGroupUserIdentity(session) ?? resolveUserIdentity(session.contactId, "chat"));
+        setUserIdentity(groupUserIdentities.find(identity => identity.id === session.activeUserIdentityId) ?? getActiveGroupUserIdentity(session) ?? groupUserIdentities[0] ?? resolveUserIdentity(session.contactId, "chat"));
         setTransientMessages([]);
         setOfflineMode(kvGet(CHAT_OFFLINE_MODE_PREFIX + session.id) === "1");
         setOfflineVisibleCount(OFFLINE_INITIAL_LOAD);
