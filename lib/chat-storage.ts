@@ -359,12 +359,12 @@ export function setCharacterBlockingUser(session: ChatSession, blocked: boolean)
 }
 
 export function isUserBlockingCharacter(session: ChatSession): boolean {
-    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    const key = getChatSessionAccountPairKey(session);
     return session.accountPairRelations?.[key]?.userBlockedCharacter === true;
 }
 
 export function setUserBlockingCharacter(session: ChatSession, blocked: boolean): void {
-    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    const key = getChatSessionAccountPairKey(session);
     session.accountPairRelations = {
         ...(session.accountPairRelations || {}),
         [key]: { ...(session.accountPairRelations?.[key] || {}), userBlockedCharacter: blocked },
