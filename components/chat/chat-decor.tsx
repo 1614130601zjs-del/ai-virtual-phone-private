@@ -16,7 +16,7 @@ import {
 } from "@/lib/chat-decor";
 
 /** 做好的气泡和挂件的样式。选择器只认自己的 id，没人用时不影响任何东西 */
-export function ChatDecorStyles({ decor, sessionId }: { decor: ChatDecorState; sessionId?: string }) {
+export function ChatDecorStyles({ decor }: { decor: ChatDecorState; sessionId?: string }) {
     const [bubbleImages, setBubbleImages] = useState<Record<string, string>>({});
     useEffect(() => {
         let cancelled = false;
