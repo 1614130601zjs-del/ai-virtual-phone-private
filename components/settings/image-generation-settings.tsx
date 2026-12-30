@@ -187,7 +187,9 @@ export function ImageGenerationSettings() {
         const activeStylePreset = stylePresets.find(item => item.id === nai?.activeStylePresetId) || stylePresets[0];
         const activePreset = presets.find(p => p.id === activeStylePreset.presetId) || fallbackPreset;
         return {
-            apiKey: nai?.apiKey || "", activePresetId: activePreset.id, presets, activePreset,
+            apiKey: nai?.apiKey || "",
+            connectionMode: nai?.connectionMode || (nai?.baseUrl ? "thirdParty" : "official"),
+            activePresetId: activePreset.id, presets, activePreset,
             resolution: nai?.resolution || fallbackPreset.resolution || "832x1216",
             vibePool, vibeGroups, stylePresets,
             activeStylePresetId: activeStylePreset.id, activeStylePreset,
@@ -340,7 +342,10 @@ export function ImageGenerationSettings() {
         }
         setIsFetchingNaiModels(true);
         try {
-            const fetched = await fetchNovelAiModels(naiSettings.apiKey, settings.novelai?.baseUrl);
+            const fetched = await fetchNovelAiModels(
+                naiSettings.apiKey,
+                naiSettings.connectionMode === "thirdParty" ? settings.novelai?.baseUrl : undefined,
+            );
             setNaiModels(fetched);
             setNaiTokenStatus({
                 success: true,
@@ -511,55 +516,63 @@ export function ImageGenerationSettings() {
                     </Select>
                 </div>
 
-                <div className="flex flex-col gap-1">
-                    <label className="menu-desc ml-1">请求方式</label>
-                    <Select
-                        value={settings.requestMode}
-                        onChange={(event) => updateSettings({
-                            requestMode: event.target.value as ImageGenerationSettingsType["requestMode"],
-                        })}
-                    >
-                        <option value="server">服务端转发（推荐，可避免跨域报错）</option>
-                        <option value="direct">浏览器直连（需接口允许 CORS 跨域）</option>
-                    </Select>
-                </div>
-
                 {settings.provider === "novelai" ? (
                     /* --- NovelAI 配置面板 --- */
                     <>
                         <div className="flex flex-col gap-1">
-                            <label className="menu-desc ml-1">NovelAI API Token</label>
-                            <Input
-                                type="password"
-                                value={naiSettings.apiKey}
-                                onChange={(event) => {
-                                    updateNovelAi({ apiKey: event.target.value });
-                                    setNaiTokenStatus(null);
-                                }}
-                                placeholder="pst-..."
-                            />
-                            <span className="menu-desc ml-1">可在 NovelAI 官网 Account 页面获取 Persistent API Token。</span>
-                            {naiTokenStatus && (
-                                <div role={naiTokenStatus.success ? "status" : "alert"} className="mt-2">
-                                    <Alert variant={naiTokenStatus.success ? "success" : "danger"}>
-                                        <AlertCircle size={16} className="mt-[2px] shrink-0" />
-                                        <span className="break-all leading-[1.5]">{naiTokenStatus.message}</span>
-                                    </Alert>
-                                </div>
-                            )}
+                            <label className="menu-desc ml-1">NovelAI 接入方式</label>
+                            <Select
+                                value={naiSettings.connectionMode}
+                                onChange={(event) => updateNovelAi({
+                                    connectionMode: event.target.value as "official" | "thirdParty",
+                                    ...(event.target.value === "official" ? { baseUrl: "" } : {}),
+                                })}
+                            >
+                                <option value="official">NovelAI 官网</option>
+                                <option value="thirdParty">第三方接口</option>
+                            </Select>
                         </div>
-
-                        <div className="flex flex-col gap-3 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
+                        {naiSettings.connectionMode === "official" ? (
                             <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">NAI 第三方 API 地址（可选）</label>
+                                <label className="menu-desc ml-1">NovelAI 官方 API Key</label>
                                 <Input
-                                    value={settings.novelai?.baseUrl || ""}
-                                    onChange={(event) => updateNovelAi({ baseUrl: event.target.value })}
-                                    placeholder="留空使用 https://image.novelai.net"
+                                    type="password"
+                                    value={naiSettings.apiKey}
+                                    onChange={(event) => {
+                                        updateNovelAi({ apiKey: event.target.value });
+                                        setNaiTokenStatus(null);
+                                    }}
+                                    placeholder="pst-..."
                                 />
-                                <span className="menu-desc ml-1">填写兼容 NovelAI 原生接口的 Base URL；可输入根地址或完整 /ai/generate-image 地址。</span>
+                                <span className="menu-desc ml-1">填写 NovelAI 官网 Account 页面提供的 Persistent API Token。</span>
                             </div>
-                        </div>
+                        ) : (
+                            <>
+                                <div className="flex flex-col gap-1">
+                                    <label className="menu-desc ml-1">第三方 API URL</label>
+                                    <Input type="url" value={settings.novelai?.baseUrl || ""}
+                                        onChange={(event) => updateNovelAi({ baseUrl: event.target.value })}
+                                        placeholder="https://example.com" />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <label className="menu-desc ml-1">第三方 Token</label>
+                                    <Input type="password" value={naiSettings.apiKey}
+                                        onChange={(event) => {
+                                            updateNovelAi({ apiKey: event.target.value });
+                                            setNaiTokenStatus(null);
+                                        }}
+                                        placeholder="填写第三方 Token" />
+                                </div>
+                            </>
+                        )}
+                        {naiTokenStatus && (
+                            <div role={naiTokenStatus.success ? "status" : "alert"} className="mt-2">
+                                <Alert variant={naiTokenStatus.success ? "success" : "danger"}>
+                                    <AlertCircle size={16} className="mt-[2px] shrink-0" />
+                                    <span className="break-all leading-[1.5]">{naiTokenStatus.message}</span>
+                                </Alert>
+                            </div>
+                        )}
 
                         <div className="flex flex-col gap-2">
                             <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="NAI 素材管理">
@@ -983,6 +996,15 @@ export function ImageGenerationSettings() {
                 ) : (
                     /* --- OpenAI 模式配置面板 --- */
                     <>
+                        <div className="flex flex-col gap-1">
+                            <label className="menu-desc ml-1">请求方式</label>
+                            <Select value={settings.requestMode} onChange={(event) => updateSettings({
+                                requestMode: event.target.value as ImageGenerationSettingsType["requestMode"],
+                            })}>
+                                <option value="server">服务端转发（推荐，可避免跨域报错）</option>
+                                <option value="direct">浏览器直连（需接口允许 CORS 跨域）</option>
+                            </Select>
+                        </div>
                         <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
                             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <label className="menu-label text-sm font-semibold">OpenAI API 配置预设</label>
