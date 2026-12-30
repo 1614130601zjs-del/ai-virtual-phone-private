@@ -288,7 +288,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
     if (showDecor) {
         return (
             <ChatDecorPage
-                people={[{ key: "char", name: "TA", avatar: null }, { key: "self", name: "我", avatar: identity?.avatarUrl || null }]}
+                mode="library"
                 onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowDecor(false); }}
             />
         );
