@@ -57,6 +57,8 @@ export type ChatSession = {
     userIdentityIds?: string[];
     /** 当前发言的 User 身份。 */
     activeUserIdentityId?: string;
+    /** 当前单聊使用的角色账号；为空时使用角色主号。 */
+    activeCharacterAccountId?: string;
     /** 角色拉黑当前用户；仅作用于该角色的单聊会话。 */
     isBlacklisted?: boolean;
     blacklistReason?: string;
