@@ -32,6 +32,9 @@ export type ChatContact = {
     id: string; // unique contact id
     characterId: string; // links to global character in character-storage.ts
     nickname?: string;
+    /** 好友关系所属账号组合；旧联系人缺省代表主号组合。 */
+    userIdentityId?: string;
+    characterAccountId?: string;
     addedAt: string; // ISO date
 };
 
@@ -755,9 +758,10 @@ function normalizeChatContacts(contacts: ChatContact[]): NormalizedList<ChatCont
             continue;
         }
         const item = characterId === contact.characterId ? contact : { ...contact, characterId };
-        const existingIndex = indexByCharacter.get(characterId);
+        const pairKey = characterId + '::' + (item.userIdentityId || 'user-main') + '::' + (item.characterAccountId || 'character-main');
+        const existingIndex = indexByCharacter.get(pairKey);
         if (existingIndex === undefined) {
-            indexByCharacter.set(characterId, normalized.length);
+            indexByCharacter.set(pairKey, normalized.length);
             normalized.push(item);
             if (item !== contact) changed = true;
             continue;
@@ -876,18 +880,22 @@ function saveRemovedContactIds(ids: Set<string>): void {
     kvSet(REMOVED_CONTACTS_KEY, JSON.stringify([...ids]));
 }
 
-function markContactRemoved(characterId: string): void {
+function contactPairRemovalKey(characterId: string, userIdentityId?: string, characterAccountId?: string): string {
+    return characterId + '::' + (userIdentityId || 'user-main') + '::' + (characterAccountId || 'character-main');
+}
+
+function markContactRemoved(characterId: string, userIdentityId?: string, characterAccountId?: string): void {
     if (!characterId) return;
     const ids = loadRemovedContactIds();
-    if (ids.has(characterId)) return;
-    ids.add(characterId);
+    ids.add(contactPairRemovalKey(characterId, userIdentityId, characterAccountId));
     saveRemovedContactIds(ids);
 }
 
-function unmarkContactRemoved(characterId: string): void {
+function unmarkContactRemoved(characterId: string, userIdentityId?: string, characterAccountId?: string): void {
     if (!characterId) return;
     const ids = loadRemovedContactIds();
-    if (!ids.delete(characterId)) return;
+    ids.delete(contactPairRemovalKey(characterId, userIdentityId, characterAccountId));
+    if (!userIdentityId && !characterAccountId) ids.delete(characterId);
     saveRemovedContactIds(ids);
 }
 
@@ -1176,26 +1184,31 @@ export function saveChatContacts(contacts: ChatContact[]) {
     dbReplaceContacts(normalized.items);
 }
 
-export function addChatContact(characterId: string): ChatContact | null {
-    // 任何一条"重新加上好友"的路径都会走到这里（通过好友申请、搜索添加、
-    // 后台引擎重新建联系），统一在这里解除删除状态，不会漏。
-    unmarkContactRemoved(characterId);
+export function addChatContact(characterId: string, userIdentityId?: string, characterAccountId?: string): ChatContact | null {
     const contacts = loadChatContacts();
-    if (contacts.find(c => c.characterId === characterId)) return null; // already exists
+    const matchesPair = (contact: ChatContact) => contact.characterId === characterId
+        && (contact.userIdentityId || undefined) === userIdentityId
+        && (contact.characterAccountId || undefined) === characterAccountId;
+    unmarkContactRemoved(characterId, userIdentityId, characterAccountId);
+    if (contacts.some(matchesPair)) return null;
 
     const newContact: ChatContact = {
         id: `contact_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         characterId,
+        userIdentityId,
+        characterAccountId,
         addedAt: new Date().toISOString()
     };
     saveChatContacts([...contacts, newContact]);
     return newContact;
 }
 
-export function removeChatContact(characterId: string) {
+export function removeChatContact(characterId: string, userIdentityId?: string, characterAccountId?: string) {
     const contacts = loadChatContacts();
-    saveChatContacts(contacts.filter(c => c.characterId !== characterId));
-    markContactRemoved(characterId);
+    saveChatContacts(contacts.filter(contact => contact.characterId !== characterId
+        || (contact.userIdentityId || undefined) !== userIdentityId
+        || (contact.characterAccountId || undefined) !== characterAccountId));
+    markContactRemoved(characterId, userIdentityId, characterAccountId);
 }
 
 // ── CRUD for Sessions ─────────────────────────
