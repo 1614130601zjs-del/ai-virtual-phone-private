@@ -16,6 +16,7 @@ type Props = {
   initialPreset?: AvatarFramePreset;
   avatar?: string | null;
   onSavePreset?: (preset: AvatarFramePreset) => void;
+  onDeletePreset?: (id: string) => void;
 };
 
 function cloneFrame(frame: AvatarFrameConfig): AvatarFrameConfig { return { ...frame }; }
@@ -209,7 +210,7 @@ export function AvatarFrameOverlay({ side, targetId, children, frameOverride, se
   );
 }
 
-export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, avatar, onSavePreset }: Props) {
+export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, avatar, onSavePreset, onDeletePreset }: Props) {
   const [store, setStore] = useState<AvatarFrameStore>(() => readAvatarFrameStore());
   const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(initialPreset?.frame || DEFAULT_AVATAR_FRAME));
   const [presetName, setPresetName] = useState(initialPreset?.name || "");
@@ -346,7 +347,10 @@ export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, 
             {status && <p className="text-xs opacity-70" role="status">{status}</p>}
             <div className="flex gap-2">
               <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm">取消</button>
-              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 py-2 text-sm font-semibold shadow-sm">保存并应用</button>
+              {initialPreset && onDeletePreset && <button type="button" onClick={() => {
+                if (window.confirm(`确定删除「${initialPreset.name}」这个头像框作品吗？删除后无法恢复。`)) onDeletePreset(initialPreset.id);
+              }} className="rounded-lg border border-[var(--c-danger)] px-3 py-2 text-sm text-[var(--c-danger)]">删除</button>}
+              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 py-2 text-sm font-semibold shadow-sm">保存</button>
             </div>
           </div>
         ) : (

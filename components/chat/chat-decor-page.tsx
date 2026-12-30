@@ -185,6 +185,13 @@ export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
                     avatar={person.avatar}
                     initialPreset={editingFrame.preset}
                     onClose={() => setEditingFrame(null)}
+                    onDeletePreset={(id) => {
+                        const next = { ...frameStore, presets: frameStore.presets.filter(item => item.id !== id) };
+                        writeAvatarFrameStore(next);
+                        setFrameStore(next);
+                        window.dispatchEvent(new Event("avatar-frame-store-updated"));
+                        setEditingFrame(null);
+                    }}
                     onSavePreset={(preset) => {
                         const savedPreset: AvatarFramePreset = { id: preset.id, name: preset.name, frame: { ...preset.frame } };
                         const exists = frameStore.presets.some(item => item.id === preset.id);
@@ -295,7 +302,7 @@ export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
                     />
                 </div>
                 {!libraryMode && <div className="mt-2 flex justify-end">
-                    <button type="button" className="ui-btn ui-btn-outline text-xs" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
+                    <button type="button" className="ui-btn ui-btn-outline text-xs" onClick={clearAppliedFrame}>取消当前聊天此对象的头像框</button>
                 </div>}
 
 
