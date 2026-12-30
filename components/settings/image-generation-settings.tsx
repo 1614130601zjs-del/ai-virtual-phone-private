@@ -590,7 +590,7 @@ export function ImageGenerationSettings() {
                                 ] as const).map(([key, label]) => (
                                     <button key={key} type="button" role="tab" aria-selected={naiLibraryTab === key}
                                         onClick={() => setNaiLibraryTab(key)}
-                                        className={`ui-btn min-h-10 !px-2 !py-2 text-sm ${naiLibraryTab === key ? "ui-btn-primary" : "ui-btn-soft-action"}`}>
+                                        className={`ui-btn ui-btn-soft-action min-h-10 !px-2 !py-2 text-sm ${naiLibraryTab === key ? "opacity-100 ring-1 ring-[var(--c-card-border)]" : "opacity-60"}`}>
                                         {label}
                                     </button>
                                 ))}
