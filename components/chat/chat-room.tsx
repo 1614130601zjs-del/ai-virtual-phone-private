@@ -4048,6 +4048,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 sessionId: session.id,
                 role: "user",
                 content: `${pokeSender} 拍了拍 ${pokeTarget}`,
+                ...(userIdentity ? { senderIdentityId: userIdentity.id } : {}),
+                ...(isCharacterBlockingUser(session) ? { hiddenFromCharacterAccountPair: getChatSessionAccountPairKey(session) } : {}),
                 mediaType: "poke",
                 mediaData: { pokeSender, pokeTarget },
             });
