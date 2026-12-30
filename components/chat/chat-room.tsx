@@ -7235,7 +7235,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                             } : character;
                                                         return (
                                                             <>
-                                                    <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id}>
+                                                    <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id} sessionId={session.id} personKey={session.isGroup ? (senderChar?.id || "") : session.contactId}>
                                                     <div onClick={() => {
                                                         if (senderChar) handleCharAvatarTap(senderChar.id);
                                                     }} onDoubleClick={() => {
@@ -7399,7 +7399,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             </button>
                                         )}
                                         {msg.role === "user" && !isEmptyBubble && (
-                                            <AvatarFrameOverlay side="user">
+                                            <AvatarFrameOverlay side="user" sessionId={session.id} personKey={msgUserIdentity ? groupUserAvatarKey(session, msgUserIdentity.id) : "self"}>
                                             <div
                                                 className="chat-msg-avatar w-[40px] h-[40px] rounded-[20px] bg-[var(--c-page-body-bg)] shrink-0 flex items-center justify-center overflow-hidden cursor-pointer"
                                                 onClick={() => { if (!isMultiSelectMode) setAvatarEditKey(msgUserIdentity ? groupUserAvatarKey(session, msgUserIdentity.id) : "self"); }}
@@ -7492,7 +7492,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                     return (
                                         <div key={`stream-${part.characterId}-${i}-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                             <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0" {...pendantHostProps(partDecor.pendant)}>
-                                                <AvatarFrameOverlay side="npc" targetId={senderChar?.id}>
+                                                <AvatarFrameOverlay side="npc" targetId={senderChar?.id} sessionId={session.id} personKey={senderChar?.id || ""}>
                                                 <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden" {...pendantFrameProps(partDecor.pendant)}>
                                                     <PendantAvatar pendant={partDecor.pendant}>
                                                         {charAvatarUrl(senderChar) ? <img src={charAvatarUrl(senderChar)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
@@ -7518,7 +7518,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 return (
                                     <div key={`stream-seg-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                         <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0" {...pendantHostProps(decorOf(session.contactId).pendant)}>
-                                            <AvatarFrameOverlay side="char" targetId={character?.id}>
+                                            <AvatarFrameOverlay side="char" targetId={character?.id} sessionId={session.id} personKey={session.contactId}>
                                             <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden" {...pendantFrameProps(decorOf(session.contactId).pendant)}>
                                                 <PendantAvatar pendant={decorOf(session.contactId).pendant}>
                                                     {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(activeCharacter)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
