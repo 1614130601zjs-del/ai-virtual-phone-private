@@ -3481,6 +3481,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     statusRegionMode: customStatusActive && statusPanel ? "custom" as const : undefined,
                     innerMonologue,
                     reasoningText: options?.reasoningText,
+                    senderName: activeCharacter?.name,
+                    senderCharacterAccountId: activeCharacterAccountId,
                     stateValues: stateValues.length > 0 ? stateValues : undefined,
                     freshStateValues,
                 });
@@ -3514,6 +3516,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 statusRegionMode: customStatusActive && idx === metaIdx && statusPanel ? "custom" as const : undefined,
                 innerMonologue: idx === metaIdx && innerMonologue ? innerMonologue : undefined,
                 reasoningText: idx === metaIdx ? options?.reasoningText : undefined,
+                senderName: activeCharacter?.name,
+                senderCharacterAccountId: activeCharacterAccountId,
                 stateValues: idx === metaIdx && stateValues.length > 0 ? stateValues : undefined,
                 freshStateValues: idx === metaIdx ? freshStateValues : undefined,
             }, options);
@@ -7265,7 +7269,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                         ? (msgUserName || session.userNickname?.trim() || userIdentity?.name || "你")
                                                         : session.isGroup
                                                             ? (msg.senderName || (msg.senderCharacterId ? groupCharMap.get(msg.senderCharacterId)?.name : "") || "群成员")
-                                                            : (session.alias || activeCharacter?.name || "TA");
+                                                            : (session.alias || msg.senderName || activeCharacter?.name || "TA");
                                                     // data-name 让美化主题能用 attr() 拿到名字（比如换成手填的 ID）
                                                     return <span className="chat-msg-meta-name" data-name={metaName}>{metaName}</span>;
                                                 })()}
@@ -7462,7 +7466,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                     </div>
                                     {/* Signature */}
                                     <div className="chat-thought-sig">
-                                        — {session.isGroup ? (msg.senderName || "群成员") : (activeCharacter?.name || "TA")}
+                                        — {session.isGroup ? (msg.senderName || "群成员") : (msg.senderName || activeCharacter?.name || "TA")}
                                     </div>
                                 </div>
                             )}
