@@ -239,8 +239,8 @@ export type NovelAiPreset = {
     id: string;
     name: string;
     model: string;
-    /** @deprecated Resolution is stored globally on NovelAiSettings. */
-    resolution?: string; // legacy migration only
+    /** @deprecated Kept only for old stored presets; generation always uses NovelAiSettings.resolution. */
+    resolution: string;
     steps: number;
     scale: number;
     sampler: string; // e.g. "k_euler", "k_dpmpp_2m", "k_euler_ancestral"
