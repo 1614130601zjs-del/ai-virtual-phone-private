@@ -313,11 +313,11 @@ const RICH_PATTERNS: {
     },
     // 单聊角色拉黑：只有明确输出协议标签才改变会话状态。
     {
-        regex: /\\[拉黑用户(?:[：:]([^\\]]*))?\\]/,
+        regex: /\[拉黑用户(?:[：:]([^\]]*))?\]/,
         build: (m) => ({ content: "", mediaType: "blacklist_notice" as const, mediaData: { blacklistAction: "block" as const, blacklistReason: (m[1] || "").trim() } }),
     },
     {
-        regex: /\\[解除拉黑\\]/,
+        regex: /\[解除拉黑\]/,
         build: () => ({ content: "", mediaType: "blacklist_notice" as const, mediaData: { blacklistAction: "unblock" as const } }),
     },
     // 群管理操作（权限在 processGroupParts 校验，无权限的标签直接丢弃）
