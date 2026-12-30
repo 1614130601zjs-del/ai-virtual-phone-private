@@ -92,6 +92,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
     const [sessions, setSessions] = useState<ChatSession[]>([]);
     const [listFilter, setListFilter] = useState("");
     const [listTab, setListTab] = useState<"all" | "private" | "group">("all");
+    const [userScope, setUserScope] = useState<"current" | "all">("current");
     const [showPlusMenu, setShowPlusMenu] = useState(false);
     const plusMenuRef = React.useRef<HTMLSpanElement>(null);
     useEffect(() => {
@@ -279,6 +280,22 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                         </button>
                     ))}
                 </div>
+                <div className="flex items-center gap-2 px-5 pt-3 pb-1">
+                    <button
+                        type="button"
+                        className={`chat-list-tab${userScope === "current" ? " active" : ""}`}
+                        onClick={() => setUserScope("current")}
+                    >
+                        当前 User
+                    </button>
+                    <button
+                        type="button"
+                        className={`chat-list-tab${userScope === "all" ? " active" : ""}`}
+                        onClick={() => setUserScope("all")}
+                    >
+                        所有 User
+                    </button>
+                </div>
                 <div className="px-5 pt-2 flex flex-col">
                     {(() => {
                             const contactIds = new Set(loadChatContacts().map(c => c.characterId));
@@ -289,6 +306,12 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                 && (!keyword || (mascotSettings.nickname || "AI助手").toLowerCase().includes(keyword));
                             const regularItems = [...sessions]
                             .filter(s => {
+                                if (userScope === "current" && identity?.id) {
+                                    const sessionUserIds = s.userIdentityIds?.length
+                                        ? s.userIdentityIds
+                                        : [s.activeUserIdentityId || resolveUserIdentity(s.contactId, "chat")?.id].filter((id): id is string => Boolean(id));
+                                    if (!sessionUserIds.includes(identity.id)) return false;
+                                }
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
                                 if (!hasSessionListContent(s.id)) return false;
                                 if (listTab === "private" && s.isGroup) return false;
