@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, isCharacterBlockingUser, setCharacterBlockingUser } from "@/lib/chat-storage";
+import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, chatAccountPairKey, isCharacterBlockingUser, setCharacterBlockingUser } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
 import { parseStateValues, mergeStateValues } from "@/lib/state-value-parser";
@@ -4054,6 +4054,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             role: "user",
             content,
             ...(userIdentity ? { senderIdentityId: userIdentity.id } : {}),
+            ...(isCharacterBlockingUser(session) && content.trim() !== "/申诉" ? { hiddenFromCharacterAccountPair: chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId) } : {}),
             mediaType,
             mediaData: walletDebit.mediaData,
             ...(mediaUrl ? { mediaUrl } : {}),
@@ -4604,6 +4605,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 role: "user",
                 content: currentText,
                 ...(userIdentity ? { senderIdentityId: userIdentity.id } : {}),
+                ...(isCharacterBlockingUser(session) && currentText.trim() !== "/申诉" ? { hiddenFromCharacterAccountPair: chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId) } : {}),
                 mediaType: diceOnly ? "dice" : isQuoting ? "quote" : undefined,
                 mediaData: diceOnly ? { diceFace } : isQuoting ? quoteData : undefined,
                 ...(options?.thought ? { userThought: options.thought, userThoughtSeen: isUserThoughtPeeking(session.id) } : {}),
