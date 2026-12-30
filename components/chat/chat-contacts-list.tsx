@@ -277,25 +277,31 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                 <div className="contact-letter-header text-[var(--c-icon)] py-2 ts-13 pl-1 font-semibold">{letter}</div>
                                 {grouped[letter].map(c => {
                                     const char = c.char!;
+                                    const characterAccount = char.alternateAccounts?.find(account => account.id === c.characterAccountId);
+                                    const contactName = characterAccount?.name || char.name || "UNNAMED";
+                                    const contactAvatar = characterAccount?.avatar || char.avatar;
                                     return (
                                         <div
                                             key={c.id}
                                             onClick={() => {
                                                 const sess = createOrGetSession(char.id);
+                                                sess.activeUserIdentityId = c.userIdentityId || identity?.id;
+                                                sess.activeCharacterAccountId = c.characterAccountId;
+                                                saveChatSessions(loadChatSessions().map(item => item.id === sess.id ? sess : item));
                                                 onSelectSession(sess);
                                             }}
                                             className="minimal-list-item"
                                         >
                                             <div className="minimal-avatar-wrapper">
-                                                {char.avatar ? (
-                                                    <img src={char.avatar} className="w-full h-full object-cover rounded-full" alt="" />
+                                                {contactAvatar ? (
+                                                    <img src={contactAvatar} className="w-full h-full object-cover rounded-full" alt="" />
                                                 ) : (
                                                     <ChatFallbackAvatar className="rounded-full" />
                                                 )}
                                             </div>
                                             <div className="flex-1 overflow-hidden h-[48px] flex flex-col justify-center gap-1">
                                                 <div className="ts-16 font-medium text-[var(--c-text-title)] truncate">
-                                                    {char.name || "UNNAMED"}
+                                                    {contactName}
                                                 </div>
                                                 <div className="ts-13 text-[var(--c-text)] opacity-80 truncate font-normal">
                                                     {latestPost[char.id] || "暂无动态"}
