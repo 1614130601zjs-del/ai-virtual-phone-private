@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE } from "@/lib/chat-storage";
+import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, isCharacterBlockingUser, setCharacterBlockingUser } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
 import { parseStateValues, mergeStateValues } from "@/lib/state-value-parser";
@@ -3390,21 +3390,19 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             throwIfGenerationStopped(options);
             if (p.mediaType === "blacklist_notice" && !session.isGroup) {
                 const action = p.mediaData?.blacklistAction;
-                if (action === "block" && !session.isBlacklisted) {
-                    session.isBlacklisted = true;
-                    session.blacklistReason = p.mediaData?.blacklistReason || undefined;
+                if (action === "block" && !isCharacterBlockingUser(session)) {
+                    setCharacterBlockingUser(session, true);
                     const sessions = loadChatSessions();
                     const index = sessions.findIndex(item => item.id === session.id);
-                    if (index >= 0) { sessions[index] = { ...sessions[index], isBlacklisted: true, blacklistReason: session.blacklistReason }; saveChatSessions(sessions); }
+                    if (index >= 0) { sessions[index] = { ...sessions[index], accountPairRelations: session.accountPairRelations, isBlacklisted: session.isBlacklisted }; saveChatSessions(sessions); }
                     pushFilteredPart({ content: charN + "已将你拉黑", mediaType: "blacklist_notice" });
                     break;
                 }
-                if (action === "unblock" && session.isBlacklisted) {
-                    session.isBlacklisted = false;
-                    session.blacklistReason = undefined;
+                if (action === "unblock" && isCharacterBlockingUser(session)) {
+                    setCharacterBlockingUser(session, false);
                     const sessions = loadChatSessions();
                     const index = sessions.findIndex(item => item.id === session.id);
-                    if (index >= 0) { sessions[index] = { ...sessions[index], isBlacklisted: false, blacklistReason: undefined }; saveChatSessions(sessions); }
+                    if (index >= 0) { sessions[index] = { ...sessions[index], accountPairRelations: session.accountPairRelations, isBlacklisted: session.isBlacklisted, blacklistReason: undefined }; saveChatSessions(sessions); }
                     pushFilteredPart({ content: charN + "解除了对你的拉黑", mediaType: "blacklist_notice" });
                     continue;
                 }
@@ -4165,8 +4163,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     const triggerAIResponse = async () => {
         const lastMessage = loadChatMessages(session.id).slice(-1)[0];
-        const isAppeal = !session.isGroup && session.isBlacklisted && lastMessage?.role === "user" && lastMessage.content.trim() === "/申诉";
-        if (!session.isGroup && session.isBlacklisted && !isAppeal) { showChatToast("你已被对方拉黑，可发送 /申诉 请求解除"); return; }
+        const characterBlockedCurrentUser = !session.isGroup && isCharacterBlockingUser(session);
+        const isAppeal = characterBlockedCurrentUser && lastMessage?.role === "user" && lastMessage.content.trim() === "/申诉";
+        if (characterBlockedCurrentUser && !isAppeal) { showChatToast("对方暂时不会收到这条消息"); return; }
         if (isGeneratingRef.current) {
             if (activeGenerationRuns.has(session.id)) return;
             // 上一轮被外部取消/顶替后收尾提前返回过，标记已是陈旧状态：复位后继续本次请求
@@ -4560,7 +4559,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     // 围观群/被禁言时用户不能发言
     const ensureGroupSpeakPermission = (): boolean => {
-        if (!session.isGroup && session.isBlacklisted) { showChatToast("你已被对方拉黑，暂时无法发送消息"); return false; }
         if (!session.isGroup) return true;
         if (session.isSpectator) {
             showChatToast("围观群不能发言，只能点生成");
@@ -4575,8 +4573,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     const handleSendText = (text: string, options?: { autoReply?: boolean; thought?: string }): boolean => {
-        const isAppeal = !session.isGroup && session.isBlacklisted && text.trim() === "/申诉";
-        if (!isAppeal && !ensureGroupSpeakPermission()) return false;
+        if (!ensureGroupSpeakPermission()) return false;
         if (isGenerating) {
             showChatToast("请先等待对方回复");
             return false;
@@ -6610,7 +6607,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 className="chat-plugin-header chat-room-main-pane"
             />
 
-            {!session.isGroup && session.isBlacklisted && (
+            {!session.isGroup && isCharacterBlockingUser(session) && (
                 <div className="mx-3 my-2 rounded-xl border border-red-300/40 bg-red-500/10 px-3 py-3 text-sm flex items-center justify-between gap-3">
                     <div className="min-w-0">
                         <div className="font-medium">你已被 {character?.name || "对方"} 拉黑</div>
@@ -6619,9 +6616,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     <button type="button" className="shrink-0 rounded-lg border px-3 py-2 text-xs" onClick={() => {
                         const sessions = loadChatSessions();
                         const index = sessions.findIndex(item => item.id === session.id);
-                        if (index >= 0) { sessions[index] = { ...sessions[index], isBlacklisted: false, blacklistReason: undefined }; saveChatSessions(sessions); }
-                        session.isBlacklisted = false;
-                        session.blacklistReason = undefined;
+                        setCharacterBlockingUser(session, false);
+                        if (index >= 0) { sessions[index] = { ...sessions[index], accountPairRelations: session.accountPairRelations, isBlacklisted: session.isBlacklisted, blacklistReason: undefined }; saveChatSessions(sessions); }
                         setMessages(prev => [...prev]);
                         showChatToast("已解除拉黑");
                     }}>解除拉黑</button>
