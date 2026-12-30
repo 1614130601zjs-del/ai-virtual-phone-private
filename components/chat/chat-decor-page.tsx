@@ -420,8 +420,8 @@ function WorkLibrary<T>({ items, selectedId, getId, getName, onPick, onEdit, onC
     getId: (item: T) => string;
     getName: (item: T) => string;
     onPick: (item: T) => void;
-    onEdit: (item: T) => void;
-    onCreate: () => void;
+    onEdit?: (item: T) => void;
+    onCreate?: () => void;
     createLabel?: string;
     renderPreview: (item: T) => React.ReactNode;
 }) {
@@ -435,15 +435,15 @@ function WorkLibrary<T>({ items, selectedId, getId, getName, onPick, onEdit, onC
                         label={getName(item)}
                         selected={selectedId === id}
                         onPick={() => onPick(item)}
-                        onEdit={() => onEdit(item)}
+                        {...(onEdit ? { onEdit: () => onEdit(item) } : {})}
                     >
                         {renderPreview(item)}
                     </Tile>
                 );
             })}
-            <Tile label={createLabel} onPick={onCreate}>
+            {onCreate && <Tile label={createLabel} onPick={onCreate}>
                 <Plus size={20} strokeWidth={1.6} />
-            </Tile>
+            </Tile>}
         </>
     );
 }
