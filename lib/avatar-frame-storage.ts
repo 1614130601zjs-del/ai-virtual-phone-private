@@ -90,7 +90,7 @@ export function readAvatarFrameStore(): AvatarFrameStore {
       })).filter(p => p.id) : [],
     };
   } catch {
-    return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_NPC_AVATAR_FRAME }, npcById: {}, presets: [] };
+    return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_NPC_AVATAR_FRAME }, npcById: {}, sessionById: {}, presets: [] };
   }
 }
 export function writeAvatarFrameStore(store: AvatarFrameStore): void {
