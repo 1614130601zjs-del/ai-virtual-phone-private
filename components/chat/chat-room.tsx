@@ -6818,7 +6818,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                        正文用轻量 pre-wrap 渲染（避免每帧 markdown/双语解析），落库时原地换成正式排版 */
                                     <div className="chat-offline-entry" data-role="assistant">
                                         <div className="chat-offline-avatar" aria-hidden="true">
-                                            {charAvatarUrl(character) ? <img src={charAvatarUrl(character)!} alt="" /> : <ChatFallbackAvatar />}
+                                            {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(activeCharacter)!} alt="" /> : <ChatFallbackAvatar />}
                                         </div>
                                         <div className="chat-offline-label-row">
                                             <div className="chat-offline-label">{session.isGroup ? (session.groupName || "群聊") : (activeCharacter?.name || "对方")}</div>
@@ -7512,7 +7512,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             <AvatarFrameOverlay side="char" targetId={character?.id}>
                                             <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden" {...pendantFrameProps(decorOf(session.contactId).pendant)}>
                                                 <PendantAvatar pendant={decorOf(session.contactId).pendant}>
-                                                    {charAvatarUrl(character) ? <img src={charAvatarUrl(character)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
+                                                    {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(activeCharacter)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
                                                 </PendantAvatar>
                                             </div>
                                             </AvatarFrameOverlay>
