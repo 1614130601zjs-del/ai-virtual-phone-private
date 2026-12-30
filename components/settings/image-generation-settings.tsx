@@ -772,8 +772,6 @@ export function ImageGenerationSettings() {
                                 <span className="text-xs font-medium">启用 SMEA Dyn</span>
                             </label>
                         </div>
-                                </>
-                            )}
 
                             {naiLibraryTab === "vibe" && (
                                 <div className="flex flex-col gap-3 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)]/40 p-3">
