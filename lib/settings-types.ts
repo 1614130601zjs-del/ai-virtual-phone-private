@@ -260,6 +260,22 @@ export type NovelAiVibeReference = {
     strength: number;
 };
 
+/** 可复用的画师串素材；不再和采样参数预设混在一起。 */
+export type NovelAiArtistString = {
+    id: string;
+    name: string;
+    positivePrompt: string;
+    negativePrompt: string;
+};
+
+/** 画师串与一组 Vibe 的组合；角色绑定只保存组合 ID。 */
+export type NovelAiStylePreset = {
+    id: string;
+    name: string;
+    artistStringId: string;
+    vibeReferenceIds: string[];
+};
+
 export type NovelAiSettings = {
     apiKey: string;
     /** 留空使用官方地址；填写时按第三方 NAI 兼容接口处理。 */
@@ -267,6 +283,11 @@ export type NovelAiSettings = {
     activePresetId: string;
     presets: NovelAiPreset[];
     vibeReferences?: NovelAiVibeReference[];
+    artistStrings?: NovelAiArtistString[];
+    stylePresets?: NovelAiStylePreset[];
+    activeStylePresetId?: string;
+    /** 角色 ID -> NAI 画师串/Vibe 组合预设 ID；未绑定时继承当前通用预设。 */
+    characterStylePresetBindings?: Record<string, string>;
     normalizeVibeStrengths?: boolean;
 };
 

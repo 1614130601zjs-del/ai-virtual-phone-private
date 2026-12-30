@@ -836,6 +836,20 @@ export const DEFAULT_IMAGE_GENERATION_SETTINGS: ImageGenerationSettings = {
         apiKey: "",
         activePresetId: DEFAULT_NOVELAI_PRESET.id,
         presets: [DEFAULT_NOVELAI_PRESET],
+        artistStrings: [{
+            id: "nai_artist_default",
+            name: "默认画师串",
+            positivePrompt: DEFAULT_NOVELAI_PRESET.positivePrompt,
+            negativePrompt: DEFAULT_NOVELAI_PRESET.negativePrompt,
+        }],
+        stylePresets: [{
+            id: "nai_style_default",
+            name: "默认预设",
+            artistStringId: "nai_artist_default",
+            vibeReferenceIds: [],
+        }],
+        activeStylePresetId: "nai_style_default",
+        characterStylePresetBindings: {},
     },
     characterReferences: {},
     imageHosting: {
@@ -928,21 +942,64 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         activePresetId = naiPresets[0].id;
     }
 
+    const vibeReferences = Array.isArray(rawNai?.vibeReferences)
+        ? rawNai.vibeReferences.filter((item: any) => item && typeof item.encoding === "string" && item.encoding.length > 160).map((item: any, index: number) => ({
+            id: typeof item.id === "string" ? item.id : `nai_vibe_${Date.now()}_${index}`,
+            name: typeof item.name === "string" ? item.name : `Vibe ${index + 1}`,
+            model: typeof item.model === "string" ? item.model : naiPresets[0].model,
+            encoding: item.encoding.replace(/^data:[^,]*,/, "").replace(/\\s+/g, ""),
+            informationExtracted: Math.max(0, Math.min(1, Number(item.informationExtracted ?? 1))),
+            strength: Math.max(0, Math.min(1, Number(item.strength ?? 0.6))),
+        }))
+        : [];
+    // 旧版正/负面提示词自动迁移为独立画师串，旧 Vibe 默认整体放入迁移后的组合。
+    const artistStrings: import("./settings-types").NovelAiArtistString[] = Array.isArray(rawNai?.artistStrings) && rawNai.artistStrings.length
+        ? rawNai.artistStrings.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => ({
+            id: item.id,
+            name: typeof item.name === "string" ? item.name : `画师串 ${index + 1}`,
+            positivePrompt: typeof item.positivePrompt === "string" ? item.positivePrompt : "",
+            negativePrompt: typeof item.negativePrompt === "string" ? item.negativePrompt : "",
+        }))
+        : [{
+            id: "nai_artist_legacy",
+            name: "默认画师串",
+            positivePrompt: naiPresets[0].positivePrompt || "",
+            negativePrompt: naiPresets[0].negativePrompt || "",
+        }];
+    const stylePresets: import("./settings-types").NovelAiStylePreset[] = Array.isArray(rawNai?.stylePresets) && rawNai.stylePresets.length
+        ? rawNai.stylePresets.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => ({
+            id: item.id,
+            name: typeof item.name === "string" ? item.name : `预设 ${index + 1}`,
+            artistStringId: typeof item.artistStringId === "string" && artistStrings.some(artist => artist.id === item.artistStringId)
+                ? item.artistStringId : artistStrings[0].id,
+            vibeReferenceIds: Array.isArray(item.vibeReferenceIds)
+                ? item.vibeReferenceIds.filter((id: unknown): id is string => typeof id === "string" && vibeReferences.some(vibe => vibe.id === id))
+                : [],
+        }))
+        : [{
+            id: "nai_style_legacy",
+            name: "默认预设",
+            artistStringId: artistStrings[0].id,
+            vibeReferenceIds: vibeReferences.map(vibe => vibe.id),
+        }];
+    const activeStylePresetId = typeof rawNai?.activeStylePresetId === "string"
+        && stylePresets.some(item => item.id === rawNai.activeStylePresetId)
+        ? rawNai.activeStylePresetId : stylePresets[0].id;
+    const rawCharacterBindings = rawNai?.characterStylePresetBindings && typeof rawNai.characterStylePresetBindings === "object"
+        ? rawNai.characterStylePresetBindings as Record<string, unknown> : {};
+    const characterStylePresetBindings = Object.fromEntries(Object.entries(rawCharacterBindings)
+        .filter(([, presetId]) => typeof presetId === "string" && stylePresets.some(item => item.id === presetId))) as Record<string, string>;
+
     const novelai: import("./settings-types").NovelAiSettings = {
         apiKey: typeof rawNai?.apiKey === "string" ? rawNai.apiKey : "",
         baseUrl: typeof rawNai?.baseUrl === "string" ? rawNai.baseUrl : "",
         activePresetId,
         presets: naiPresets,
-        vibeReferences: Array.isArray(rawNai?.vibeReferences)
-            ? rawNai.vibeReferences.filter((item: any) => item && typeof item.encoding === "string" && item.encoding.length > 160).map((item: any, index: number) => ({
-                id: typeof item.id === "string" ? item.id : `nai_vibe_${Date.now()}_${index}`,
-                name: typeof item.name === "string" ? item.name : `Vibe ${index + 1}`,
-                model: typeof item.model === "string" ? item.model : naiPresets[0].model,
-                encoding: item.encoding.replace(/^data:[^,]*,/, "").replace(/\\s+/g, ""),
-                informationExtracted: Math.max(0, Math.min(1, Number(item.informationExtracted ?? 1))),
-                strength: Math.max(0, Math.min(1, Number(item.strength ?? 0.6))),
-            }))
-            : [],
+        vibeReferences,
+        artistStrings,
+        stylePresets,
+        activeStylePresetId,
+        characterStylePresetBindings,
         normalizeVibeStrengths: rawNai?.normalizeVibeStrengths !== false,
     };
 

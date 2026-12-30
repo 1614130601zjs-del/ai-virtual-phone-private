@@ -998,14 +998,35 @@ export async function generateImageFromConfiguredApi(params: {
       : [DEFAULT_NOVELAI_PRESET];
     const activePreset = presets.find(p => p.id === settings.novelai?.activePresetId) || presets[0];
 
+    const nai = settings.novelai;
+    const stylePresets = nai?.stylePresets || [];
+    const characterStylePresetId = params.characterId ? nai?.characterStylePresetBindings?.[params.characterId] : undefined;
+    const stylePreset = stylePresets.find(item => item.id === characterStylePresetId)
+      || stylePresets.find(item => item.id === nai?.activeStylePresetId)
+      || stylePresets[0];
+    const artistString = nai?.artistStrings?.find(item => item.id === stylePreset?.artistStringId);
+    const legacyArtist = !nai?.artistStrings?.length ? {
+      positivePrompt: activePreset.positivePrompt || "",
+      negativePrompt: activePreset.negativePrompt || "",
+    } : null;
     const positiveParts: string[] = [];
-    if (activePreset.positivePrompt?.trim()) positiveParts.push(activePreset.positivePrompt.trim());
+    const artistPrompt = artistString?.positivePrompt ?? legacyArtist?.positivePrompt ?? "";
+    if (artistPrompt.trim()) positiveParts.push(artistPrompt.trim());
     if (description) positiveParts.push(description);
     const fullPrompt = positiveParts.join(", ");
+    const activeGenerationPreset = {
+      ...activePreset,
+      negativePrompt: artistString?.negativePrompt ?? legacyArtist?.negativePrompt ?? activePreset.negativePrompt,
+    };
+    const allVibeReferences = nai?.vibeReferences || [];
+    const selectedVibeIds = stylePreset?.vibeReferenceIds;
+    const vibeReferences = stylePreset
+      ? allVibeReferences.filter(item => selectedVibeIds?.includes(item.id))
+      : allVibeReferences;
 
     const data = settings.requestMode === "direct"
-      ? await generateNovelAiDirect({ apiKey: naiApiKey, baseUrl: settings.novelai?.baseUrl, preset: activePreset, prompt: fullPrompt, vibeReferences: settings.novelai?.vibeReferences || [], normalizeVibeStrengths: settings.novelai?.normalizeVibeStrengths !== false, signal: params.signal })
-      : await generateNovelAiViaServer({ apiKey: naiApiKey, baseUrl: settings.novelai?.baseUrl, preset: activePreset, prompt: fullPrompt, vibeReferences: settings.novelai?.vibeReferences || [], normalizeVibeStrengths: settings.novelai?.normalizeVibeStrengths !== false, signal: params.signal });
+      ? await generateNovelAiDirect({ apiKey: naiApiKey, baseUrl: nai?.baseUrl, preset: activeGenerationPreset, prompt: fullPrompt, vibeReferences, normalizeVibeStrengths: nai?.normalizeVibeStrengths !== false, signal: params.signal })
+      : await generateNovelAiViaServer({ apiKey: naiApiKey, baseUrl: nai?.baseUrl, preset: activeGenerationPreset, prompt: fullPrompt, vibeReferences, normalizeVibeStrengths: nai?.normalizeVibeStrengths !== false, signal: params.signal });
 
     throwIfAborted(params.signal);
     const mimeType = data.mimeType || "image/png";
