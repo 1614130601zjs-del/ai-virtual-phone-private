@@ -59,6 +59,8 @@ export type ChatSession = {
     activeUserIdentityId?: string;
     /** 当前单聊使用的角色账号；为空时使用角色主号。 */
     activeCharacterAccountId?: string;
+    /** 账号组合级别的双向拉黑状态；key = User 身份 ID + Character 账号 ID。 */
+    accountPairRelations?: Record<string, { userBlockedCharacter?: boolean; characterBlockedUser?: boolean }>;
     /** 角色拉黑当前用户；仅作用于该角色的单聊会话。 */
     isBlacklisted?: boolean;
     blacklistReason?: string;
@@ -320,7 +322,43 @@ export type ChatMessage = {
     senderIdentityId?: string; // 双 user 群：{{user}} 这条是哪个身份（面具 id）发的；没有 = 主身份
 };
 
-export type ChatAppSettings = {
+
+/** 账号组合关系键：不同大小号之间的拉黑互不继承。 */
+export function chatAccountPairKey(userIdentityId?: string, characterAccountId?: string): string {
+    return `${userIdentityId || "user-main"}::${characterAccountId || "character-main"}`;
+}
+
+export function isCharacterBlockingUser(session: ChatSession): boolean {
+    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    const value = session.accountPairRelations?.[key]?.characterBlockedUser;
+    return value ?? (!session.activeUserIdentityId && !session.activeCharacterAccountId && session.isBlacklisted === true);
+}
+
+export function setCharacterBlockingUser(session: ChatSession, blocked: boolean): void {
+    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    session.accountPairRelations = {
+        ...(session.accountPairRelations || {}),
+        [key]: { ...(session.accountPairRelations?.[key] || {}), characterBlockedUser: blocked },
+    };
+    if (!session.activeUserIdentityId && !session.activeCharacterAccountId) {
+        session.isBlacklisted = blocked;
+        if (!blocked) session.blacklistReason = undefined;
+    }
+}
+
+export function isUserBlockingCharacter(session: ChatSession): boolean {
+    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    return session.accountPairRelations?.[key]?.userBlockedCharacter === true;
+}
+
+export function setUserBlockingCharacter(session: ChatSession, blocked: boolean): void {
+    const key = chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId);
+    session.accountPairRelations = {
+        ...(session.accountPairRelations || {}),
+        [key]: { ...(session.accountPairRelations?.[key] || {}), userBlockedCharacter: blocked },
+    };
+}
+\nexport type ChatAppSettings = {
     globalAppBackground?: string; // base64 or URL
     timeAware?: boolean; // When true, inject timestamps into prompt so AI knows message timing (default: true)
     promptViewerEnabled?: boolean; // When true, show the floating prompt viewer entry
