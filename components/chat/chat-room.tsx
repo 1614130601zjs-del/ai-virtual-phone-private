@@ -3753,7 +3753,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const formatSysMsgForUI = (content: string, msg?: ChatMessage): string => {
         // 屏幕速聊那行：不换成「你」，写「我的网名」（没设就是人设名字）
         if (msg && isScreenChatNotice(msg)) {
-            return formatScreenChatNotice(session.userNickname?.trim() || userIdentity?.name || "我", sysNoticeCharName(character?.name || "对方"));
+            return formatScreenChatNotice(session.userNickname?.trim() || userIdentity?.name || "我", sysNoticeCharName(activeCharacter?.name || "对方"));
         }
         let text = content;
         const charN = character?.name || "对方";
