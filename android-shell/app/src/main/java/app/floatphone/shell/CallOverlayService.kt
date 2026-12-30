@@ -254,7 +254,7 @@ class CallOverlayService : Service() {
         fun promoteToMicrophone(context: Context) {
             if (Build.VERSION.SDK_INT < 29) return
             val instance = liveInstance ?: return
-            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
             instance.main.post { instance.enableMicrophoneForegroundType() }
         }
 
@@ -446,7 +446,17 @@ class CallOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createChannel()
-        startForeground(NOTIF_ID, buildNotification())
+        if (Build.VERSION.SDK_INT >= 29) {
+            // 先只声明媒体播放类型；麦克风权限获批后再显式升级，避免 Android 14
+            // 在用户尚未授权 RECORD_AUDIO 时按 Manifest 全量类型启动而抛异常。
+            startForeground(
+                NOTIF_ID,
+                buildNotification(),
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
+        } else {
+            startForeground(NOTIF_ID, buildNotification())
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
