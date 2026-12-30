@@ -1941,9 +1941,13 @@ export async function buildChatPromptMessages(
         ? []
         : (activeSlot.regexIds || []).map(id => allRegexes.find(r => r.id === id)).filter(Boolean) as typeof allRegexes;
 
-    // 角色可以绑好几个身份：都进提示词，{{user}} 写成「小满、阿澈」
-    const userIdentities = resolveUserIdentities(character.id, resolvedAppId);
-    const userIdentity = userIdentities[0] ?? null;
+    // 单聊/群聊均可绑定多个 User 账号；会话内选定的账号列表优先于角色默认绑定。
+    const boundUserIdentities = resolveUserIdentities(character.id, resolvedAppId);
+    const sessionIdentityIds = session.userIdentityIds || [];
+    const userIdentities = sessionIdentityIds.length > 0
+        ? sessionIdentityIds.map(id => boundUserIdentities.find(identity => identity.id === id)).filter((identity): identity is NonNullable<typeof identity> => Boolean(identity))
+        : boundUserIdentities;
+    const userIdentity = userIdentities.find(identity => identity.id === session.activeUserIdentityId) ?? userIdentities[0] ?? null;
     const userMacroName = joinUserIdentityNames(userIdentities);
     const attachedImages = config.enableImageRecognition === true ? options?.attachedImages : undefined;
     const historyForPrompt: ChatMessage[] = attachedImages?.length
