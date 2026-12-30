@@ -161,22 +161,27 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
   });
 }
 
-export function AvatarFrameOverlay({ side, targetId, children, frameOverride }: {
+export function AvatarFrameOverlay({ side, targetId, children, frameOverride, sessionId, personKey }: {
   side: "user" | "char" | "npc"; targetId?: string; children: ReactNode; frameOverride?: AvatarFrameConfig;
+  sessionId?: string; personKey?: string;
 }) {
+  const resolveCurrentFrame = () => {
+    const store = readAvatarFrameStore();
+    return frameOverride || (sessionId && personKey ? store.sessionById?.[sessionId]?.[personKey] : undefined) || resolveAvatarFrame(store, side, targetId);
+  };
   const [frame, setFrame] = useState<AvatarFrameConfig>(() => {
-    const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+    const resolved = resolveCurrentFrame();
     return side === "char" ? mirrorFrame(resolved) : resolved;
   });
   const [image, setImage] = useState("");
   useEffect(() => {
       const refresh = () => {
-      const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+      const resolved = resolveCurrentFrame();
       setFrame(side === "char" ? mirrorFrame(resolved) : resolved);
     };
     window.addEventListener("avatar-frame-store-updated", refresh);
     return () => window.removeEventListener("avatar-frame-store-updated", refresh);
-  }, [side, targetId, frameOverride]);
+  }, [side, targetId, frameOverride, sessionId, personKey]);
   useEffect(() => {
     let alive = true;
     if (frame.imageId) {
