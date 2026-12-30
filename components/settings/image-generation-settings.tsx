@@ -80,6 +80,8 @@ export function ImageGenerationSettings() {
     const [naiLibraryTab, setNaiLibraryTab] = useState<"artist" | "vibe" | "preset">("artist");
     const [naiBindingCharacterId, setNaiBindingCharacterId] = useState("");
     const [expandedVibeGroupIds, setExpandedVibeGroupIds] = useState<string[]>([]);
+    const [vibePoolExpanded, setVibePoolExpanded] = useState(false);
+    const [vibeGroupsExpanded, setVibeGroupsExpanded] = useState(false);
     const [pendingDeleteOpenAiPresetId, setPendingDeleteOpenAiPresetId] = useState<string | null>(null);
     const [editingNaiArtistPrompt, setEditingNaiArtistPrompt] = useState(false);
     const [editingOpenAiPrompt, setEditingOpenAiPrompt] = useState(false);
@@ -796,8 +798,12 @@ export function ImageGenerationSettings() {
                                         归一化 Vibe 强度
                                     </label>
                                     <div className="flex flex-col gap-2">
-                                        <label className="menu-desc font-semibold">独立 Vibe 池（可直接被预设引用）</label>
-                                        {naiSettings.vibePool.length ? naiSettings.vibePool.map(vibe => (
+                                        <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={vibePoolExpanded} onClick={() => setVibePoolExpanded(value => !value)}>
+                                            <ChevronDown size={16} className={"shrink-0 transition-transform " + (vibePoolExpanded ? "rotate-180" : "")} />
+                                            <span className="menu-desc flex-1 font-semibold">独立 Vibe 池（可直接被预设引用）</span>
+                                            <span className="menu-desc">{naiSettings.vibePool.length} 条</span>
+                                        </button>
+                                        {vibePoolExpanded && (naiSettings.vibePool.length ? naiSettings.vibePool.map(vibe => (
                                             <div key={vibe.id} className="flex flex-col gap-2 rounded-lg border border-[var(--c-card-border)] p-3">
                                                 <div className="flex items-center justify-between gap-2">
                                                     <Input value={vibe.name} onChange={event => updateNovelAi({ vibePool: naiSettings.vibePool.map(item => item.id === vibe.id ? { ...item, name: event.target.value } : item) })} />
@@ -817,11 +823,15 @@ export function ImageGenerationSettings() {
                                                 </div>
                                                 <span className="menu-desc opacity-70">编码模型：{vibe.model} · {vibe.encoding.length.toLocaleString()} 字符</span>
                                             </div>
-                                        )) : <span className="menu-desc">池里还没有独立 Vibe。导入单条文件或编码图片即可添加。</span>}
+                                        )) : <span className="menu-desc">池里还没有独立 Vibe。导入单条文件或编码图片即可添加。</span>)}
                                     </div>
                                     <div className="flex flex-col gap-2 border-t border-[var(--c-card-border)] pt-3">
-                                        <label className="menu-desc font-semibold">保留原始结构的 Vibe 组</label>
-                                        {naiSettings.vibeGroups.length ? naiSettings.vibeGroups.map(group => {
+                                        <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={vibeGroupsExpanded} onClick={() => setVibeGroupsExpanded(value => !value)}>
+                                            <ChevronDown size={16} className={"shrink-0 transition-transform " + (vibeGroupsExpanded ? "rotate-180" : "")} />
+                                            <span className="menu-desc flex-1 font-semibold">保留原始结构的 Vibe 组</span>
+                                            <span className="menu-desc">{naiSettings.vibeGroups.length} 组</span>
+                                        </button>
+                                        {vibeGroupsExpanded && (naiSettings.vibeGroups.length ? naiSettings.vibeGroups.map(group => {
                                             const expanded = expandedVibeGroupIds.includes(group.id);
                                             return (
                                                 <div key={group.id} className="flex flex-col gap-2 rounded-lg border border-[var(--c-card-border)] px-3 py-2">
@@ -881,7 +891,7 @@ export function ImageGenerationSettings() {
                                                     )}
                                                 </div>
                                             );
-                                        }) : <span className="menu-desc">导入包含分组结构的文件后，原分组会显示在这里。</span>}
+                                        }) : <span className="menu-desc">导入包含分组结构的文件后，原分组会显示在这里。</span>)}
                                     </div>
                                     <span className="menu-desc opacity-70">组成员只引用池内编码，不重复保存编码数据；V3/V4/V4.5 按各自接口格式发送。</span>
                                 </div>
