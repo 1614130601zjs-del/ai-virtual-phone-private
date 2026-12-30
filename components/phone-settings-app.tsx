@@ -70,7 +70,6 @@ type SubPage =
 
 const SETTINGS_MENU = [
     { id: "models", icon: SlidersHorizontal, label: "模型与服务", desc: "语言模型、生图模型与语音模型", iconColor: BINDING_ACCENTS.api, glass: "api" },
-    { id: "api", icon: HardDrive, label: "语言模型", desc: "聊天、MCP 与辅助任务接口", iconColor: BINDING_ACCENTS.api , glass: "api" },
     { id: "voice", icon: Mic, label: "语音模型", desc: "语音合成与语音识别", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
     { id: "imageGeneration", icon: Image, label: "生图模型", desc: "GPT 与 NovelAI 生图配置", iconColor: CONTENT_APP_ACCENTS.moments , glass: "image-generation" },
     { id: "presets", icon: Fingerprint, label: "预设", desc: "角色预设", iconColor: BINDING_ACCENTS.preset , glass: "presets" },
