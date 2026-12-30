@@ -907,6 +907,7 @@ function restoreContactsForPrivateSessions(contacts: ChatContact[], sessions: Ch
         && session.contactId
         && characterIds.has(session.contactId)
         && !removedByUser.has(session.contactId)
+        && !removedByUser.has(contactPairRemovalKey(session.contactId, session.activeUserIdentityId || session.userIdentityIds?.[0] || resolveUserIdentity(session.contactId, "chat")?.id, session.activeCharacterAccountId))
         && Boolean(getLastVisibleSessionMessage(session.id))
     );
     if (privateSessionsWithMessages.length === 0 || contacts.length >= privateSessionsWithMessages.length) {
