@@ -1906,8 +1906,17 @@ export async function buildChatPromptMessages(
     toolsEnabled: boolean;
 }> {
     const chars = loadCharacters();
-    const character = chars.find(c => c.id === session.contactId);
-    if (!character) throw new ChatEngineError(`Character not found: ${session.contactId}`);
+    const baseCharacter = chars.find(c => c.id === session.contactId);
+    if (!baseCharacter) throw new ChatEngineError(`Character not found: ${session.contactId}`);
+    const characterAccount = (baseCharacter.alternateAccounts || []).find(account => account.id === session.activeCharacterAccountId);
+    // 账号只覆盖对外身份与人设；API、世界书、正则等仍继承同一个角色主档。
+    const character: Character = characterAccount ? {
+        ...baseCharacter,
+        name: characterAccount.name,
+        avatar: characterAccount.avatar,
+        persona: characterAccount.persona || baseCharacter.persona,
+        personality: characterAccount.personality ?? baseCharacter.personality,
+    } : baseCharacter;
 
     const resolvedAppId = options?.appId ?? "chat";
     const bindings = loadBindingConfig();
