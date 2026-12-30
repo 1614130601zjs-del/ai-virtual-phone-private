@@ -1265,6 +1265,17 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         window.addEventListener(GLOBAL_CHAT_STYLE_UPDATED_EVENT, refreshGlobalChatStyle);
         return () => window.removeEventListener(GLOBAL_CHAT_STYLE_UPDATED_EVENT, refreshGlobalChatStyle);
     }, []);
+    const [sessionChatStyle, setSessionChatStyle] = useState(session.chatLayoutStyle || null);
+    useEffect(() => {
+        const refreshSessionChatStyle = (event: Event) => {
+            const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
+            if (detail?.sessionId !== session.id) return;
+            setSessionChatStyle(session.chatLayoutStyle || null);
+        };
+        window.addEventListener("chat-session-layout-updated", refreshSessionChatStyle);
+        return () => window.removeEventListener("chat-session-layout-updated", refreshSessionChatStyle);
+    }, [session]);
+    const activeChatStyle = sessionChatStyle || globalChatStyle;
     const [liveCSS, setLiveCSS] = useState(session.customCSS || "");
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [transientMessages, setTransientMessages] = useState<ChatMessage[]>([]);
@@ -6582,26 +6593,26 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
             <style>{`
-                .session-${session.id} .chat-msg-wrapper { gap: ${globalChatStyle.layout.avatarGap}px; margin-bottom: ${globalChatStyle.layout.messageSpacing}px; }
+                .session-${session.id} .chat-msg-wrapper { gap: ${activeChatStyle.layout.avatarGap}px; margin-bottom: ${activeChatStyle.layout.messageSpacing}px; }
                 .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar,
-                .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.charAvatarSize}px; height: ${globalChatStyle.layout.charAvatarSize}px; }
+                .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.charAvatarSize}px; height: ${activeChatStyle.layout.charAvatarSize}px; }
                 .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar,
-                .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.userAvatarSize}px; height: ${globalChatStyle.layout.userAvatarSize}px; }
-                .session-${session.id} .chat-msg-content-wrap { max-width: ${globalChatStyle.layout.bubbleMaxWidth}%; }
-                ${globalChatStyle.layout.showNames ? `.session-${session.id} .chat-msg-meta { display: flex; align-items: center; gap: 6px; font-size: ${globalChatStyle.layout.nameFontSize}px; line-height: 1.35; color: var(--c-text-muted); margin-bottom: 3px; }` : ""}
+                .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.userAvatarSize}px; height: ${activeChatStyle.layout.userAvatarSize}px; }
+                .session-${session.id} .chat-msg-content-wrap { max-width: ${activeChatStyle.layout.bubbleMaxWidth}%; }
+                ${activeChatStyle.layout.showNames ? `.session-${session.id} .chat-msg-meta { display: flex; align-items: center; gap: 6px; font-size: ${activeChatStyle.layout.nameFontSize}px; line-height: 1.35; color: var(--c-text-muted); margin-bottom: 3px; }` : ""}
             `}</style>
             <SessionCustomCSS css={liveCSS || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
-            <SessionCustomCSS css={globalChatStyle.css || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
+            <SessionCustomCSS css={[globalChatStyle.css, sessionChatStyle?.css].filter(Boolean).join("\n") || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
             <ChatDecorStyles decor={decor} sessionId={session.id} />
-            {globalChatStyle.layout.manualFields?.length ? (
+            {activeChatStyle.layout.manualFields?.length ? (
                 <style>{`
-                    ${globalChatStyle.layout.manualFields.includes("avatarGap") ? `.session-${session.id} .chat-msg-wrapper { gap: ${globalChatStyle.layout.avatarGap}px !important; }` : ""}
-                    ${globalChatStyle.layout.manualFields.includes("messageSpacing") ? `.session-${session.id} .chat-msg-wrapper { margin-bottom: ${globalChatStyle.layout.messageSpacing}px !important; }` : ""}
-                    ${globalChatStyle.layout.manualFields.includes("charAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.charAvatarSize}px !important; height: ${globalChatStyle.layout.charAvatarSize}px !important; }` : ""}
-                    ${globalChatStyle.layout.manualFields.includes("userAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${globalChatStyle.layout.userAvatarSize}px !important; height: ${globalChatStyle.layout.userAvatarSize}px !important; }` : ""}
-                    ${globalChatStyle.layout.manualFields.includes("bubbleMaxWidth") ? `.session-${session.id} .chat-msg-content-wrap { max-width: ${globalChatStyle.layout.bubbleMaxWidth}% !important; }` : ""}
-                    ${globalChatStyle.layout.manualFields.includes("showNames") ? `.session-${session.id} .chat-msg-meta { display: ${globalChatStyle.layout.showNames ? "flex" : "none"} !important; }` : ""}
-                    ${globalChatStyle.layout.manualFields.includes("nameFontSize") ? `.session-${session.id} .chat-msg-meta { font-size: ${globalChatStyle.layout.nameFontSize}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("avatarGap") ? `.session-${session.id} .chat-msg-wrapper { gap: ${activeChatStyle.layout.avatarGap}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("messageSpacing") ? `.session-${session.id} .chat-msg-wrapper { margin-bottom: ${activeChatStyle.layout.messageSpacing}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("charAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.charAvatarSize}px !important; height: ${activeChatStyle.layout.charAvatarSize}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("userAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.userAvatarSize}px !important; height: ${activeChatStyle.layout.userAvatarSize}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("bubbleMaxWidth") ? `.session-${session.id} .chat-msg-content-wrap { max-width: ${activeChatStyle.layout.bubbleMaxWidth}% !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("showNames") ? `.session-${session.id} .chat-msg-meta { display: ${activeChatStyle.layout.showNames ? "flex" : "none"} !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("nameFontSize") ? `.session-${session.id} .chat-msg-meta { font-size: ${activeChatStyle.layout.nameFontSize}px !important; }` : ""}
                 `}</style>
             ) : null}
 
