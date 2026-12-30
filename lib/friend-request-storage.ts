@@ -75,7 +75,6 @@ export function getPendingFriendRequests(): FriendRequest[] {
 
     const activeRequests = all.filter(r => {
         if (r.status !== "pending") return true;
-        const isMainPair = !r.userIdentityId && !r.characterAccountId;
         const alreadyContact = contacts.some(contact => contact.characterId === r.characterId
             && (contact.userIdentityId || undefined) === (r.userIdentityId || undefined)
             && (contact.characterAccountId || undefined) === (r.characterAccountId || undefined));
