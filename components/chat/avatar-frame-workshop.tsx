@@ -341,7 +341,7 @@ export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, 
         </div>
         {status && <p className="text-xs opacity-75" role="status">{status}</p>}
         {onSavePreset ? (
-          <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
+          <div className="sticky bottom-0 z-30 -mx-4 border-t border-[var(--c-border)] bg-[var(--c-card)]/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur space-y-2">
             <label className="block text-xs opacity-70">作品名称</label>
             <input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="给头像框起个名字" maxLength={40} className="w-full rounded-lg border border-[var(--c-border)] bg-transparent px-3 py-2 text-sm"/>
             {status && <p className="text-xs opacity-70" role="status">{status}</p>}
