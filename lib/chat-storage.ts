@@ -319,6 +319,8 @@ export type ChatMessage = {
     // Group chat fields
     senderCharacterId?: string; // which character sent this assistant message in a group chat
     senderName?: string; // cached display name to avoid repeated lookups
+    /** 单聊角色账号身份；历史消息显示当时使用的角色小号。 */
+    senderCharacterAccountId?: string;
     senderIdentityId?: string; // 双 user 群：{{user}} 这条是哪个身份（面具 id）发的；没有 = 主身份
     /** 被角色拉黑期间发送的消息仅保留在 User 本地记录，不进入该账号组合的角色上下文。 */
     hiddenFromCharacterAccountPair?: string;
