@@ -985,6 +985,7 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         artistPresetMap.set(artist.id, migratedId);
     }
 
+    const groupedPoolIds = new Set(vibeGroups.flatMap(group => group.refs.map(ref => ref.poolId)));
     const stylePresets: import("./settings-types").NovelAiStylePreset[] = Array.isArray(rawNai?.stylePresets) && rawNai.stylePresets.length
         ? rawNai.stylePresets.filter((item: any) => item && typeof item.id === "string").map((item: any, index: number) => {
             const mappedPresetId = typeof item.presetId === "string" && naiPresets.some(preset => preset.id === item.presetId)
@@ -1005,7 +1006,10 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         })
         : naiPresets.map(preset => ({
             id: `nai_style_legacy_${preset.id}`, name: preset.name || "默认预设", presetId: preset.id,
-            vibeGroupIds: [], vibePoolRefs: vibePool.map(vibe => ({ poolId: vibe.id })),
+            // Keep imported groups as groups. Only pool entries that belong to no group
+            // become direct single-Vibe references in the migrated default preset.
+            vibeGroupIds: vibeGroups.map(group => group.id),
+            vibePoolRefs: vibePool.filter(vibe => !groupedPoolIds.has(vibe.id)).map(vibe => ({ poolId: vibe.id })),
         }));
     const resolvedCanvas = typeof rawNai?.resolution === "string" && rawNai.resolution.trim()
         ? rawNai.resolution : (naiPresets.find(preset => preset.id === activePresetId)?.resolution || DEFAULT_NOVELAI_PRESET.resolution || "832x1216");

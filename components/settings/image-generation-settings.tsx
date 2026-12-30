@@ -177,9 +177,11 @@ export function ImageGenerationSettings() {
         const fallbackPreset = presets.find(p => p.id === nai?.activePresetId) || presets[0];
         const vibePool = nai?.vibePool || nai?.vibeReferences || [];
         const vibeGroups = nai?.vibeGroups || [];
+        const groupedPoolIds = new Set(vibeGroups.flatMap(group => group.refs.map(ref => ref.poolId)));
         const stylePresets = nai?.stylePresets?.length ? nai.stylePresets : [{
             id: "nai_style_default", name: "默认预设", presetId: fallbackPreset.id,
-            vibeGroupIds: [], vibePoolRefs: vibePool.map(item => ({ poolId: item.id })),
+            vibeGroupIds: vibeGroups.map(group => group.id),
+            vibePoolRefs: vibePool.filter(item => !groupedPoolIds.has(item.id)).map(item => ({ poolId: item.id })),
         }];
         const activeStylePreset = stylePresets.find(item => item.id === nai?.activeStylePresetId) || stylePresets[0];
         const activePreset = presets.find(p => p.id === activeStylePreset.presetId) || fallbackPreset;
