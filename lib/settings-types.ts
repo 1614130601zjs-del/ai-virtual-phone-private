@@ -171,6 +171,8 @@ export type ApiConfig = {
     apiKey: string;
     baseUrl?: string;
     defaultModel: string;
+    /** 语言模型用途；旧配置未设置时兼容为全部用途 */
+    usageTypes?: Array<"chat" | "memorySummary" | "embedding" | "mascot" | "reasoningTranslate" | "qa" | "mixology">;
     enableNativeTools?: boolean;
     enableImageRecognition: boolean;
     enableImageGeneration: boolean;

@@ -517,7 +517,7 @@ export function BindingManager() {
     const getBindingFieldOptions = (field: BindingField): { id: string; name: string; hint?: string | null }[] => {
         switch (field) {
             case "apiConfigId":
-                return apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
+                return apiConfigs.filter(c => !c.usageTypes || c.usageTypes.includes("chat")).map(c => ({ id: c.id, name: c.name || c.provider }));
             case "voiceConfigId":
                 return voiceConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
             case "presetId":
@@ -603,7 +603,8 @@ export function BindingManager() {
         label: string,
     ) => {
         const currentValue = config[field];
-        const options = apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
+        const usageByField: Record<AuxBindingField, NonNullable<ApiConfig["usageTypes"]>[number]> = { memorySummaryApiConfigId: "memorySummary", embeddingApiConfigId: "embedding", mascotApiConfigId: "mascot", reasoningTranslateApiConfigId: "reasoningTranslate", qaApiConfigId: "qa", mixologyApiConfigId: "mixology" };
+        const options = apiConfigs.filter(c => !c.usageTypes || c.usageTypes.includes(usageByField[field])).map(c => ({ id: c.id, name: c.name || c.provider }));
         const selectedOption = options.find(o => o.id === currentValue);
         const displayValue = selectedOption ? selectedOption.name : "继承全局";
 
@@ -716,7 +717,14 @@ export function BindingManager() {
         }
         if (field === "apiConfigId" || field === "aux") {
             return {
-                items: apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider, folderId: c.folderId, pinned: c.pinned })),
+                items: apiConfigs.filter(c => {
+                    if (field === "apiConfigId") return !c.usageTypes || c.usageTypes.includes("chat");
+                    if (field === "aux" && activeAuxSheetField) {
+                        const usageByField: Record<AuxBindingField, NonNullable<ApiConfig["usageTypes"]>[number]> = { memorySummaryApiConfigId: "memorySummary", embeddingApiConfigId: "embedding", mascotApiConfigId: "mascot", reasoningTranslateApiConfigId: "reasoningTranslate", qaApiConfigId: "qa", mixologyApiConfigId: "mixology" };
+                        return !c.usageTypes || c.usageTypes.includes(usageByField[activeAuxSheetField]);
+                    }
+                    return true;
+                }).map(c => ({ id: c.id, name: c.name || c.provider, folderId: c.folderId, pinned: c.pinned })),
                 folders: apiConfigFolders,
                 rootOrder: loadApiConfigRootOrder(),
             };

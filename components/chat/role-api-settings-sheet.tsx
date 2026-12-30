@@ -96,7 +96,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             onChange={(event) => saveField("apiConfigId", event.target.value)}
                         >
                             <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.globalDefaults.apiConfigId)?.name || "全局默认"}）</option>
-                            {apiConfigs.map(config => (
+                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("chat")).map(config => (
                                 <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
                             ))}
                         </select>
@@ -115,7 +115,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             onChange={(event) => saveField("memorySummaryApiConfigId", event.target.value)}
                         >
                             <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.memorySummaryApiConfigId)?.name || "全局辅助 API"}）</option>
-                            {apiConfigs.map(config => (
+                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("memorySummary")).map(config => (
                                 <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
                             ))}
                         </select>
@@ -134,7 +134,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             onChange={(event) => saveField("embeddingApiConfigId", event.target.value)}
                         >
                             <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.embeddingApiConfigId)?.name || "全局辅助 API"}）</option>
-                            {apiConfigs.map(config => (
+                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("embedding")).map(config => (
                                 <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
                             ))}
                         </select>
