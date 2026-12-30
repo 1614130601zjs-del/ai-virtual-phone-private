@@ -350,7 +350,9 @@ export function setCharacterBlockingUser(session: ChatSession, blocked: boolean)
         ...(session.accountPairRelations || {}),
         [key]: { ...(session.accountPairRelations?.[key] || {}), characterBlockedUser: blocked },
     };
-    if (!session.activeUserIdentityId && !session.activeCharacterAccountId) {
+    const defaultUserId = session.userIdentityIds?.[0] || resolveUserIdentity(session.contactId, "chat")?.id;
+    const currentUserId = session.activeUserIdentityId || defaultUserId;
+    if (currentUserId === defaultUserId && !session.activeCharacterAccountId) {
         session.isBlacklisted = blocked;
         if (!blocked) session.blacklistReason = undefined;
     }
