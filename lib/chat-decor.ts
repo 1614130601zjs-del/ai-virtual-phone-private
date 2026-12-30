@@ -1,7 +1,7 @@
 "use client";
 
 // 聊天里的气泡和头像挂件：叠在当前美化上面的一层。
-// 做好的气泡、挂件都存在这里，TA 和我各有一份（owner），改一边的不会动到另一边。选哪个分两层：
+// 做好的气泡作品保存在同一份全局库，user 和 char 都能看到；owner 仅保留旧作品来源信息，不参与气泡库过滤。挂件仍按对象区分。选哪个分两层：
 //   shared    全部聊天共用的，只分 TA / 我
 //   sessions  某个聊天单独选的，按人记（key 和换头像的 avatarOverrides 同一套："self" / self:身份id / 角色 id）
 // 单独选的那格没写就是跟随共用的；写 DECOR_NONE 是这里不用。都没选时聊天窗和原来一模一样。
@@ -19,12 +19,35 @@ export const PENDANT_MAX_BYTES = 3 * 1024 * 1024;
 
 export type SharedDecorKey = "char" | "self";
 
+export type BubbleNineSlice = {
+    enabled: boolean;
+    assetId?: string;
+    assetType?: string;
+    sliceTop: number;
+    sliceRight: number;
+    sliceBottom: number;
+    sliceLeft: number;
+    borderWidthY: number;
+    borderWidthX: number;
+    padTop: number;
+    padRight: number;
+    padBottom: number;
+    padLeft: number;
+    textOffsetX: number;
+    textOffsetY: number;
+    repeatMode: "stretch" | "round" | "repeat";
+};
+
 export type BubbleSkin = {
     id: string;
-    /** 归谁：TA（所有角色）还是我 */
+    /** 旧作品来源标记；气泡作品库已改为 user / char 共用，不按 owner 过滤 */
     owner: SharedDecorKey;
     name: string;
     css: string;
+    /** 可选 PNG/WebP/GIF 九宫格背景；旧版 CSS 气泡无需迁移 */
+    nineSlice?: BubbleNineSlice;
+    /** v59-style layout snapshot restored when this bubble preset is selected */
+    layout?: ChatLayoutConfig;
 };
 
 export type AvatarPendant = {
@@ -45,14 +68,34 @@ export type AvatarPendant = {
 export type DecorPick = { bubble?: string; pendant?: string };
 export type DecorSlot = keyof DecorPick;
 
+export type ChatLayoutConfig = {
+    avatarSize: number;
+    avatarRadius: number;
+    msgScale: number;
+    bubbleScale: number;
+    rowGap: number;
+    bubbleOffsetX: number;
+    bubbleOffsetY: number;
+    avatarOffsetY: number;
+    nameOffsetX: number;
+    nameOffsetY: number;
+    metaOffsetX: number;
+    metaOffsetY: number;
+};
+export const DEFAULT_CHAT_LAYOUT: ChatLayoutConfig = {
+    avatarSize: 40, avatarRadius: 50, msgScale: 100, bubbleScale: 100, rowGap: 10,
+    bubbleOffsetX: 0, bubbleOffsetY: 0, avatarOffsetY: 0,
+    nameOffsetX: 0, nameOffsetY: 0, metaOffsetX: 0, metaOffsetY: 0,
+};
 export type ChatDecorState = {
     bubbles: BubbleSkin[];
     pendants: AvatarPendant[];
     shared: Partial<Record<SharedDecorKey, DecorPick>>;
     sessions: Record<string, Record<string, DecorPick>>;
+    layouts: Record<string, ChatLayoutConfig>;
 };
 
-const EMPTY: ChatDecorState = { bubbles: [], pendants: [], shared: {}, sessions: {} };
+const EMPTY: ChatDecorState = { bubbles: [], pendants: [], shared: {}, sessions: {}, layouts: {} };
 
 let cacheRaw: string | null | undefined;
 let cache: ChatDecorState = EMPTY;
@@ -70,6 +113,7 @@ export function loadChatDecor(): ChatDecorState {
             pendants: Array.isArray(parsed.pendants) ? parsed.pendants : [],
             shared: parsed.shared && typeof parsed.shared === "object" ? parsed.shared : {},
             sessions: parsed.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {},
+            layouts: parsed.layouts && typeof parsed.layouts === "object" ? parsed.layouts : {},
         };
     } catch {
         cache = EMPTY;
@@ -79,10 +123,20 @@ export function loadChatDecor(): ChatDecorState {
 
 function saveChatDecor(next: ChatDecorState): void {
     const empty = next.bubbles.length === 0 && next.pendants.length === 0
-        && Object.keys(next.shared).length === 0 && Object.keys(next.sessions).length === 0;
+        && Object.keys(next.shared).length === 0 && Object.keys(next.sessions).length === 0 && Object.keys(next.layouts || {}).length === 0;
     if (empty) kvRemove(CHAT_DECOR_KEY);
     else kvSet(CHAT_DECOR_KEY, JSON.stringify(next));
     window.dispatchEvent(new CustomEvent(CHAT_DECOR_CHANGED_EVENT));
+}
+
+export function resolveChatLayout(state: ChatDecorState, sessionId?: string): ChatLayoutConfig {
+    const raw = sessionId ? state.layouts?.[sessionId] : state.layouts?.shared;
+    return { ...DEFAULT_CHAT_LAYOUT, ...(raw || {}) };
+}
+export function saveChatLayout(sessionId: string | undefined, layout: ChatLayoutConfig): void {
+    const state = loadChatDecor();
+    const key = sessionId || "shared";
+    saveChatDecor({ ...state, layouts: { ...(state.layouts || {}), [key]: { ...DEFAULT_CHAT_LAYOUT, ...layout } } });
 }
 
 function subscribe(callback: () => void): () => void {
@@ -106,9 +160,43 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
         : [...list, item];
 }
 
-export function saveBubbleSkin(skin: BubbleSkin): void {
+const bubbleImageUrls = new Map<string, string>();
+const pendingBubbleImages = new Map<string, Promise<string | null>>();
+
+export async function saveBubbleSkin(skin: BubbleSkin, image?: Blob): Promise<void> {
+    let next = skin;
+    if (image) {
+        const assetId = await saveThemeAssetRaw(image, "chat_bg");
+        next = { ...skin, nineSlice: { ...skin.nineSlice!, enabled: true, assetId, assetType: image.type || "application/octet-stream" } };
+    }
     const state = loadChatDecor();
-    saveChatDecor({ ...state, bubbles: upsert(state.bubbles, skin) });
+    const previous = state.bubbles.find(item => item.id === next.id);
+    saveChatDecor({ ...state, bubbles: upsert(state.bubbles, next) });
+    if (previous?.nineSlice?.assetId && previous.nineSlice.assetId !== next.nineSlice?.assetId
+        && !loadChatDecor().bubbles.some(item => item.nineSlice?.assetId === previous.nineSlice?.assetId)) {
+        const oldId = previous.nineSlice.assetId;
+        const oldUrl = bubbleImageUrls.get(oldId);
+        if (oldUrl) URL.revokeObjectURL(oldUrl);
+        bubbleImageUrls.delete(oldId);
+        await deleteThemeAsset(oldId).catch(() => undefined);
+    }
+}
+
+export async function loadBubbleSkinImage(skin: BubbleSkin): Promise<string | null> {
+    const assetId = skin.nineSlice?.assetId;
+    if (!assetId) return null;
+    const cached = bubbleImageUrls.get(assetId);
+    if (cached) return cached;
+    const pending = pendingBubbleImages.get(assetId);
+    if (pending) return pending;
+    const job = getThemeAssetDataUrl(assetId).then(dataUrl => {
+        if (!dataUrl || !loadChatDecor().bubbles.some(item => item.nineSlice?.assetId === assetId)) return null;
+        const url = dataUrlToBlobUrl(dataUrl);
+        bubbleImageUrls.set(assetId, url);
+        return url;
+    }).catch(() => null).finally(() => pendingBubbleImages.delete(assetId));
+    pendingBubbleImages.set(assetId, job);
+    return job;
 }
 
 /** image 是新选的图；没换图就不传。换掉的旧图一起删 */
@@ -152,17 +240,26 @@ export async function deleteDecorItem(slot: DecorSlot, id: string): Promise<void
         if (Object.keys(next).length > 0) sessions[sessionId] = next;
     }
     const removed = slot === "pendant" ? state.pendants.find(item => item.id === id) : undefined;
+    const removedBubble = slot === "bubble" ? state.bubbles.find(item => item.id === id) : undefined;
     saveChatDecor({
         bubbles: slot === "bubble" ? state.bubbles.filter(item => item.id !== id) : state.bubbles,
         pendants: slot === "pendant" ? state.pendants.filter(item => item.id !== id) : state.pendants,
         shared: clean(state.shared),
         sessions,
+        layouts: state.layouts || {},
     });
     if (removed) {
         releasePendantImageIfUnused(removed);
         if (removed.assetId && !loadChatDecor().pendants.some(item => item.assetId === removed.assetId)) {
             await deleteThemeAsset(removed.assetId).catch(() => undefined);
         }
+    }
+    const bubbleAssetId = removedBubble?.nineSlice?.assetId;
+    if (bubbleAssetId && !loadChatDecor().bubbles.some(item => item.nineSlice?.assetId === bubbleAssetId)) {
+        const url = bubbleImageUrls.get(bubbleAssetId);
+        if (url) URL.revokeObjectURL(url);
+        bubbleImageUrls.delete(bubbleAssetId);
+        await deleteThemeAsset(bubbleAssetId).catch(() => undefined);
     }
 }
 
@@ -472,7 +569,7 @@ const PSEUDO_RESET = [
  *   .chat-bubble-role-assistant / user  从别的美化里抄来的写法也认
  *   什么选择器都不写      就是气泡本身
  */
-export function buildBubbleSkinCss(skin: BubbleSkin): string {
+export function buildBubbleSkinCss(skin: BubbleSkin, imageUrl?: string | null): string {
     const target = `${attr("data-bubble-skin", skin.id)}${BOOST}`;
     const animated = collectAnimations(cleanCss(skin.css), "").plain;
     // 动画在改的那几样不清：带 !important 的清零会把动画压住
@@ -490,7 +587,7 @@ export function buildBubbleSkinCss(skin: BubbleSkin): string {
     };
     // 有的美化把字的颜色写在气泡里面的文字层上，气泡自己写了 color 也传不进去
     const hasColor = /(^|[;{\s])color\s*:/i.test(skin.css);
-    const inner = "> .chat-markdown,> .chat-stream-text,> .chat-bilingual-block,.chat-markdown-paragraph,.chat-quote-message > :last-child"
+    const inner = "> span,> .chat-markdown,> .chat-stream-text,> .chat-bilingual-block,.chat-markdown-paragraph,.chat-quote-message > :last-child"
         .split(",");
     return [
         `${target}{${important(BUBBLE_RESET)}}`,
@@ -503,6 +600,28 @@ export function buildBubbleSkinCss(skin: BubbleSkin): string {
         `${target} .chat-quote-message > :last-child::before,${target} .chat-quote-message > :last-child::after{content:none !important}`,
         hasColor ? `${inner.map(item => `${target} ${item}`).join(",")}{color:inherit !important}` : "",
         rewriteCss(skin.css, skin.id, { selector, root: target }),
+        skin.nineSlice?.enabled && imageUrl ? `
+${target}{
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  border-radius:0 !important;
+  border-style:solid !important;
+  border-color:transparent !important;
+  border-width:${skin.nineSlice.borderWidthY}px ${skin.nineSlice.borderWidthX}px !important;
+  padding:0 !important;
+  border-image-source:url("${imageUrl}") !important;
+  border-image-slice:${skin.nineSlice.sliceTop}% ${skin.nineSlice.sliceRight}% ${skin.nineSlice.sliceBottom}% ${skin.nineSlice.sliceLeft}% fill !important;
+  border-image-width:${skin.nineSlice.borderWidthY}px ${skin.nineSlice.borderWidthX}px !important;
+  border-image-outset:0 !important;
+  border-image-repeat:${skin.nineSlice.repeatMode} !important;
+  padding:${skin.nineSlice.padTop}px ${skin.nineSlice.padRight}px ${skin.nineSlice.padBottom}px ${skin.nineSlice.padLeft}px !important;
+}
+${inner.map(item => `${target} ${item}`).join(",")}{
+  transform:translate(${skin.nineSlice.textOffsetX}px,${skin.nineSlice.textOffsetY}px) !important;
+}
+` : "",
     ].filter(Boolean).join("\n");
 }
 
