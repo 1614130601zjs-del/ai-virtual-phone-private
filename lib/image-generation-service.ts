@@ -1112,12 +1112,30 @@ export async function generateImageFromConfiguredApi(params: {
         strength: Number(ref.strength ?? poolItem.strength),
       });
     }
-    const seenVibeIds = new Set<string>();
-    const vibeReferences = materialized.filter(item => {
-      if (seenVibeIds.has(item.poolId)) return false;
-      seenVibeIds.add(item.poolId);
-      return true;
-    }).map(({ encoding, informationExtracted, strength }) => ({ encoding, informationExtracted, strength }));
+    // A Vibe can be included through more than one selected group, or through
+    // both a group and the direct single-item list. Send each pool item once.
+    // Keep the first group's per-member settings when groups overlap; an
+    // explicitly configured direct single reference takes precedence over them.
+    const uniqueVibes = new Map<string, { encoding: string; informationExtracted: number; strength: number }>();
+    for (const item of materialized) {
+      if (!uniqueVibes.has(item.poolId)) {
+        uniqueVibes.set(item.poolId, {
+          encoding: item.encoding,
+          informationExtracted: item.informationExtracted,
+          strength: item.strength,
+        });
+      }
+    }
+    for (const ref of selectedPoolRefs) {
+      const poolItem = vibePool.find(item => item.id === ref.poolId);
+      if (!poolItem) continue;
+      uniqueVibes.set(poolItem.id, {
+        encoding: poolItem.encoding,
+        informationExtracted: Number(ref.informationExtracted ?? poolItem.informationExtracted),
+        strength: Number(ref.strength ?? poolItem.strength),
+      });
+    }
+    const vibeReferences = [...uniqueVibes.values()];
 
     const data = settings.requestMode === "direct"
       ? await generateNovelAiDirect({ apiKey: naiApiKey, baseUrl: nai?.baseUrl, preset: activeGenerationPreset, prompt: fullPrompt, vibeReferences, normalizeVibeStrengths: nai?.normalizeVibeStrengths !== false, signal: params.signal })
