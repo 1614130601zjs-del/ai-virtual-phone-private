@@ -117,13 +117,16 @@ type Editing =
     | { slot: "pendant"; item: AvatarPendant; isNew: boolean };
 
 /** sessionId 不传 = 改全部聊天共用的，people 传 key 为 "char"、"self" 的两个 */
-export function ChatDecorPage({ sessionId, people, onBack }: {
+export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
     sessionId?: string;
-    people: DecorPerson[];
+    people?: DecorPerson[];
+    mode?: "library" | "session";
     onBack: () => void;
 }) {
+    const libraryMode = mode ? mode === "library" : !sessionId;
+    const safePeople = people.length ? people : [{ key: "self", name: "预览", avatar: null }];
     const decor = useChatDecor();
-    const [personKey, setPersonKey] = useState(people[0]?.key ?? "self");
+    const [personKey, setPersonKey] = useState(safePeople[0]?.key ?? "self");
     const [editing, setEditing] = useState<Editing | null>(null);
     const [frameStore, setFrameStore] = useState(() => readAvatarFrameStore());
     const [editingFrame, setEditingFrame] = useState<{ preset: AvatarFramePreset; isNew: boolean } | null>(null);
@@ -133,7 +136,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
         return () => window.removeEventListener("avatar-frame-store-updated", refresh);
     }, []);
 
-    const person = people.find(item => item.key === personKey) ?? people[0];
+    const person = safePeople.find(item => item.key === personKey) ?? safePeople[0];
     const sharedKey = sharedDecorKey(person.key);
     const side = sharedKey === "self" ? "right" : "left";
 
@@ -144,11 +147,10 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const sharedResolved = resolveDecor({ ...decor, sessions: {} }, "", sharedKey === "self" ? "self" : "char");
     const sharedResolvedBubbleId = sharedResolved.bubble;
     const pickedOf = (slot: DecorSlot): string | undefined => (
-        sessionId ? decor.sessions[sessionId]?.[person.key]?.[slot] : sharedPick[slot] ?? DECOR_NONE
+        sessionId ? decor.sessions[sessionId]?.[person.key]?.[slot] : undefined
     );
     const pick = (slot: DecorSlot, value: string | undefined) => {
         if (sessionId) setSessionDecor(sessionId, person.key, slot, value);
-        else setSharedDecor(sharedKey, slot, value);
     };
     const pickBubble = (value: string | undefined) => {
         pick("bubble", value);
@@ -163,7 +165,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                 previewSide={side}
                 onClose={() => setEditing(null)}
                 onSaved={(skin) => {
-                    if (editing.isNew) pick("bubble", skin.id);
+                    if (editing.isNew && !libraryMode) pick("bubble", skin.id);
                     setEditing(null);
                 }}
             />
@@ -177,7 +179,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                 avatar={person.avatar}
                 onClose={() => setEditing(null)}
                 onSaved={(pendant) => {
-                    if (editing.isNew) pick("pendant", pendant.id);
+                    if (editing.isNew && !libraryMode) pick("pendant", pendant.id);
                     setEditing(null);
                 }}
             />
@@ -198,13 +200,7 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                         const presets = editingFrame.isNew || !exists
                             ? [...frameStore.presets, savedPreset]
                             : frameStore.presets.map(item => item.id === preset.id ? savedPreset : item);
-                        const next = {
-                            ...frameStore,
-                            presets,
-                            user: self ? { ...preset.frame } : frameStore.user,
-                            charById: !self ? { ...frameStore.charById, [personKey]: { ...preset.frame } } : frameStore.charById,
-                            npcById: !self ? { ...frameStore.npcById, [personKey]: { ...preset.frame } } : frameStore.npcById,
-                        };
+                        const next = { ...frameStore, presets };
                         writeAvatarFrameStore(next);
                         setFrameStore(next);
                         window.dispatchEvent(new Event("avatar-frame-store-updated"));
@@ -219,12 +215,10 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
     const sampleText = side === "right" ? "好呀" : "在干嘛";
     const isSelfPerson = personKey === "self" || personKey.startsWith("self:");
     const applyFrameConfig = (frame: AvatarFrameConfig) => {
-        const next = {
-            ...frameStore,
-            user: isSelfPerson ? { ...frame } : frameStore.user,
-            charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: { ...frame } } : frameStore.charById,
-            npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: { ...frame } } : frameStore.npcById,
-        };
+        if (!sessionId) return;
+        const sessionFrames = { ...(frameStore.sessionById || {}) };
+        sessionFrames[sessionId] = { ...(sessionFrames[sessionId] || {}), [personKey]: { ...frame } };
+        const next = { ...frameStore, sessionById: sessionFrames };
         writeAvatarFrameStore(next);
         setFrameStore(next);
         window.dispatchEvent(new Event("avatar-frame-store-updated"));
@@ -236,36 +230,31 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
         const presets = isNew || !exists
             ? [...frameStore.presets, savedPreset]
             : frameStore.presets.map(item => item.id === presetId ? savedPreset : item);
-        const next = {
-            ...frameStore,
-            presets,
-            user: isSelfPerson ? { ...frame } : frameStore.user,
-            charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: { ...frame } } : frameStore.charById,
-            npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: { ...frame } } : frameStore.npcById,
-        };
+        const next = { ...frameStore, presets };
         writeAvatarFrameStore(next);
         setFrameStore(next);
         window.dispatchEvent(new Event("avatar-frame-store-updated"));
         setEditingFrame(null);
     };
     const clearAppliedFrame = () => {
-        const next = {
-            ...frameStore,
-            user: isSelfPerson ? { ...frameStore.user, mode: "preset" as const, preset: "none" as const } : frameStore.user,
-            charById: !isSelfPerson ? { ...frameStore.charById, [personKey]: { ...(frameStore.charById[personKey] || DEFAULT_AVATAR_FRAME), mode: "preset" as const, preset: "none" as const } } : frameStore.charById,
-            npcById: !isSelfPerson ? { ...frameStore.npcById, [personKey]: { ...(frameStore.npcById[personKey] || DEFAULT_NPC_AVATAR_FRAME), mode: "preset" as const, preset: "none" as const } } : frameStore.npcById,
-        };
+        if (!sessionId) return;
+        const sessionFrames = { ...(frameStore.sessionById || {}) };
+        const peopleFrames = { ...(sessionFrames[sessionId] || {}) };
+        delete peopleFrames[personKey];
+        if (Object.keys(peopleFrames).length) sessionFrames[sessionId] = peopleFrames;
+        else delete sessionFrames[sessionId];
+        const next = { ...frameStore, sessionById: sessionFrames };
         writeAvatarFrameStore(next);
         setFrameStore(next);
         window.dispatchEvent(new Event("avatar-frame-store-updated"));
     };
 
     return (
-        <PageShell title="气泡和挂件" onBack={onBack}>
+        <PageShell title={libraryMode ? "聊天素材库" : "当前聊天外观"} onBack={onBack}>
             <ChatDecorStyles decor={decor} sessionId={sessionId} />
             <div className="chat-decor-page">
-                <div className="chat-decor-people hide-scrollbar">
-                    {people.map(item => (
+                {!libraryMode && <div className="chat-decor-people hide-scrollbar">
+                    {safePeople.map(item => (
                         <button
                             key={item.key}
                             type="button"
@@ -277,26 +266,24 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                             {item.name}
                         </button>
                     ))}
-                </div>
+                </div>}
 
                 <div className="chat-decor-heading">气泡 <span className="text-xs font-normal opacity-60">左右通用</span></div>
                 <div className="chat-decor-grid" data-slot="bubble">
-                    {sessionId && (
-                        <Tile label="跟随全部聊天" selected={!bubblePicked} onPick={() => pickBubble(undefined)}>
-                            <DecorBubble skinId={sharedResolved.bubble} side={side}>{sampleText}</DecorBubble>
-                        </Tile>
-                    )}
+                    
                     <Tile label="不换" selected={bubblePicked === DECOR_NONE} onPick={() => pickBubble(DECOR_NONE)}>
                         <DecorBubble side={side}>{sampleText}</DecorBubble>
                     </Tile>
                     <WorkLibrary
                         items={bubbles}
-                        selectedId={bubblePicked}
+                        selectedId={libraryMode ? undefined : bubblePicked}
                         getId={skin => skin.id}
                         getName={skin => skin.name}
-                        onPick={skin => pickBubble(skin.id)}
-                        onEdit={skin => setEditing({ slot: "bubble", item: skin, isNew: false })}
-                        onCreate={() => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: sharedKey, name: `气泡 ${bubbles.length + 1}`, css: "" } })}
+                        onPick={skin => { if (!libraryMode) pickBubble(skin.id); }}
+                        {...(libraryMode ? {
+                            onEdit: (skin: BubbleSkin) => setEditing({ slot: "bubble", item: skin, isNew: false }),
+                            onCreate: () => setEditing({ slot: "bubble", isNew: true, item: { id: createDecorId("bubble"), owner: "self", name: `气泡 ${bubbles.length + 1}`, css: "" } }),
+                        } : {})}
                         renderPreview={skin => <DecorBubble skinId={skin.id} side={side}>{sampleText}</DecorBubble>}
                     />
                 </div>
@@ -306,15 +293,17 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                 <div className="chat-decor-grid" data-slot="avatar-frame">
                     <WorkLibrary
                         items={frameStore.presets}
-                        selectedId={frameStore.presets.find(preset => JSON.stringify(isSelfPerson ? frameStore.user : (frameStore.charById[personKey] || DEFAULT_AVATAR_FRAME)) === JSON.stringify(preset.frame))?.id}
+                        selectedId={libraryMode ? undefined : frameStore.presets.find(preset => JSON.stringify(frameStore.sessionById?.[sessionId || ""]?.[personKey] || DEFAULT_AVATAR_FRAME) === JSON.stringify(preset.frame))?.id}
                         getId={preset => preset.id}
                         getName={preset => preset.name}
-                        onPick={applyFramePreset}
-                        onEdit={preset => setEditingFrame({ preset, isNew: false })}
-                        onCreate={() => setEditingFrame({
-                            isNew: true,
-                            preset: { id: `frame_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, name: `头像框 ${frameStore.presets.length + 1}`, frame: { ...DEFAULT_AVATAR_FRAME } },
-                        })}
+                        onPick={preset => { if (!libraryMode) applyFramePreset(preset); }}
+                        {...(libraryMode ? {
+                            onEdit: (preset: AvatarFramePreset) => setEditingFrame({ preset, isNew: false }),
+                            onCreate: () => setEditingFrame({
+                                isNew: true,
+                                preset: { id: `frame_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, name: `头像框 ${frameStore.presets.length + 1}`, frame: { ...DEFAULT_AVATAR_FRAME } },
+                            }),
+                        } : {})}
                         renderPreview={preset => (
                             <span className="relative inline-flex h-12 w-12 items-center justify-center overflow-visible">
                                 <AvatarFrameOverlay side={isSelfPerson ? "user" : "char"} targetId={personKey} frameOverride={preset.frame}>
@@ -326,9 +315,9 @@ export function ChatDecorPage({ sessionId, people, onBack }: {
                         )}
                     />
                 </div>
-                <div className="mt-2 flex justify-end">
+                {!libraryMode && <div className="mt-2 flex justify-end">
                     <button type="button" className="ui-btn ui-btn-outline text-xs" onClick={clearAppliedFrame}>清除当前对象的头像框</button>
-                </div>
+                </div>}
 
 
             </div>
