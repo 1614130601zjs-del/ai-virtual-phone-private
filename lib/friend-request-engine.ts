@@ -37,7 +37,9 @@ export async function triggerDeleteFriendReaction(characterId: string, userIdent
     const char = chars.find(c => c.id === characterId);
     if (!char) return;
 
-    const userIdentity = resolveUserIdentity(characterId, "chat");
+    const userIdentity = userIdentityId
+        ? loadUserIdentities().find(item => item.id === userIdentityId) || resolveUserIdentity(characterId, "chat")
+        : resolveUserIdentity(characterId, "chat");
     userIdentityId = userIdentityId || userIdentity?.id;
     const userName = userIdentity?.name ?? "用户";
 
@@ -53,7 +55,7 @@ export async function triggerDeleteFriendReaction(characterId: string, userIdent
     pushChatMessage({
         sessionId: session.id,
         role: "system",
-        content: `${char.name}已被${userName}删除好友`,
+        content: `${char.alternateAccounts?.find(item => item.id === characterAccountId)?.name || char.name}已被${userName}删除好友`,
     });
 
     // Call LLM for AI reaction
@@ -91,7 +93,7 @@ export async function triggerRejectReaction(characterId: string, userIdentityId?
     pushChatMessage({
         sessionId: session.id,
         role: "system",
-        content: `${userName}拒绝了${char.name}的好友申请`,
+        content: `${userName}拒绝了${char.alternateAccounts?.find(item => item.id === characterAccountId)?.name || char.name}的好友申请`,
     });
 
     // Call LLM for next round
@@ -129,7 +131,7 @@ export async function handleAcceptFriendRequest(
     pushChatMessage({
         sessionId: session.id,
         role: "system",
-        content: `${userName}通过了${char?.name ?? "角色"}的好友申请`,
+        content: `${userName}通过了${char?.alternateAccounts?.find(item => item.id === characterAccountId)?.name || char?.name || "角色"}的好友申请`,
     });
 
     // Clean up friend requests for this character
