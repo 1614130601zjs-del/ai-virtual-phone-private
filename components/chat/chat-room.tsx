@@ -47,7 +47,7 @@ import { BottomSheet, ConfirmDialog, ContentDialog } from "@/components/ui/modal
 import { downloadFile } from "@/lib/download-utils";
 import { addChatMoment, type MomentChatLineDraft } from "@/lib/moment-storage";
 import { deleteWeixinCloudMessagesFromCloud, emitWeixinSyncToast, syncAllWeixinBotRuntimesToCloud } from "@/lib/weixin-cloud-sync";
-import { loadBindingConfig, loadPresets, loadRegexes, resolveBinding, resolveUserIdentity } from "@/lib/settings-storage";
+import { loadBindingConfig, loadPresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities } from "@/lib/settings-storage";
 import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNickname, groupUserAvatarKey } from "@/lib/group-user-identities";
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
 import { chatFanwaiSessionId, formatChatFanwaiEpisode, isChatFanwaiInstruction, loadChatFanwaiTemplate, parseChatFanwaiOutput, saveChatFanwaiTemplate, type ChatFanwaiItem, type ChatFanwaiTemplate } from "@/lib/chat-fanwai";
@@ -1319,9 +1319,14 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // 双 user 群：这个群里我用的几个身份（第一个是主身份）。设置里加了身份、切换发言后 bump 一下重新读
     const [groupIdentityVersion, setGroupIdentityVersion] = useState(0);
     const groupUserIdentities = useMemo(
-        () => getGroupUserIdentities(session),
+        () => {
+            const saved = getGroupUserIdentities(session);
+            if (saved.length > 0 || session.isGroup) return saved;
+            // 单聊默认继承角色绑定的身份列表；一旦在本聊天切换，就以会话内列表为准。
+            return resolveUserIdentities(session.contactId, "chat");
+        },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [session.id, session.isGroup, session.isSpectator, (session.userIdentityIds || []).join(","), groupIdentityVersion],
+        [session.id, session.contactId, session.isGroup, session.isSpectator, (session.userIdentityIds || []).join(","), groupIdentityVersion],
     );
     const isMultiUser = groupUserIdentities.length > 1;
     const [showSpeakerPicker, setShowSpeakerPicker] = useState(false);
@@ -1598,11 +1603,12 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const switchSpeaker = (identityId: string) => {
         const sessions = loadChatSessions();
         const idx = sessions.findIndex(s => s.id === session.id);
+        const identityIds = groupUserIdentities.map(identity => identity.id);
         if (idx !== -1) {
-            sessions[idx] = { ...sessions[idx], activeUserIdentityId: identityId };
+            sessions[idx] = { ...sessions[idx], userIdentityIds: identityIds, activeUserIdentityId: identityId };
             saveChatSessions(sessions);
         }
-        Object.assign(session, { activeUserIdentityId: identityId });
+        Object.assign(session, { userIdentityIds: identityIds, activeUserIdentityId: identityId });
         setShowSpeakerPicker(false);
         setGroupIdentityVersion(v => v + 1);
     };
@@ -4017,6 +4023,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             sessionId: session.id,
             role: "user",
             content,
+            ...(userIdentity ? { senderIdentityId: userIdentity.id } : {}),
             mediaType,
             mediaData: walletDebit.mediaData,
             ...(mediaUrl ? { mediaUrl } : {}),
@@ -4567,6 +4574,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 sessionId: session.id,
                 role: "user",
                 content: currentText,
+                ...(userIdentity ? { senderIdentityId: userIdentity.id } : {}),
                 mediaType: diceOnly ? "dice" : isQuoting ? "quote" : undefined,
                 mediaData: diceOnly ? { diceFace } : isQuoting ? quoteData : undefined,
                 ...(options?.thought ? { userThought: options.thought, userThoughtSeen: isUserThoughtPeeking(session.id) } : {}),
