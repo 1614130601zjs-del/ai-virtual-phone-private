@@ -3,7 +3,7 @@ import { loadUserIdentities } from "./settings-storage";
 import type { UserIdentity } from "@/components/settings/user-identity";
 
 /**
- * 双 user 群聊：一个群里我可以用好几个身份（面具）跟角色聊。
+ * 多身份聊天：单聊和群聊都可以用多个 User 身份切换发言。
  * - 群上存 userIdentityIds（建群时选的顺序，第一个是主身份），activeUserIdentityId 是现在以谁发言。
  * - 聊天里现在发言的身份在右边，别的身份跟角色一样在左边。
  * - {{user}} 的消息存 senderIdentityId；老消息没有 = 主身份。
@@ -18,18 +18,18 @@ export function getGroupUserIdentities(
     session: GroupUserSession | null | undefined,
     all: UserIdentity[] = loadUserIdentities(),
 ): UserIdentity[] {
-    if (!session?.isGroup || session.isSpectator) return [];
+    if (!session || (session.isGroup && session.isSpectator)) return [];
     const ids = session.userIdentityIds || [];
     if (ids.length === 0) return [];
     return ids.map(id => all.find(identity => identity.id === id)).filter((identity): identity is UserIdentity => Boolean(identity));
 }
 
-/** 两个及以上身份才算双 user 群：才有切换发言、左边那种消息 */
+/** 两个及以上身份时允许切换发言身份。 */
 export function isMultiUserGroup(session: GroupUserSession | null | undefined, all?: UserIdentity[]): boolean {
     return getGroupUserIdentities(session, all).length > 1;
 }
 
-/** 现在以谁发言；没选过身份的群返回 null（调用方照旧用绑定的人设） */
+/** 现在以谁发言；没选过身份时沿用原绑定人设。 */
 export function getActiveGroupUserIdentity(
     session: GroupUserSession | null | undefined,
     all?: UserIdentity[],
@@ -66,7 +66,7 @@ export function getGroupUserNickname(
     return session?.userIdentityNicknames?.[identityId]?.trim() || "";
 }
 
-/** 提示词里给模型的 {{user}} 名字表：双 user 群按消息找身份名，别的群一律 fallback */
+/** 提示词里给模型的 {{user}} 名字表：多身份会话按消息找身份名。 */
 export function groupUserNameResolver(
     session: GroupUserSession | null | undefined,
     fallback: string,
