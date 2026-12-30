@@ -13,7 +13,7 @@ import {
     saveChatSessions,
 } from "./chat-storage";
 import { generateChatCompletion, flattenCompletionResult } from "./chat-engine";
-import { resolveUserIdentity } from "./settings-storage";
+import { resolveUserIdentity, loadUserIdentities } from "./settings-storage";
 
 export const PENDING_REPLY_PREFIX = "pending_friend_reply_";
 registerDynamicPrefix(PENDING_REPLY_PREFIX);
@@ -69,10 +69,13 @@ export async function triggerRejectReaction(characterId: string, userIdentityId?
     const char = chars.find(c => c.id === characterId);
     if (!char) return;
 
-    const userIdentity = resolveUserIdentity(characterId, "chat");
+    const userIdentity = userIdentityId
+        ? loadUserIdentities().find(item => item.id === userIdentityId) || resolveUserIdentity(characterId, "chat")
+        : resolveUserIdentity(characterId, "chat");
+    const requestUserIdentityId = userIdentityId;
     userIdentityId = userIdentityId || userIdentity?.id;
     const userName = userIdentity?.name ?? "用户";
-    const latest = getLatestRequestForCharacter(characterId, userIdentityId, characterAccountId);
+    const latest = getLatestRequestForCharacter(characterId, requestUserIdentityId, characterAccountId);
     const currentRound = latest?.round ?? 1;
 
     if (currentRound >= MAX_ROUNDS) return; // No more attempts
@@ -107,7 +110,9 @@ export async function handleAcceptFriendRequest(
 ): Promise<ChatSession> {
     const chars = loadCharacters();
     const char = chars.find(c => c.id === characterId);
-    const userName = resolveUserIdentity(characterId, "chat")?.name ?? "用户";
+    const userName = (userIdentityId
+        ? loadUserIdentities().find(item => item.id === userIdentityId)
+        : resolveUserIdentity(characterId, "chat"))?.name ?? "用户";
 
     // Re-add to contacts and reopen the exact account pair in this session.
     addChatContact(characterId);
@@ -128,7 +133,7 @@ export async function handleAcceptFriendRequest(
     });
 
     // Clean up friend requests for this character
-    clearRequestsForCharacter(characterId, userIdentityId || session.activeUserIdentityId, characterAccountId);
+    clearRequestsForCharacter(characterId, userIdentityId, characterAccountId);
     dispatchFriendRequestUpdated();
 
     // Reset autoReplied so the greeting flow doesn't interfere
@@ -187,13 +192,16 @@ async function generateAndStoreFriendRequest(
         if (parsed.action === "add" && parsed.message) {
             const chars = loadCharacters();
             const char = chars.find(c => c.id === characterId);
-            const userName = resolveUserIdentity(characterId, "chat")?.name ?? "用户";
+            const userName = (userIdentityId
+                ? loadUserIdentities().find(item => item.id === userIdentityId)
+                : resolveUserIdentity(characterId, "chat"))?.name ?? "用户";
+            const characterAccountName = char?.alternateAccounts?.find(item => item.id === characterAccountId)?.name || char?.name || "角色";
 
             // Record the friend request in chat history (enters short-term memory)
             pushChatMessage({
                 sessionId: session.id,
                 role: "system",
-                content: `${char?.name ?? "角色"}向${userName}发起了好友申请，备注：${parsed.message}`,
+                content: `${characterAccountName}向${userName}发起了好友申请，备注：${parsed.message}`,
             });
 
             // Store the friend request
