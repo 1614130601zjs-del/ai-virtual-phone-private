@@ -30,7 +30,7 @@ import { ChatDecorStyles, PendantLayer } from "@/components/chat/chat-decor";
 import { ChatFallbackAvatar } from "@/components/chat/chat-fallback-avatar";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageShell } from "@/components/ui/page-shell";
-import { DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
+import { DEFAULT_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, type AvatarFrameConfig, type AvatarFramePreset } from "@/lib/avatar-frame-storage";
 import { AvatarFrameOverlay, AvatarFrameWorkshop } from "@/components/chat/avatar-frame-workshop";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 
@@ -143,19 +143,13 @@ export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
     // 气泡作品库左右通用；挂件仍按对象分别管理。
     const bubbles = decor.bubbles;
 
-    const sharedPick = decor.shared[sharedKey] ?? {};
-    const sharedResolved = resolveDecor({ ...decor, sessions: {} }, "", sharedKey === "self" ? "self" : "char");
-    const sharedResolvedBubbleId = sharedResolved.bubble;
     const pickedOf = (slot: DecorSlot): string | undefined => (
         sessionId ? decor.sessions[sessionId]?.[person.key]?.[slot] : undefined
     );
     const pick = (slot: DecorSlot, value: string | undefined) => {
         if (sessionId) setSessionDecor(sessionId, person.key, slot, value);
     };
-    const pickBubble = (value: string | undefined) => {
-        pick("bubble", value);
-        const targetId = value === undefined && sessionId ? sharedResolvedBubbleId : value;
-    };
+    const pickBubble = (value: string | undefined) => pick("bubble", value);
 
     if (editing?.slot === "bubble") {
         return (
@@ -194,7 +188,6 @@ export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
                     initialPreset={editingFrame.preset}
                     onClose={() => setEditingFrame(null)}
                     onSavePreset={(preset) => {
-                        const self = personKey === "self" || personKey.startsWith("self:");
                         const savedPreset: AvatarFramePreset = { id: preset.id, name: preset.name, frame: { ...preset.frame } };
                         const exists = frameStore.presets.some(item => item.id === preset.id);
                         const presets = editingFrame.isNew || !exists
@@ -224,18 +217,6 @@ export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
         window.dispatchEvent(new Event("avatar-frame-store-updated"));
     };
     const applyFramePreset = (preset: AvatarFramePreset) => applyFrameConfig(preset.frame);
-    const saveFramePreset = (presetId: string, name: string, frame: AvatarFrameConfig, isNew = false) => {
-        const savedPreset: AvatarFramePreset = { id: presetId, name, frame: { ...frame } };
-        const exists = frameStore.presets.some(item => item.id === presetId);
-        const presets = isNew || !exists
-            ? [...frameStore.presets, savedPreset]
-            : frameStore.presets.map(item => item.id === presetId ? savedPreset : item);
-        const next = { ...frameStore, presets };
-        writeAvatarFrameStore(next);
-        setFrameStore(next);
-        window.dispatchEvent(new Event("avatar-frame-store-updated"));
-        setEditingFrame(null);
-    };
     const clearAppliedFrame = () => {
         if (!sessionId) return;
         const sessionFrames = { ...(frameStore.sessionById || {}) };
@@ -271,9 +252,9 @@ export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
                 <div className="chat-decor-heading">气泡 <span className="text-xs font-normal opacity-60">左右通用</span></div>
                 <div className="chat-decor-grid" data-slot="bubble">
                     
-                    <Tile label="不换" selected={bubblePicked === DECOR_NONE} onPick={() => pickBubble(DECOR_NONE)}>
+                    {!libraryMode && <Tile label="不换" selected={bubblePicked === DECOR_NONE} onPick={() => pickBubble(DECOR_NONE)}>
                         <DecorBubble side={side}>{sampleText}</DecorBubble>
-                    </Tile>
+                    </Tile>}
                     <WorkLibrary
                         items={bubbles}
                         selectedId={libraryMode ? undefined : bubblePicked}
