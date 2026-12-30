@@ -25,15 +25,17 @@ export function CardGrid({
   items,
   label,
   labelClassName,
+  className,
 }: {
   items: CardItem[];
   label?: string;
   labelClassName?: string;
+  className?: string;
 }) {
   return (
     <div>
       {label && <h3 className={labelClassName ?? "card-section-label"}>{label}</h3>}
-      <div className="card-grid" style={label ? { marginTop: 10 } : undefined}>
+      <div className={`card-grid${className ? ` ${className}` : ""}`} style={label ? { marginTop: 10 } : undefined}>
         {items.map((item) => {
           const Icon = item.icon;
           return (

@@ -1370,6 +1370,32 @@
   gap: var(--ui-gap);
 }
 
+.card-grid-model-types {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.card-grid-model-types .card-card {
+  aspect-ratio: auto;
+  min-height: 88px;
+  grid-template-areas: "icon body chevron";
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+}
+.card-grid-model-types .card-card .card-icon {
+  width: 44px;
+  height: 44px;
+  align-self: center;
+}
+.card-grid-model-types .card-card-body {
+  gap: 5px;
+}
+.card-grid-model-types .card-card-chevron {
+  align-self: center;
+}
+
 .card-card {
   display: grid;
   grid-template-areas:
