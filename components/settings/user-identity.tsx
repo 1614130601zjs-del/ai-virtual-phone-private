@@ -10,6 +10,18 @@ import { Input } from "@/components/ui/form";
 import { BottomSheet, ConfirmDialog, ContentDialog } from "@/components/ui/modal";
 import { AvatarCropDialog } from "@/components/chat/avatar-crop-dialog";
 
+export type UserIdentityAccount = {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    bio: string;
+    gender: string;
+    age: string;
+    occupation: string;
+    customSettings: string;
+    createdAt: string;
+};
+
 export type UserIdentity = {
     id: string;
     name: string;
@@ -23,6 +35,8 @@ export type UserIdentity = {
     note?: string;
     /** 在哪个文件夹里（设置页分组用，lib/user-identity-folders） */
     folderId?: string;
+    /** 该主用户身份下的独立小号；共享主号的聊天关系与配置。 */
+    alternateAccounts?: UserIdentityAccount[];
 };
 
 /** 在当前列表里生成不会撞车的身份 id；连续点击新增/复制也不会覆盖旧身份。 */

@@ -72,6 +72,8 @@ export type ChatSession = {
     userIdentityIds?: string[];
     /** 当前发言的 User 身份。 */
     activeUserIdentityId?: string;
+    /** 当前单聊使用的用户小号；为空时使用绑定的主用户身份。 */
+    activeUserAccountId?: string;
     /** 当前单聊使用的角色账号；为空时使用角色主号。 */
     activeCharacterAccountId?: string;
     /** 账号组合级别的双向拉黑状态；key = User 身份 ID + Character 账号 ID。 */
