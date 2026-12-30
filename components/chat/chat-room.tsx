@@ -3988,8 +3988,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     const sendRichMessage = (mediaType: ChatMessage["mediaType"], mediaData: ChatMessage["mediaData"], content: string = "", mediaUrl?: string): boolean => {
-        const isAppeal = !session.isGroup && session.isBlacklisted && text.trim() === "/申诉";
-        if (!isAppeal && !ensureGroupSpeakPermission()) return false;
+        if (!ensureGroupSpeakPermission()) return false;
         if (isGenerating) {
             showChatToast("请先等待对方回复");
             return false;
@@ -4537,7 +4536,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     const handleSendText = (text: string, options?: { autoReply?: boolean; thought?: string }): boolean => {
-        if (!ensureGroupSpeakPermission()) return false;
+        const isAppeal = !session.isGroup && session.isBlacklisted && text.trim() === "/申诉";
+        if (!isAppeal && !ensureGroupSpeakPermission()) return false;
         if (isGenerating) {
             showChatToast("请先等待对方回复");
             return false;
