@@ -194,7 +194,7 @@ export function ApiSettings() {
 
     useEffect(() => {
         // 和世界书一样只放图标、不带阴影；文件夹只有一层，在文件夹里面不再显示「新建文件夹」
-        setSubpageRightAction("api",
+        setSubpageRightAction("languageModels",
             <div className="flex items-center gap-2">
                 {currentFolderId ? null : (
                     <button
@@ -218,7 +218,7 @@ export function ApiSettings() {
                 </button>
             </div>
         );
-        return () => setSubpageRightAction("api", null);
+        return () => setSubpageRightAction("languageModels", null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [addConfig, setSubpageRightAction, currentFolderId, folders]);
 
@@ -346,6 +346,13 @@ export function ApiSettings() {
 
     return (
         <div className="flex flex-col gap-6">
+            {!currentFolder ? (
+                <div className="flex justify-end">
+                    <button type="button" onClick={addConfig} className="ui-btn ui-btn-primary rounded-[20px]">
+                        <Plus size={16} /> 新增渠道
+                    </button>
+                </div>
+            ) : null}
             {currentFolder ? (
                 <>
                     {/* 文件夹名已经在顶上标题栏里了，这里不再写一遍大字；最前面的图钉是置顶这个文件夹，变黑就是已置顶 */}
