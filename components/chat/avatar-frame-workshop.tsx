@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ImagePlus, Save, Trash2, X, Copy, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ImagePlus, Trash2, X, Copy, RotateCcw } from "lucide-react";
 import "./avatar-frame-workshop.css";
-import type { ChatSession } from "@/lib/chat-storage";
-import { loadCharacters } from "@/lib/character-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { describeAssetSaveError } from "@/lib/theme-storage";
 import {
-  DEFAULT_AVATAR_FRAME, DEFAULT_NPC_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, resolveAvatarFrame,
+  DEFAULT_AVATAR_FRAME, readAvatarFrameStore, writeAvatarFrameStore, resolveAvatarFrame,
   type AvatarFrameConfig, type AvatarFramePreset, type AvatarFrameStore,
 } from "@/lib/avatar-frame-storage";
 
-type Side = "user" | "char" | "npc-default" | "npc";
-type Props = { session: ChatSession; onClose: () => void; embedded?: boolean };
+type Props = {
+  onClose: () => void;
+  embedded?: boolean;
+  initialPreset?: AvatarFramePreset;
+  avatar?: string | null;
+  onSavePreset?: (preset: AvatarFramePreset) => void;
+};
 
 function cloneFrame(frame: AvatarFrameConfig): AvatarFrameConfig { return { ...frame }; }
 
@@ -107,6 +110,7 @@ function mirrorFrame(frame: AvatarFrameConfig): AvatarFrameConfig {
   const next = cloneFrame(frame);
   next.offsetX = -next.offsetX;
   next.rotate = -next.rotate;
+  if (next.mode === "image") next.flipX = !next.flipX;
   next.css = mirrorFrameCssLayout(next.css);
   return next;
 }
@@ -157,16 +161,22 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
   });
 }
 
-export function AvatarFrameOverlay({ side, targetId, children }: {
-  side: "user" | "char" | "npc"; targetId?: string; children: ReactNode;
+export function AvatarFrameOverlay({ side, targetId, children, frameOverride }: {
+  side: "user" | "char" | "npc"; targetId?: string; children: ReactNode; frameOverride?: AvatarFrameConfig;
 }) {
-  const [frame, setFrame] = useState<AvatarFrameConfig>(() => resolveAvatarFrame(readAvatarFrameStore(), side, targetId));
+  const [frame, setFrame] = useState<AvatarFrameConfig>(() => {
+    const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+    return side === "char" ? mirrorFrame(resolved) : resolved;
+  });
   const [image, setImage] = useState("");
   useEffect(() => {
-    const refresh = () => setFrame(resolveAvatarFrame(readAvatarFrameStore(), side, targetId));
+      const refresh = () => {
+      const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+      setFrame(side === "char" ? mirrorFrame(resolved) : resolved);
+    };
     window.addEventListener("avatar-frame-store-updated", refresh);
     return () => window.removeEventListener("avatar-frame-store-updated", refresh);
-  }, [side, targetId]);
+  }, [side, targetId, frameOverride]);
   useEffect(() => {
     let alive = true;
     if (frame.imageId) {
@@ -185,7 +195,7 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
       )}
       {imageMode && (
         <img aria-hidden="true" src={image} alt="" draggable={false}
-          style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg)`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? 0 : 5 }} />
+          style={{ position: "absolute", left: "50%", top: "50%", width: `${frame.sizePct}%`, height: `${frame.sizePct}%`, objectFit: "contain", maxWidth: "none", transform: `translate(calc(-50% + ${frame.offsetX}px), calc(-50% + ${frame.offsetY}px)) rotate(${frame.rotate}deg) scaleX(${frame.flipX ? -1 : 1})`, opacity: frame.opacity / 100, pointerEvents: "none", zIndex: frame.layer === "back" ? 0 : 5 }} />
       )}
       {frame.mode === "css" && <span aria-hidden="true" className="avf-decoration" style={{ position:"absolute", pointerEvents:"none", zIndex:frame.layer === "back" ? 0 : 5, opacity:frame.opacity/100 }} />}
       {customCss && <style>{customCss + "\n." + scopeClass + " .avf-decoration{opacity:" + (frame.opacity / 100) + ";z-index:" + (frame.layer === "back" ? 0 : 5) + ";}"}</style>}
@@ -194,17 +204,10 @@ export function AvatarFrameOverlay({ side, targetId, children }: {
   );
 }
 
-export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Props) {
-  const characters = useMemo(() => {
-    const all = loadCharacters();
-    const ids = session.isGroup ? (session.participantIds || []) : [session.contactId];
-    return all.filter(c => ids.includes(c.id));
-  }, [session.contactId, session.isGroup, session.participantIds]);
+export function AvatarFrameWorkshop({ onClose, embedded = false, initialPreset, avatar, onSavePreset }: Props) {
   const [store, setStore] = useState<AvatarFrameStore>(() => readAvatarFrameStore());
-  const [side, setSide] = useState<Side>("char");
-  const [targetId, setTargetId] = useState(characters[0]?.id || session.contactId);
-  const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(DEFAULT_AVATAR_FRAME));
-  const [presetName, setPresetName] = useState("");
+  const [draft, setDraft] = useState<AvatarFrameConfig>(() => cloneFrame(initialPreset?.frame || DEFAULT_AVATAR_FRAME));
+  const [presetName, setPresetName] = useState(initialPreset?.name || "");
   const [status, setStatus] = useState("");
   const [previewImage, setPreviewImage] = useState("");
   const [cropSource, setCropSource] = useState("");
@@ -218,25 +221,6 @@ export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Prop
     else setPreviewImage(draft.imageUrl || "");
     return () => { alive = false; };
   }, [draft.imageId, draft.imageUrl]);
-  const targetFrame = (nextStore: AvatarFrameStore, nextSide: Side, id: string) => {
-    if (nextSide === "user") return nextStore.user;
-    if (nextSide === "char") return nextStore.charById[id] || DEFAULT_AVATAR_FRAME;
-    if (nextSide === "npc") return nextStore.npcById[id] || nextStore.npcDefault;
-    return nextStore.npcDefault;
-  };
-  // Only a target switch should replace the draft; preset-library updates must not discard unsaved edits.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setDraft(cloneFrame(targetFrame(store, side, targetId))); }, [side, targetId]);
-  const commit = (next: AvatarFrameConfig) => {
-    const nextStore = { ...store, charById: { ...store.charById }, npcById: { ...store.npcById } };
-    if (side === "user") nextStore.user = next;
-    else if (side === "char") nextStore.charById[targetId] = next;
-    else if (side === "npc") nextStore.npcById[targetId] = next;
-    else nextStore.npcDefault = next;
-    writeAvatarFrameStore(nextStore);
-    setStore(nextStore);
-    window.dispatchEvent(new Event("avatar-frame-store-updated"));
-  };
   const update = (patch: Partial<AvatarFrameConfig>) => setDraft(current => ({ ...current, ...patch }));
   const upload = (file?: File) => {
     if (!file) return;
@@ -267,7 +251,7 @@ export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Prop
       }
       const id = await saveChatImageToIndexedDB(file);
       const next = { ...draft, mode: "image" as const, imageId: id, imageUrl: "" };
-      setDraft(next); commit(next);
+      setDraft(next);
       setStatus(cropIsGif && file.type === "image/gif" ? "GIF 原图已保存，动效保留" : "裁剪图片已保存，透明通道保留");
       setCropSource(""); setCropOriginalFile(null);
     } catch (error) { setStatus(describeAssetSaveError(error, "图片保存失败")); }
@@ -276,55 +260,46 @@ export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Prop
   const savePreset = () => {
     const name = presetName.trim();
     if (!name) { setStatus("先填写方案名称"); return; }
+    if (onSavePreset) {
+      onSavePreset({ id: initialPreset?.id || crypto.randomUUID(), name, frame: cloneFrame(draft) });
+      return;
+    }
     const existing = store.presets.find(p => p.name === name);
     const presets = existing
-      ? store.presets.map(p => p.id === existing.id ? { ...p, side, frame: cloneFrame(draft) } : p)
-      : [...store.presets, { id: crypto.randomUUID(), name, side, frame: cloneFrame(draft) }].slice(-100);
+      ? store.presets.map(p => p.id === existing.id ? { ...p, side: undefined, frame: cloneFrame(draft) } : p)
+      : [...store.presets, { id: crypto.randomUUID(), name, frame: cloneFrame(draft) }].slice(-100);
     const next = { ...store, presets };
     writeAvatarFrameStore(next); setStore(next); setPresetName("");
     setStatus(existing ? "已覆盖同名头像框方案" : "已保存到头像框库");
   };
   const applyPreset = (preset: AvatarFramePreset) => {
-    const crossSide = (preset.side === "char" && side === "user") || (preset.side === "user" && side === "char");
-    const next = crossSide ? mirrorFrame(preset.frame) : cloneFrame(preset.frame);
-    setDraft(next); commit(next);
-    setStatus(crossSide ? "已按目标侧自动镜像套用方案" : "已套用头像框方案");
+    setDraft(cloneFrame(preset.frame));
+    setStatus("已载入头像框方案，可继续调整或覆盖保存");
   };
-  const overwritePreset = (id: string) => { const next = { ...store, presets: store.presets.map(p => p.id === id ? { ...p, side, frame: cloneFrame(draft) } : p) }; writeAvatarFrameStore(next); setStore(next); setStatus("已覆盖该头像框方案"); };
+  const overwritePreset = (id: string) => {
+    const next = { ...store, presets: store.presets.map(p => p.id === id ? { ...p, side: undefined, frame: cloneFrame(draft) } : p) };
+    writeAvatarFrameStore(next); setStore(next); setStatus("已覆盖该头像框方案");
+  };
   const removePreset = (id: string) => {
     const next = { ...store, presets: store.presets.filter(p => p.id !== id) };
     writeAvatarFrameStore(next); setStore(next);
   };
-  const mirrorToOther = (shouldMirror = true) => {
-    const next = shouldMirror ? mirrorFrame(draft) : cloneFrame(draft);
-    const nextStore = { ...store, user: cloneFrame(store.user), charById: { ...store.charById }, npcById: { ...store.npcById } };
-    if (side === "user") nextStore.charById[targetId] = next;
-    else if (side === "char") nextStore.user = next;
-    else if (side === "npc") nextStore.user = next;
-    else nextStore.user = next;
-    writeAvatarFrameStore(nextStore); setStore(nextStore); window.dispatchEvent(new Event("avatar-frame-store-updated"));
-    setStatus(shouldMirror ? "已镜像复制到另一侧" : "已原方向复制到另一侧");
+  const mirrorCurrent = () => {
+    setDraft(current => mirrorFrame(current));
+    setStatus("已左右镜像翻转当前头像框");
   };
-  const selectedLabel = side === "user" ? "User" : side === "char" ? "Char" : side === "npc" ? "NPC 独立" : "NPC 通用兜底";
   return (
     <div className={embedded ? "relative min-h-0 flex-1 overflow-y-auto bg-[var(--c-page-bg)] p-3 sm:p-5" : "fixed inset-0 z-[240] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"} onClick={embedded ? undefined : onClose}>
       <section className={embedded ? "mx-auto min-h-full w-full max-w-3xl bg-[var(--c-card)] text-[var(--c-text)] p-4 sm:p-5 space-y-4" : "w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--c-card)] text-[var(--c-text)] p-4 space-y-4"} onClick={e => e.stopPropagation()}>
-        <header className="flex items-center justify-between"><div><h2 className="text-base font-semibold">头像框工坊</h2><p className="text-xs opacity-65 mt-1">独立于聊天头像保存，不修改原头像</p></div><button onClick={onClose} aria-label="关闭"><X size={20}/></button></header>
-        <div className="grid grid-cols-2 gap-2">
-          {(["char","user","npc-default","npc"] as Side[]).map(value => <button key={value} onClick={() => setSide(value)} className={`rounded-lg border px-3 py-2 text-sm ${side===value?"border-[var(--c-accent)] bg-[var(--c-accent)]/10":"border-[var(--c-border)]"}`}>{value==="char"?"Char（角色）":value==="user"?"User（用户）":value==="npc-default"?"NPC 通用兜底":"NPC 独立"}</button>)}
-        </div>
-        {(side === "char" || side === "npc") && <select value={targetId} onChange={e => setTargetId(e.target.value)} className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-2 text-sm">
-          {characters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          {!characters.length && <option value={session.contactId}>{session.contactId}</option>}
-        </select>}
+        <header className="flex items-center justify-between"><div><h2 className="text-base font-semibold">{onSavePreset ? "头像框编辑" : "头像框工坊"}</h2><p className="text-xs opacity-65 mt-1">调整外观与位置，保存后回到共用作品库</p></div><button onClick={onClose} aria-label="关闭"><X size={20}/></button></header>
         <div className="flex items-center gap-3 rounded-xl bg-[var(--c-input)] p-3">
-          <div className={"avf-root avf-preview " + (side === "user" ? "avf-user-preview" : "avf-char-preview") + " relative w-10 h-10 shrink-0 overflow-visible flex items-center justify-center"} style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-pink-300 to-violet-400"/>
+          <div className={"avf-root avf-preview relative w-24 h-24 shrink-0 overflow-visible flex items-center justify-center"} style={{isolation:"isolate",touchAction:"none"}} onPointerDown={e => { dragRef.current = { x:e.clientX, y:e.clientY, ox:draft.offsetX, oy:draft.offsetY }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (dragRef.current && draft.mode === "image") update({offsetX:Math.max(-80,Math.min(80,dragRef.current.ox+(e.clientX-dragRef.current.x)*2)),offsetY:Math.max(-80,Math.min(80,dragRef.current.oy+(e.clientY-dragRef.current.y)*2))}); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
+            <div className="w-20 h-20 overflow-hidden rounded-[28%] bg-[var(--c-input)] border border-[var(--c-border)]">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" draggable={false}/> : <div className="flex h-full w-full items-center justify-center text-xs opacity-45">头像</div>}</div>
             {draft.mode === "preset" && draft.preset !== "none" ? <span className={"absolute inset-[-4px] rounded-[30%] pointer-events-none " + (draft.preset === "glow" ? "border-2 border-pink-200 shadow-[0_0_10px_#f9a]" : "border-2 border-violet-300")} style={{opacity:draft.opacity/100}}/> : null}
-            {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:draft.sizePct+"%",height:draft.sizePct+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+draft.offsetX+"px,"+draft.offsetY+"px) rotate("+draft.rotate+"deg)",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
+            {draft.mode === "image" && previewImage ? <img src={previewImage} alt="" className="absolute max-w-none pointer-events-none" style={{width:draft.sizePct+"%",height:draft.sizePct+"%",objectFit:"contain",left:"50%",top:"50%",transform:"translate(-50%,-50%) translate("+draft.offsetX+"px,"+draft.offsetY+"px) rotate("+draft.rotate+"deg) scaleX("+(draft.flipX?-1:1)+")",opacity:draft.opacity/100,zIndex:draft.layer==="back"?-1:3}}/> : null}
             {draft.mode === "css" ? <><span className="avf-decoration absolute inset-[-4px] rounded-[30%] pointer-events-none"/><style>{cssForFrame(draft.css, ".avf-preview")}</style></> : null}
           </div>
-          <div className="min-w-0"><div className="text-sm font-medium">{selectedLabel} · 实时预览</div><div className="text-xs opacity-60">拖动图片可调整位置，滑杆可微调大小、偏移和旋转</div></div>
+          <div className="min-w-0"><div className="text-sm font-medium">头像框 · 实时预览</div><div className="text-xs opacity-60">拖动图片可调整位置，滑杆可微调大小、偏移和旋转</div></div>
         </div>
         <div className="flex flex-wrap gap-2">
           {(["preset","image","css"] as const).map(mode => <button key={mode} onClick={() => update({mode})} className={`rounded-lg px-3 py-2 text-sm ${draft.mode===mode?"bg-[var(--c-accent)] text-white":"bg-[var(--c-input)]"}`}>{mode==="preset"?"内置预设":mode==="image"?"上传图片 / 链接":"CSS 代码"}</button>)}
@@ -342,7 +317,7 @@ export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Prop
             <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -4px; border: 2px dashed #C77D98; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.85);"})}>虚线圆框</button>
             <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -3px; border: 1.5px solid #1F242D; border-radius: 0; box-shadow: 2px 2px 0 rgba(31,36,45,.18);"})}>直角黑框</button>
             <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:"inset: -3px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #9CC8FF, 0 0 10px rgba(96,170,255,.7);"})}>发光白环</button>
-            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:".avf-decoration::after { content: '★'; position: absolute; right: -4px; top: -6px; font-size: 13px; line-height: 1; color: " + (side === "user" ? "#36A3FF" : "#FF8FB1") + "; text-shadow: 0 0 3px #fff; pointer-events: none; z-index: 4; }"})}>角标贴纸</button><button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:""})}>清空 CSS</button>
+            <button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:".avf-decoration::after { content: '★'; position: absolute; right: -4px; top: -6px; font-size: 13px; line-height: 1; color: #FF8FB1; text-shadow: 0 0 3px #fff; pointer-events: none; z-index: 4; }"})}>角标贴纸</button><button type="button" className="rounded-lg bg-[var(--c-input)] px-3 py-2 text-xs" onClick={() => update({css:""})}>清空 CSS</button>
           </div>
           <textarea value={draft.css} onChange={e => update({css:e.target.value})} rows={7} placeholder="写 CSS 声明，也支持完整选择器规则。" className="w-full rounded-lg border border-[var(--c-border)] bg-transparent p-3 font-mono text-xs"/>
         </div>}
@@ -355,16 +330,27 @@ export function AvatarFrameWorkshop({ session, onClose, embedded = false }: Prop
           <label>图层<select value={draft.layer} onChange={e=>update({layer:e.target.value as "front"|"back"})} className="mt-1 w-full rounded-lg border border-[var(--c-border)] bg-transparent p-2"><option value="front">头像框在前</option><option value="back">头像框在后</option></select></label>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => {commit(draft);setStatus("已保存");}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-accent)] px-4 py-2 text-sm text-white"><Save size={16}/>保存当前侧</button>
-          {side !== "npc" && side !== "npc-default" && <><button onClick={() => mirrorToOther(true)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>镜像复制到另一侧</button><button onClick={() => mirrorToOther(false)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>仅复制</button></>}
-          <button onClick={() => {const resetFrame = side === "npc-default" ? cloneFrame(DEFAULT_NPC_AVATAR_FRAME) : cloneFrame(DEFAULT_AVATAR_FRAME);setDraft(resetFrame);commit(resetFrame);}} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
+          <button onClick={mirrorCurrent} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><Copy size={16}/>左右镜像翻转</button>
+          <button onClick={() => setDraft(cloneFrame(DEFAULT_AVATAR_FRAME))} className="inline-flex items-center gap-2 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm"><RotateCcw size={16}/>重置</button>
         </div>
         {status && <p className="text-xs opacity-75" role="status">{status}</p>}
-        <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
-          <div className="text-sm font-medium">头像框预设库</div>
-          <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-input)] px-3 text-sm">保存方案</button></div>
-          {store.presets.map(p => <div key={p.id} className="flex items-center gap-2 text-sm"><button className="min-w-0 flex-1 truncate text-left" onClick={()=>applyPreset(p)}>{p.name}</button><button className="rounded bg-[var(--c-input)] px-2 py-1 text-xs" onClick={()=>overwritePreset(p.id)}>覆盖</button><button onClick={()=>removePreset(p.id)} aria-label="删除方案"><Trash2 size={15}/></button></div>)}
-        </div>
+        {onSavePreset ? (
+          <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
+            <label className="block text-xs opacity-70">作品名称</label>
+            <input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="给头像框起个名字" maxLength={40} className="w-full rounded-lg border border-[var(--c-border)] bg-transparent px-3 py-2 text-sm"/>
+            {status && <p className="text-xs opacity-70" role="status">{status}</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--c-input)] px-3 py-2 text-sm">取消</button>
+              <button type="button" onClick={savePreset} className="flex-1 rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 py-2 text-sm font-semibold shadow-sm">保存并应用</button>
+            </div>
+          </div>
+        ) : (
+          <div className="border-t border-[var(--c-border)] pt-3 space-y-2">
+            <div className="text-sm font-medium">头像框预设库</div>
+            <div className="flex gap-2"><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="方案名称" className="min-w-0 flex-1 rounded-lg border border-[var(--c-border)] bg-transparent px-2 text-sm"/><button onClick={savePreset} className="rounded-lg bg-[var(--c-text)] text-[var(--c-card)] px-3 text-sm font-semibold shadow-sm">保存方案</button></div>
+            {store.presets.map(p => <div key={p.id} className="flex items-center gap-2 text-sm"><button className="min-w-0 flex-1 truncate text-left" onClick={()=>applyPreset(p)}>{p.name}</button><button className="rounded bg-[var(--c-input)] px-2 py-1 text-xs" onClick={()=>overwritePreset(p.id)}>覆盖</button><button onClick={()=>removePreset(p.id)} aria-label="删除方案"><Trash2 size={15}/></button></div>)}
+          </div>
+        )}
       </section>
       {cropSource && <AvatarFrameCropper source={cropSource} isGif={cropIsGif} onCancel={() => {setCropSource("");setCropOriginalFile(null);}} onConfirm={value => void finishCrop(value)} />}
     </div>
