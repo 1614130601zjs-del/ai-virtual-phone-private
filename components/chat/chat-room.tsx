@@ -4617,7 +4617,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 role: "user",
                 content: currentText,
                 ...(userIdentity ? { senderIdentityId: userIdentity.id } : {}),
-                ...(isCharacterBlockingUser(session) && currentText.trim() !== "/申诉" ? { hiddenFromCharacterAccountPair: chatAccountPairKey(session.activeUserIdentityId, session.activeCharacterAccountId) } : {}),
+                ...(isCharacterBlockingUser(session) && currentText.trim() !== "/申诉" ? { hiddenFromCharacterAccountPair: getChatSessionAccountPairKey(session) } : {}),
                 mediaType: diceOnly ? "dice" : isQuoting ? "quote" : undefined,
                 mediaData: diceOnly ? { diceFace } : isQuoting ? quoteData : undefined,
                 ...(options?.thought ? { userThought: options.thought, userThoughtSeen: isUserThoughtPeeking(session.id) } : {}),
