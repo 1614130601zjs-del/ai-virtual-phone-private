@@ -70,13 +70,16 @@ export function getPendingFriendRequests(): FriendRequest[] {
     if (all.length === 0) return [];
 
     const characterIds = new Set(loadCharacters().map(c => c.id));
-    const contactCharacterIds = new Set(loadChatContacts().map(c => c.characterId));
+    const contacts = loadChatContacts();
     let changed = false;
 
     const activeRequests = all.filter(r => {
         if (r.status !== "pending") return true;
         const isMainPair = !r.userIdentityId && !r.characterAccountId;
-        const stale = !characterIds.has(r.characterId) || (isMainPair && contactCharacterIds.has(r.characterId));
+        const alreadyContact = contacts.some(contact => contact.characterId === r.characterId
+            && (contact.userIdentityId || undefined) === (r.userIdentityId || undefined)
+            && (contact.characterAccountId || undefined) === (r.characterAccountId || undefined));
+        const stale = !characterIds.has(r.characterId) || alreadyContact;
         if (stale) {
             changed = true;
             return false;
