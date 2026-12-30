@@ -46,8 +46,9 @@ import { getSchemes, saveScheme, deleteScheme, type CSSScheme } from "@/lib/css-
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { KeyboardAutoSendDebounceItem } from "@/components/chat/keyboard-auto-send-debounce-item";
 import { ChatDecorPage, type DecorPerson } from "@/components/chat/chat-decor-page";
+import { ChatLayoutPage } from "@/components/chat/chat-layout-page";
 import { useChatAvatarOverrides } from "@/components/chat/use-chat-avatar-overrides";
-import { BookOpen, ChevronRight, Image as ImageIcon, Video, Mic, User, UserMinus, UserPlus, Users, Pin, MessageSquare, Plus, Search, AlertCircle, Code, Laptop, Trash2, Smile, SmilePlus, Hash, Heart, Sparkles, X, Play, Upload, Download, Save, FolderOpen, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, Image as ImageIcon, Video, Mic, User, UserMinus, UserPlus, Users, Pin, MessageSquare, Plus, Search, AlertCircle, Code, Laptop, Trash2, Smile, SmilePlus, Hash, Heart, Sparkles, X, Play, Upload, Download, Save, FolderOpen, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { BottomSheet, ConfirmDialog } from "@/components/ui/modal";
