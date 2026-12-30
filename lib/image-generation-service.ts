@@ -674,6 +674,8 @@ export function parseNovelAiVibeImports(raw: unknown, model: string, fileName = 
         name: String(item?.name || item?.title || item?.label || item?.filename || candidate.raw?.name || candidate.raw?.title
           || (entries.length > 1 ? name + " " + (index + 1) : name)).trim(),
         ...parsed,
+        informationExtracted: Math.max(0, Math.min(1, Number(item?.informationExtracted ?? item?.information_extracted ?? parsed.informationExtracted))),
+        strength: Math.max(0, Math.min(1, Number(item?.strength ?? parsed.strength))),
       });
     }
   }
