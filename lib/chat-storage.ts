@@ -50,6 +50,8 @@ export type ChatLayoutConfig = {
     manualFields?: string[];
 };
 
+    /** 当前会话独立的聊天排版与 CSS；未设置时继承全局样式。 */
+    chatLayoutStyle?: { layout: ChatLayoutConfig; css: string };
 export type ChatSession = {
     id: string;
     contactId: string;
