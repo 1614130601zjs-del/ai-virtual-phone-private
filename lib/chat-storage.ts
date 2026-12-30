@@ -338,7 +338,10 @@ export function getChatSessionAccountPairKey(session: ChatSession): string {
 export function isCharacterBlockingUser(session: ChatSession): boolean {
     const key = getChatSessionAccountPairKey(session);
     const value = session.accountPairRelations?.[key]?.characterBlockedUser;
-    return value ?? (!session.activeUserIdentityId && !session.activeCharacterAccountId && session.isBlacklisted === true);
+    const defaultUserId = session.userIdentityIds?.[0] || resolveUserIdentity(session.contactId, "chat")?.id;
+    const currentUserId = session.activeUserIdentityId || defaultUserId;
+    const isLegacyMainPair = currentUserId === defaultUserId && !session.activeCharacterAccountId;
+    return value ?? (isLegacyMainPair && session.isBlacklisted === true);
 }
 
 export function setCharacterBlockingUser(session: ChatSession, blocked: boolean): void {
