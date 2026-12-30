@@ -213,31 +213,10 @@ export function ApiConfigEditorSheet({
                                     </select>
                                 </div>
                             )}
-                            <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">服务商 (Provider)</label>
-                                <select
-                                    value={config.provider}
-                                    onChange={(e) => onUpdate({ provider: e.target.value })}
-                                    className="ui-select"
-                                >
-                                    <option value="OpenAI">OpenAI</option>
-                                    <option value="Anthropic">Anthropic</option>
-                                    <option value="Google">Google Gemini</option>
-                                    <option value="DeepSeek">DeepSeek</option>
-                                    <option value="Groq">Groq</option>
-                                    <option value="OpenRouter">OpenRouter</option>
-                                    <option value="Moonshot">Kimi (Moonshot)</option>
-                                    <option value="Zhipu">Zhipu (GLM)</option>
-                                    <option value="SiliconFlow">SiliconFlow</option>
-                                    <option value="TogetherAI">Together AI</option>
-                                    <option value="Custom">自定义 (Custom)</option>
-                                </select>
-                            </div>
-
                             {/* Custom 必填 Base URL；其他 provider 可选填中转站地址 */}
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">
-                                    Base URL {config.provider === "Custom" ? "（必填）" : "（可选，留空用官方端点）"}
+                                    API URL
                                     {config.provider === "Google" && (
                                         <span style={{ color: "#888", marginLeft: 6, fontSize: "0.85em" }}>
                                             中转站填 https://xxx/v1beta 走原生协议
@@ -249,22 +228,18 @@ export function ApiConfigEditorSheet({
                                     value={config.baseUrl || ""}
                                     onChange={(e) => onUpdate({ baseUrl: e.target.value })}
                                     placeholder={
-                                        config.provider === "Custom"
-                                            ? "https://api.example.com/v1"
-                                            : config.provider === "Google"
-                                                ? "https://your-proxy.example.com/v1beta"
-                                                : "默认用官方端点，留空即可"
+                                        "https://api.example.com/v1"
                                     }
                                 />
                             </div>
 
                             <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">API Key</label>
+                                <label className="menu-desc ml-1">Token</label>
                                 <Input
                                     type="password"
                                     value={config.apiKey}
                                     onChange={(e) => onUpdate({ apiKey: e.target.value })}
-                                    placeholder="sk-..."
+                                    placeholder="填写服务商 Token"
                                 />
                             </div>
 
