@@ -1,6 +1,7 @@
 import type { ImageGenerationSettings, NovelAiPreset } from "./settings-types";
 import { loadImageGenerationSettings, DEFAULT_NOVELAI_PRESET } from "./settings-storage";
 import JSZip from "jszip";
+import { jsonrepair } from "jsonrepair";
 import { getChatImageFromIndexedDB } from "./chat-asset-storage";
 import { storeMediaBlob } from "./media-cache-storage";
 import { throwIfAborted } from "./abort-utils";
@@ -540,48 +541,190 @@ function getNovelAiVibeParameters(model: string, vibes: Array<{ encoding: string
   throw new Error("当前 NovelAI 模型不支持 Vibe Transfer，请切换到 V3 或 V4/V4.5。");
 }
 
-export async function parseNovelAiVibeImport(raw: unknown, model: string): Promise<{ encoding: string; informationExtracted: number; strength: number } | null> {
-  const modelKey = /nai-diffusion-3/i.test(model) ? "v3" : /nai-diffusion-4-5-curated/i.test(model) ? "v4-5curated" : /nai-diffusion-4-5-full/i.test(model) ? "v4-5full" : /nai-diffusion-4-curated/i.test(model) ? "v4curated" : /nai-diffusion-4-full/i.test(model) ? "v4full" : "";
-  const clean = (value: unknown) => String(value || "").trim().replace(/^data:(?:application\/octet-stream|image\/[^;]+);base64,/i, "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
-  const valid = (value: unknown) => { const v = clean(value); return v.length > 160 && /^[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : ""; };
+export type NovelAiVibeImport = {
+  name: string;
+  encoding: string;
+  informationExtracted: number;
+  strength: number;
+};
+
+function novelAiVibeModelKey(model: string): string {
+  if (/nai-diffusion-5-curated/i.test(model)) return "v5curated";
+  if (/nai-diffusion-5-full/i.test(model)) return "v5full";
+  if (/nai-diffusion-4-5-curated/i.test(model)) return "v4-5curated";
+  if (/nai-diffusion-4-5-full/i.test(model)) return "v4-5full";
+  if (/nai-diffusion-4-curated/i.test(model)) return "v4curated";
+  if (/nai-diffusion-4-full/i.test(model)) return "v4full";
+  if (/nai-diffusion-3/i.test(model)) return "v3";
+  return "v4-5full";
+}
+
+function parseNovelAiVibeEntry(raw: any, model: string): Omit<NovelAiVibeImport, "name"> | null {
+  const key = novelAiVibeModelKey(model);
+  const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const clean = (value: unknown) => String(value || "").trim()
+    .replace(/^data:(?:application\/octet-stream|image\/[^;]+);base64,/i, "")
+    .replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  const valid = (value: unknown) => {
+    const valueClean = clean(value);
+    return valueClean.length > 160 && /^[A-Za-z0-9+/]+={0,2}$/.test(valueClean) ? valueClean : "";
+  };
   const seen = new WeakSet<object>();
-  let encoding = "";
-  let extracted = 1;
-  const walk = (value: any, key = "", canonical = false): void => {
-    if (encoding || value == null) return;
+  let found = "";
+  let foundGroup: any = null;
+  let extracted = Number(raw?.importInfo?.information_extracted ?? raw?.importInfo?.informationExtracted ?? 1);
+  let strength = Number(raw?.importInfo?.strength ?? raw?.strength ?? 0.6);
+  const unwrap = (node: any): { payload: string; group: any } | null => {
+    if (typeof node === "string") { const payload = valid(node); return payload ? { payload, group: null } : null; }
+    if (!node || typeof node !== "object") return null;
+    const direct = node.encoding ?? node.encoded ?? node.data ?? node.payload ?? node.base64;
+    if (typeof direct === "string" && valid(direct)) return { payload: valid(direct), group: node };
+    for (const child of Object.values(node)) { const result = unwrap(child); if (result) return result; }
+    return null;
+  };
+  const walk = (value: any, property = "", canonical = false): void => {
+    if (found || value == null) return;
     if (typeof value === "string") {
-      if (canonical || /^(encoding|encoded|encodedVibe|encoded_vibe|vibeEncoding|vibe_encoding|vibeData|vibe_data|payload|base64|imageBase64|image_base64|referenceImage|reference_image)$/i.test(key)) encoding = valid(value);
+      if (canonical || /^(?:encoding|encoded|encodedVibe|encoded_vibe|vibeEncoding|vibe_encoding|vibeData|vibe_data|payload|base64|imageBase64|image_base64|referenceImage|reference_image)$/i.test(property)) found = valid(value);
       return;
     }
     if (typeof value !== "object" || seen.has(value)) return;
     seen.add(value);
-    if (Array.isArray(value)) { value.forEach(item => walk(item, key, canonical)); return; }
-    if (value.importInfo && Number.isFinite(Number(value.importInfo.information_extracted ?? value.importInfo.informationExtracted))) extracted = Number(value.importInfo.information_extracted);
+    if (Array.isArray(value)) { value.forEach(item => walk(item, property, canonical)); return; }
+    const isCanonical = value.identifier === "novelai-vibe-transfer";
     if (value.encodings && typeof value.encodings === "object") {
-      const entries = Object.entries(value.encodings as Record<string, any>);
-      const normalize = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-      const match = entries.find(([k]) => modelKey && normalize(k).includes(normalize(modelKey)));
-      const candidates = [...(match ? [match] : []), ...entries.filter(x => x !== match)];
+      const encodings = Object.entries(value.encodings as Record<string, unknown>);
+      const matching = encodings.find(([name]) => normalizeKey(name) === normalizeKey(key)
+        || normalizeKey(name).replace(/^v/, "") === normalizeKey(key).replace(/^v/, ""));
+      const candidates = [...(matching ? [matching] : []), ...encodings.filter(item => item !== matching)];
       for (const [, group] of candidates) {
-        const unwrap = (node: any): string => {
-          if (typeof node === "string") return valid(node);
-          if (!node || typeof node !== "object") return "";
-          for (const k of ["encoding", "encoded", "data", "payload", "base64"]) { const v = valid(node[k]); if (v) { if (Number.isFinite(Number(node.params?.information_extracted ?? node.params?.informationExtracted))) extracted = Number(node.params.information_extracted); return v; } }
-          for (const child of Object.values(node)) { const v = unwrap(child); if (v) return v; }
-          return "";
-        };
-        encoding = unwrap(group);
-        if (encoding) break;
+        const result = unwrap(group);
+        if (!result) continue;
+        found = result.payload;
+        foundGroup = result.group;
+        break;
       }
     }
-    if (!encoding && value.identifier === "novelai-vibe-transfer" && modelKey === "v3") encoding = valid(value.image);
-    if (!encoding) for (const [k, v] of Object.entries(value)) walk(v, k, value.identifier === "novelai-vibe-transfer");
+    if (!found && isCanonical && typeof value.image === "string" && valid(value.image)) found = valid(value.image);
+    if (!found) for (const [name, child] of Object.entries(value)) {
+      if (name === "encodings" || (isCanonical && name === "image")) continue;
+      walk(child, name, isCanonical);
+    }
   };
   walk(raw);
-  if (!encoding) return null;
-  const info = Math.max(0, Math.min(1, Number.isFinite(extracted) ? extracted : 1));
-  const strength = Math.max(0, Math.min(1, Number((raw as any)?.importInfo?.strength ?? (raw as any)?.strength ?? 0.6)));
-  return { encoding, informationExtracted: info, strength };
+  if (!found) return null;
+  const infoValue = foundGroup?.params?.information_extracted
+    ?? foundGroup?.params?.informationExtracted ?? foundGroup?.infoExtracted
+    ?? raw?.importInfo?.information_extracted ?? raw?.importInfo?.informationExtracted
+    ?? raw?.information_extracted ?? raw?.informationExtracted ?? raw?.info_extracted ?? raw?.infoExtracted ?? extracted;
+  const strengthValue = raw?.importInfo?.strength ?? raw?.strength ?? raw?.reference_strength ?? raw?.referenceStrength ?? strength;
+  extracted = Number(infoValue);
+  strength = Number(strengthValue);
+  return {
+    encoding: found,
+    informationExtracted: Math.max(0, Math.min(1, Number.isFinite(extracted) ? extracted : 1)),
+    strength: Math.max(0, Math.min(1, Number.isFinite(strength) ? strength : 0.6)),
+  };
+}
+
+function collectNovelAiVibeCandidates(raw: any, fileName: string): Array<{ name: string; raw: any; entries?: any[] }> {
+  const output: Array<{ name: string; raw: any; entries?: any[] }> = [];
+  const seen = new WeakSet<object>();
+  const directArrays = ["entries", "images", "references", "vibeData", "vibes", "items"];
+  const groupKeys = /^(?:vibes?|vibeGroups?|groups|参考图组|参考组|氛围转移)$/i;
+  const walk = (value: any, fallbackName = fileName): void => {
+    if (!value || typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) { value.forEach((item, index) => walk(item, fallbackName + " " + (index + 1))); return; }
+    const name = String(value.name || value.title || value.label || value.filename || fallbackName || "导入的 Vibe").trim();
+    const entriesKey = directArrays.find(key => Array.isArray(value[key]) && value[key].length);
+    if (entriesKey && value[entriesKey].some((item: any) => item && typeof item === "object"
+      && ("image" in item || "raw" in item || "encoding" in item || "identifier" in item || "encodings" in item))) {
+      output.push({ name, raw: value, entries: value[entriesKey] });
+      return;
+    }
+    if (value.identifier === "novelai-vibe-transfer" || value.encodings
+      || ["encoding", "encoded", "encodedVibe", "encoded_vibe", "vibeEncoding", "payload", "base64"].some(key => typeof value[key] === "string")) {
+      output.push({ name, raw: value });
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (Array.isArray(child) && groupKeys.test(key)) {
+        child.forEach((item: any, index: number) => walk(item, String(item?.name || item?.title || name + " " + (index + 1))));
+      } else if (child && typeof child === "object") walk(child, name);
+    }
+  };
+  walk(raw);
+  return output;
+}
+
+export function parseNovelAiVibeImports(raw: unknown, model: string, fileName = "导入的 Vibe"): NovelAiVibeImport[] {
+  const candidates = collectNovelAiVibeCandidates(raw, fileName);
+  const output: NovelAiVibeImport[] = [];
+  const seen = new Set<string>();
+  for (const candidate of candidates) {
+    const name = candidate.name || fileName;
+    const entries = candidate.entries || [candidate.raw];
+    for (const [index, item] of entries.entries()) {
+      const source = item?.raw ? { ...item.raw, image: item.image || item.raw.image || "" } : item;
+      const parsed = parseNovelAiVibeEntry(source, model);
+      if (!parsed || seen.has(parsed.encoding)) continue;
+      seen.add(parsed.encoding);
+      output.push({
+        name: String(item?.name || item?.title || item?.label || item?.filename || candidate.raw?.name || candidate.raw?.title
+          || (entries.length > 1 ? name + " " + (index + 1) : name)).trim(),
+        ...parsed,
+      });
+    }
+  }
+  return output;
+}
+
+export async function parseNovelAiVibeImportFile(file: File, model: string): Promise<NovelAiVibeImport[]> {
+  const parseText = (text: string): any => {
+    const trimmed = text.replace(/^\uFEFF/, "").trim();
+    if (!trimmed) return null;
+    try { return JSON.parse(trimmed); } catch {
+      try { return JSON.parse(jsonrepair(trimmed)); } catch { return null; }
+    }
+  };
+  const directText = await file.text().catch(() => "");
+  const direct = parseText(directText);
+  if (direct != null) {
+    const parsed = parseNovelAiVibeImports(direct, model, file.name);
+    if (parsed.length) return parsed;
+  }
+  const readArchive = async (blob: Blob, depth = 0): Promise<any[]> => {
+    if (depth > 3) return [];
+    let zip: JSZip;
+    try { zip = await JSZip.loadAsync(blob); } catch { return []; }
+    const results: any[] = [];
+    const files = Object.values(zip.files).filter(entry => !entry.dir
+      && /\.(?:json|json5|txt|naiv4vibe|naiv4vibebundle)$/i.test(entry.name));
+    for (const entry of files) {
+      const content = await entry.async("uint8array");
+      const text = new TextDecoder().decode(content);
+      const parsed = parseText(text);
+      if (parsed != null) results.push(parsed);
+      else if (/\.(?:naiv4vibebundle|zip)$/i.test(entry.name)) {
+        results.push(...await readArchive(new Blob([content]), depth + 1));
+      }
+    }
+    return results;
+  };
+  const archived = await readArchive(file);
+  const results = archived.flatMap((item, index) => parseNovelAiVibeImports(item, model, file.name + " " + (index + 1)));
+  if (results.length) return results;
+  const plain = directText.trim().replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+  if (plain.length > 160 && /^[A-Za-z0-9+/=_-]+$/.test(plain)) {
+    return [{ name: file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe", encoding: plain.replace(/-/g, "+").replace(/_/g, "/"), informationExtracted: 1, strength: 0.6 }];
+  }
+  throw new Error("没有识别到可用的 Vibe 编码。支持 .naiv4vibe、.naiv4vibeBundle、JSON/JSON5/TXT、拾帧 Vibe 分组导出及包含这些文件的 ZIP；普通预览图不能代替编码。");
+}
+
+export async function parseNovelAiVibeImport(raw: unknown, model: string): Promise<{ encoding: string; informationExtracted: number; strength: number } | null> {
+  const first = parseNovelAiVibeImports(raw, model)[0];
+  return first ? { encoding: first.encoding, informationExtracted: first.informationExtracted, strength: first.strength } : null;
 }
 
 async function generateNovelAiDirect(params: {

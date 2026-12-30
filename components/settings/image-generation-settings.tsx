@@ -15,7 +15,7 @@ import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-
 import {
     fetchImageGenerationModels,
     fetchNovelAiModels,
-    parseNovelAiVibeImport,
+    parseNovelAiVibeImportFile,
     filterLikelyImageModels,
     generateImageFromConfiguredApi,
 } from "@/lib/image-generation-service";
@@ -286,18 +286,24 @@ export function ImageGenerationSettings() {
 
     const importVibeFile = async (file: File) => {
         try {
-            const raw = JSON.parse(await file.text()) as unknown;
-            const parsed = await parseNovelAiVibeImport(raw, naiSettings.activePreset.model);
-            if (!parsed) throw new Error("没有找到适用于当前模型的 Vibe 编码。请导入 .naiv4vibe 或包含 encodings 数据的 JSON。");
+            const imported = await parseNovelAiVibeImportFile(file, naiSettings.activePreset.model);
             const current = settings.novelai?.vibeReferences || [];
-            if (current.length >= 16) throw new Error("最多保存 16 条 Vibe 参考。");
-            updateNovelAi({ vibeReferences: [...current, {
-                id: `nai_vibe_${Date.now()}`,
-                name: file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe",
+            const remaining = Math.max(0, 16 - current.length);
+            if (!remaining) throw new Error("最多保存 16 条 Vibe 参考，请先删除已有条目。");
+            const accepted = imported.slice(0, remaining);
+            updateNovelAi({ vibeReferences: [...current, ...accepted.map((item, index) => ({
+                id: "nai_vibe_" + Date.now() + "_" + index,
+                name: item.name || file.name.replace(/\.[^.]+$/, "") || "导入的 Vibe",
                 model: naiSettings.activePreset.model,
-                ...parsed,
-            }] });
-            setNaiTokenStatus({ success: true, message: `已导入 Vibe：${file.name}` });
+                encoding: item.encoding,
+                informationExtracted: item.informationExtracted,
+                strength: item.strength,
+            }))] });
+            const skipped = imported.length - accepted.length;
+            setNaiTokenStatus({
+                success: true,
+                message: "已从 " + file.name + " 导入 " + accepted.length + " 条 Vibe" + (skipped ? "，另有 " + skipped + " 条因达到 16 条上限未导入" : "") + "。",
+            });
         } catch (error) {
             setNaiTokenStatus({ success: false, message: error instanceof Error ? error.message : String(error) });
         }
@@ -484,7 +490,7 @@ export function ImageGenerationSettings() {
                                 <div className="flex flex-wrap gap-2">
                                     <label className="ui-btn ui-btn-soft-action min-h-10 cursor-pointer">
                                         <Upload size={15} />导入 Vibe
-                                        <input type="file" accept=".naiv4vibe,.json,application/json" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void importVibeFile(file); event.currentTarget.value = ""; }} />
+                                        <input type="file" accept=".naiv4vibe,.naiv4vibeBundle,.json,.json5,.txt,.zip,application/json,text/plain,application/zip" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void importVibeFile(file); event.currentTarget.value = ""; }} />
                                     </label>
                                     <label className="ui-btn ui-btn-soft-action min-h-10 cursor-pointer">
                                         <Image size={15} />图片编码为 Vibe
