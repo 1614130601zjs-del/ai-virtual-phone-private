@@ -511,7 +511,7 @@ async function generateImageViaServer(params: {
 
 function normalizeNovelAiBaseUrl(value?: string): string {
   const base = (value || "https://image.novelai.net").trim().replace(/\/+$/, "");
-  return (base || "https://image.novelai.net").replace(/\\/ai\\/generate-image$/i, "").replace(/\\/ai\\/encode-vibe$/i, "");
+  return (base || "https://image.novelai.net").replace(/\/ai\/generate-image$/i, "").replace(/\/ai\/encode-vibe$/i, "");
 }
 
 function getNovelAiVibeParameters(model: string, vibes: Array<{ encoding: string; informationExtracted: number; strength: number }>, normalize: boolean): Record<string, unknown> {
