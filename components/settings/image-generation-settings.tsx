@@ -759,6 +759,15 @@ export function ImageGenerationSettings() {
                                 />
                                 <span className="text-xs font-medium">启用 SMEA</span>
                             </label>
+                            <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={naiSettings.activePreset.smeaDyn === true}
+                                    onChange={(e) => updateActivePreset({ smeaDyn: e.target.checked })}
+                                    className="rounded border-[var(--c-card-border)]"
+                                />
+                                <span className="text-xs font-medium">启用 SMEA Dyn</span>
+                            </label>
                         </div>
                                 </>
                             )}
