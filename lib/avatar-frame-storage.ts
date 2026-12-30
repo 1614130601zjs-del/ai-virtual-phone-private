@@ -22,6 +22,8 @@ export type AvatarFrameStore = {
   charById: Record<string, AvatarFrameConfig>;
   npcDefault: AvatarFrameConfig;
   npcById: Record<string, AvatarFrameConfig>;
+  /** 每个聊天、每个参与者单独使用的头像框；不会写入全局 user / charById。 */
+  sessionById: Record<string, Record<string, AvatarFrameConfig>>;
   presets: AvatarFramePreset[];
 };
 
@@ -61,19 +63,25 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
 }
 export function readAvatarFrameStore(): AvatarFrameStore {
   const raw = kvGet(AVATAR_FRAME_STORAGE_KEY);
-  if (!raw) return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_NPC_AVATAR_FRAME }, npcById: {}, presets: [] };
+  if (!raw) return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_NPC_AVATAR_FRAME }, npcById: {}, sessionById: {}, presets: [] };
   try {
     const value = JSON.parse(raw) as Partial<AvatarFrameStore>;
     const charById: Record<string, AvatarFrameConfig> = {};
     const npcById: Record<string, AvatarFrameConfig> = {};
+    const sessionById: Record<string, Record<string, AvatarFrameConfig>> = {};
     Object.entries(value.charById || {}).forEach(([id, frame]) => { charById[id] = normalizeFrame(frame); });
     Object.entries(value.npcById || {}).forEach(([id, frame]) => { npcById[id] = normalizeFrame(frame); });
+    Object.entries((value as Partial<AvatarFrameStore>).sessionById || {}).forEach(([sessionId, people]) => {
+      sessionById[sessionId] = {};
+      Object.entries(people || {}).forEach(([personKey, frame]) => { sessionById[sessionId][personKey] = normalizeFrame(frame); });
+    });
     return {
       version: 1,
       user: normalizeFrame(value.user),
       charById,
       npcDefault: normalizeFrame(value.npcDefault, DEFAULT_NPC_AVATAR_FRAME),
       npcById,
+      sessionById,
       presets: Array.isArray(value.presets) ? value.presets.slice(0, 100).map((p) => ({
         id: String(p.id || ""),
         name: String(p.name || "未命名方案").slice(0, 40),
@@ -82,7 +90,7 @@ export function readAvatarFrameStore(): AvatarFrameStore {
       })).filter(p => p.id) : [],
     };
   } catch {
-    return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_NPC_AVATAR_FRAME }, npcById: {}, presets: [] };
+    return { version: 1, user: { ...DEFAULT_AVATAR_FRAME }, charById: {}, npcDefault: { ...DEFAULT_NPC_AVATAR_FRAME }, npcById: {}, sessionById: {}, presets: [] };
   }
 }
 export function writeAvatarFrameStore(store: AvatarFrameStore): void {

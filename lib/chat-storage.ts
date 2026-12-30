@@ -38,6 +38,18 @@ export type ChatContact = {
     addedAt: string; // ISO date
 };
 
+export type ChatLayoutConfig = {
+    userAvatarSize: number;
+    charAvatarSize: number;
+    avatarGap: number;
+    bubbleMaxWidth: number;
+    messageSpacing: number;
+    showNames: boolean;
+    nameFontSize: number;
+    /** 最近一次由原生控件修改的属性；CSS 导入后清空，控件再次操作时逐项加入。 */
+    manualFields?: string[];
+};
+
 export type ChatSession = {
     id: string;
     contactId: string;
@@ -68,6 +80,8 @@ export type ChatSession = {
     isBlacklisted?: boolean;
     blacklistReason?: string;
     customCSS?: string;
+    /** 当前会话独立的聊天排版与 CSS；未设置时继承全局样式。 */
+    chatLayoutStyle?: { layout: ChatLayoutConfig; css: string };
     isMuted?: boolean;
     bilingualTranslationEnabled?: boolean;
     collapseBilingualTranslation?: boolean;
@@ -109,10 +123,6 @@ export type ChatSession = {
     groupMutes?: Record<string, string>; // (characterId | "self") → mute expiry ISO
     allowAdminActionsOnUser?: boolean; // characters may kick/mute the user (default off)
     isSpectator?: boolean; // 围观群：用户不在群内，只能生成/线下
-    /** 双 user 群：我在群里用的身份（面具 id），按建群时选的顺序，第一个是主身份。空 = 老群，照旧用绑定的人设 */
-    userIdentityIds?: string[];
-    /** 现在以哪个身份发言（userIdentityIds 里的一个）；空 = 第一个 */
-    activeUserIdentityId?: string;
     /** 主身份以外每个身份在群里的昵称（只改显示）；主身份的昵称还是 userNickname */
     userIdentityNicknames?: Record<string, string>;
 };

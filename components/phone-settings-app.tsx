@@ -26,6 +26,8 @@ import { ModerationCenter } from "./settings/moderation-center";
 import { AgentComputerSettings } from "./settings/agent-computer-settings";
 import { fetchIsAdmin } from "@/lib/moderation-client";
 import { PageShell } from "./ui/page-shell";
+import { ChatLayoutPage } from "@/components/chat/chat-layout-page";
+import { loadGlobalChatStyle, saveGlobalChatStyle } from "@/lib/global-chat-style-storage";
 import { CardGrid, FeaturedCard, type CardItem, type FeaturedCardItem } from "./ui/card-grid";
 import { GlassIcon } from "./ui/glass-icon";
 import { Toggle } from "./ui/form";
@@ -47,6 +49,7 @@ type SettingsPageProps = {
 
 type SubPage =
     | "main"
+    | "chatAppearance"
     | "models"
     | "languageModels"
     | "api"
@@ -69,6 +72,7 @@ type SubPage =
     | "about";
 
 const SETTINGS_MENU = [
+    { id: "chatAppearance", icon: Image, label: "聊天排版", desc: "全局实时预览、布局与 CSS 皮肤", iconColor: CONTENT_APP_ACCENTS.chat, glass: "chat" },
     { id: "models", icon: SlidersHorizontal, label: "模型与服务", desc: "语言模型、生图模型与语音模型", iconColor: BINDING_ACCENTS.api, glass: "api" },
     { id: "voice", icon: Mic, label: "语音模型", desc: "语音合成与语音识别", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
     { id: "imageGeneration", icon: Image, label: "生图模型", desc: "GPT 与 NovelAI 生图配置", iconColor: CONTENT_APP_ACCENTS.moments , glass: "image-generation" },
@@ -324,6 +328,13 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
 
     const renderSubPage = () => {
         switch (currentPage) {
+            case "chatAppearance": {
+                const style = loadGlobalChatStyle();
+                return <ChatLayoutPage embedded value={style.layout} customCSS={style.css} onBack={() => {}} onSave={(layout, css) => {
+                    saveGlobalChatStyle({ layout, css });
+                    onNotice("全局聊天排版已保存");
+                }} />;
+            }
             case "models":
                 return (
                     <div className="page-menu flex flex-col gap-3">
@@ -443,6 +454,11 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                 <ChevronRight size={18} className="settings-account-chevron" />
                             </button>
                         )}
+                        <CardGrid
+                            label="Chat Appearance"
+                            labelClassName="settings-menu-section-title"
+                            items={SETTINGS_MENU.filter(item => item.id === "chatAppearance").map(makeCardItem)}
+                        />
                         <CardGrid
                             label="API Config"
                             labelClassName="settings-menu-section-title"

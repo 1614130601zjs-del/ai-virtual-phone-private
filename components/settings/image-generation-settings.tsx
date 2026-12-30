@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { AlertCircle, Camera, ChevronDown, Image, Info, Plus, RefreshCw, Sparkles, Trash2, Upload } from "lucide-react";
-import type { ImageGenerationSettings as ImageGenerationSettingsType, NovelAiPreset, OpenAiImagePreset } from "@/lib/settings-types";
+import type { ImageGenerationSettings as ImageGenerationSettingsType, NovelAiPreset, NovelAiStylePreset, OpenAiImagePreset } from "@/lib/settings-types";
 import {
     DEFAULT_IMAGE_GENERATION_SETTINGS,
     DEFAULT_NOVELAI_PRESET,
@@ -184,7 +184,7 @@ export function ImageGenerationSettings() {
         const vibePool = nai?.vibePool || nai?.vibeReferences || [];
         const vibeGroups = nai?.vibeGroups || [];
         const groupedPoolIds = new Set(vibeGroups.flatMap(group => group.refs.map(ref => ref.poolId)));
-        const stylePresets = nai?.stylePresets?.length ? nai.stylePresets : [{
+        const stylePresets: NovelAiStylePreset[] = nai?.stylePresets?.length ? nai.stylePresets : [{
             id: "nai_style_default", name: "默认预设", presetId: fallbackPreset.id,
             vibeGroupIds: vibeGroups.map(group => group.id),
             vibePoolRefs: vibePool.filter(item => !groupedPoolIds.has(item.id)).map(item => ({ poolId: item.id })),

@@ -65,6 +65,7 @@ import type { UserIdentity } from "@/components/settings/user-identity";
 import { AlertCircle, Blocks, Bookmark, Check, Trash2, User, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock, Eye, EyeOff, Gift, ImageDown, Languages, Loader2, MoreHorizontal, X, Bot } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
+import { loadGlobalChatStyle, GLOBAL_CHAT_STYLE_UPDATED_EVENT } from "@/lib/global-chat-style-storage";
 import { nightSlotKeys, resolveNightRegexes, resolveNightStatusRender, useNightRevision, useNightText } from "@/lib/night-mode";
 import { setChatActive } from "@/lib/music-action-queue";
 import { getMusicControlBridge } from "@/lib/music-control-bridge";
@@ -1258,6 +1259,23 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, {
 }));
 
 export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
+    const [globalChatStyle, setGlobalChatStyle] = useState(() => loadGlobalChatStyle());
+    useEffect(() => {
+        const refreshGlobalChatStyle = () => setGlobalChatStyle(loadGlobalChatStyle());
+        window.addEventListener(GLOBAL_CHAT_STYLE_UPDATED_EVENT, refreshGlobalChatStyle);
+        return () => window.removeEventListener(GLOBAL_CHAT_STYLE_UPDATED_EVENT, refreshGlobalChatStyle);
+    }, []);
+    const [sessionChatStyle, setSessionChatStyle] = useState(session.chatLayoutStyle || null);
+    useEffect(() => {
+        const refreshSessionChatStyle = (event: Event) => {
+            const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
+            if (detail?.sessionId !== session.id) return;
+            setSessionChatStyle(session.chatLayoutStyle || null);
+        };
+        window.addEventListener("chat-session-layout-updated", refreshSessionChatStyle);
+        return () => window.removeEventListener("chat-session-layout-updated", refreshSessionChatStyle);
+    }, [session]);
+    const activeChatStyle = sessionChatStyle || globalChatStyle;
     const [liveCSS, setLiveCSS] = useState(session.customCSS || "");
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [transientMessages, setTransientMessages] = useState<ChatMessage[]>([]);
@@ -6574,8 +6592,29 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     return (
         <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
+            <style>{`
+                .session-${session.id} .chat-msg-wrapper { gap: ${activeChatStyle.layout.avatarGap}px; margin-bottom: ${activeChatStyle.layout.messageSpacing}px; }
+                .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar,
+                .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.charAvatarSize}px; height: ${activeChatStyle.layout.charAvatarSize}px; }
+                .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar,
+                .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.userAvatarSize}px; height: ${activeChatStyle.layout.userAvatarSize}px; }
+                .session-${session.id} .chat-msg-content-wrap { max-width: ${activeChatStyle.layout.bubbleMaxWidth}%; }
+                ${activeChatStyle.layout.showNames ? `.session-${session.id} .chat-msg-meta { display: flex; align-items: center; gap: 6px; font-size: ${activeChatStyle.layout.nameFontSize}px; line-height: 1.35; color: var(--c-text-muted); margin-bottom: 3px; }` : ""}
+            `}</style>
             <SessionCustomCSS css={liveCSS || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
+            <SessionCustomCSS css={[globalChatStyle.css, sessionChatStyle?.css].filter(Boolean).join("\n") || ""} scope={`.session-${session.id}`} nightKey={nightSlotKeys.chatSession(session.id)} />
             <ChatDecorStyles decor={decor} sessionId={session.id} />
+            {activeChatStyle.layout.manualFields?.length ? (
+                <style>{`
+                    ${activeChatStyle.layout.manualFields.includes("avatarGap") ? `.session-${session.id} .chat-msg-wrapper { gap: ${activeChatStyle.layout.avatarGap}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("messageSpacing") ? `.session-${session.id} .chat-msg-wrapper { margin-bottom: ${activeChatStyle.layout.messageSpacing}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("charAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.charAvatarSize}px !important; height: ${activeChatStyle.layout.charAvatarSize}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("userAvatarSize") ? `.session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar, .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.userAvatarSize}px !important; height: ${activeChatStyle.layout.userAvatarSize}px !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("bubbleMaxWidth") ? `.session-${session.id} .chat-msg-content-wrap { max-width: ${activeChatStyle.layout.bubbleMaxWidth}% !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("showNames") ? `.session-${session.id} .chat-msg-meta { display: ${activeChatStyle.layout.showNames ? "flex" : "none"} !important; }` : ""}
+                    ${activeChatStyle.layout.manualFields.includes("nameFontSize") ? `.session-${session.id} .chat-msg-meta { font-size: ${activeChatStyle.layout.nameFontSize}px !important; }` : ""}
+                `}</style>
+            ) : null}
 
             {/* 全屏特效层（表情雨/礼花），不拦截任何触摸操作 */}
             <ChatScreenEffectOverlay active={activeScreenEffect} onDone={() => setActiveScreenEffect(null)} />
@@ -7235,7 +7274,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                             } : character;
                                                         return (
                                                             <>
-                                                    <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id}>
+                                                    <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id} sessionId={session.id} personKey={session.isGroup ? (senderChar?.id || "") : session.contactId}>
                                                     <div onClick={() => {
                                                         if (senderChar) handleCharAvatarTap(senderChar.id);
                                                     }} onDoubleClick={() => {
@@ -7399,7 +7438,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             </button>
                                         )}
                                         {msg.role === "user" && !isEmptyBubble && (
-                                            <AvatarFrameOverlay side="user">
+                                            <AvatarFrameOverlay side="user" sessionId={session.id} personKey={msgUserIdentity ? groupUserAvatarKey(session, msgUserIdentity.id) : "self"}>
                                             <div
                                                 className="chat-msg-avatar w-[40px] h-[40px] rounded-[20px] bg-[var(--c-page-body-bg)] shrink-0 flex items-center justify-center overflow-hidden cursor-pointer"
                                                 onClick={() => { if (!isMultiSelectMode) setAvatarEditKey(msgUserIdentity ? groupUserAvatarKey(session, msgUserIdentity.id) : "self"); }}
@@ -7492,7 +7531,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                     return (
                                         <div key={`stream-${part.characterId}-${i}-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                             <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0" {...pendantHostProps(partDecor.pendant)}>
-                                                <AvatarFrameOverlay side="npc" targetId={senderChar?.id}>
+                                                <AvatarFrameOverlay side="npc" targetId={senderChar?.id} sessionId={session.id} personKey={senderChar?.id || ""}>
                                                 <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden" {...pendantFrameProps(partDecor.pendant)}>
                                                     <PendantAvatar pendant={partDecor.pendant}>
                                                         {charAvatarUrl(senderChar) ? <img src={charAvatarUrl(senderChar)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
@@ -7518,7 +7557,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 return (
                                     <div key={`stream-seg-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                         <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0" {...pendantHostProps(decorOf(session.contactId).pendant)}>
-                                            <AvatarFrameOverlay side="char" targetId={character?.id}>
+                                            <AvatarFrameOverlay side="char" targetId={character?.id} sessionId={session.id} personKey={session.contactId}>
                                             <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden" {...pendantFrameProps(decorOf(session.contactId).pendant)}>
                                                 <PendantAvatar pendant={decorOf(session.contactId).pendant}>
                                                     {charAvatarUrl(activeCharacter) ? <img src={charAvatarUrl(activeCharacter)!} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}

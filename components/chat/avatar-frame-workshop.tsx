@@ -161,22 +161,27 @@ function cssForFrame(css: string, scope = ".avf-root"): string {
   });
 }
 
-export function AvatarFrameOverlay({ side, targetId, children, frameOverride }: {
+export function AvatarFrameOverlay({ side, targetId, children, frameOverride, sessionId, personKey }: {
   side: "user" | "char" | "npc"; targetId?: string; children: ReactNode; frameOverride?: AvatarFrameConfig;
+  sessionId?: string; personKey?: string;
 }) {
+  const resolveCurrentFrame = () => {
+    const store = readAvatarFrameStore();
+    return frameOverride || (sessionId && personKey ? store.sessionById?.[sessionId]?.[personKey] : undefined) || resolveAvatarFrame(store, side, targetId);
+  };
   const [frame, setFrame] = useState<AvatarFrameConfig>(() => {
-    const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+    const resolved = resolveCurrentFrame();
     return side === "char" ? mirrorFrame(resolved) : resolved;
   });
   const [image, setImage] = useState("");
   useEffect(() => {
       const refresh = () => {
-      const resolved = frameOverride || resolveAvatarFrame(readAvatarFrameStore(), side, targetId);
+      const resolved = resolveCurrentFrame();
       setFrame(side === "char" ? mirrorFrame(resolved) : resolved);
     };
     window.addEventListener("avatar-frame-store-updated", refresh);
     return () => window.removeEventListener("avatar-frame-store-updated", refresh);
-  }, [side, targetId, frameOverride]);
+  }, [side, targetId, frameOverride, sessionId, personKey]);
   useEffect(() => {
     let alive = true;
     if (frame.imageId) {
@@ -185,7 +190,7 @@ export function AvatarFrameOverlay({ side, targetId, children, frameOverride }: 
     return () => { alive = false; };
   }, [frame.imageId, frame.imageUrl]);
   const imageMode = frame.mode === "image" && Boolean(image);
-  const scopeClass = "avf-" + side + "-" + (targetId || "default").replace(/[^a-z0-9_-]/gi, "_");
+  const scopeClass = "avf-" + side + "-" + (targetId || "default").replace(/[^a-z0-9_-]/gi, "_") + (sessionId ? "-s-" + sessionId.replace(/[^a-z0-9_-]/gi, "_") : "");
   const customCss = frame.mode === "css" ? cssForFrame(frame.css, "." + scopeClass) : "";
   return (
     <div className={"avf-root " + scopeClass} style={{ position: "relative", display: "inline-flex", overflow: "visible", isolation: "isolate" }}>
