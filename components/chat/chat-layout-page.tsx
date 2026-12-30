@@ -13,6 +13,7 @@ type Props = {
     onSave: (value: ChatLayoutConfig, css: string) => void;
     customCSS?: string;
     embedded?: boolean;
+    saveLabel?: string;
 };
 
 const DEFAULT_LAYOUT: ChatLayoutConfig = {
@@ -43,7 +44,7 @@ function RangeControl({ label, value, min, max, unit, onChange }: {
     );
 }
 
-export function ChatLayoutPage({ value, customCSS = "", embedded = false, userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
+export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLabel = "保存全局样式", userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
     const [layout, setLayout] = useState<ChatLayoutConfig>({ ...DEFAULT_LAYOUT, ...value, manualFields: value?.manualFields || [] });
     const [css, setCss] = useState(customCSS);
     const patch = (updates: Partial<ChatLayoutConfig>) => setLayout(current => ({
@@ -147,7 +148,7 @@ export function ChatLayoutPage({ value, customCSS = "", embedded = false, userAv
                 </section>
                 <div className="flex gap-2">
                     <button type="button" className="ui-btn ui-btn-outline flex-1" onClick={resetNative}>恢复原生默认</button>
-                    <button type="button" className="ui-btn ui-btn-soft-action flex-1" onClick={() => onSave(layout, css)}>保存全局样式</button>
+                    <button type="button" className="ui-btn ui-btn-soft-action flex-1" onClick={() => onSave(layout, css)}>{saveLabel}</button>
                 </div>
             </div>
         </div>
