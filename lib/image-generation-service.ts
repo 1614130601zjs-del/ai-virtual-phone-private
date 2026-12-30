@@ -702,14 +702,14 @@ export async function parseNovelAiVibeImportFile(file: File, model: string): Pro
     try { zip = await JSZip.loadAsync(blob); } catch { return []; }
     const results: any[] = [];
     const files = Object.values(zip.files).filter(entry => !entry.dir
-      && /\.(?:json|json5|txt|naiv4vibe|naiv4vibebundle)$/i.test(entry.name));
+      && /\.(?:json|json5|txt|zip|naiv4vibe|naiv4vibebundle)$/i.test(entry.name));
     for (const entry of files) {
       const content = await entry.async("uint8array");
       const text = new TextDecoder().decode(content);
       const parsed = parseText(text);
       if (parsed != null) results.push(parsed);
       else if (/\.(?:naiv4vibebundle|zip)$/i.test(entry.name)) {
-        results.push(...await readArchive(new Blob([content]), depth + 1));
+        results.push(...await readArchive(new Blob([content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer]), depth + 1));
       }
     }
     return results;
