@@ -32,17 +32,22 @@ const MAX_ROUNDS = 3;
  * Trigger AI reaction after user deletes a friend.
  * Fire-and-forget — call from settings panel, results appear in "新的朋友" UI.
  */
-export async function triggerDeleteFriendReaction(characterId: string): Promise<void> {
+export async function triggerDeleteFriendReaction(characterId: string, userIdentityId?: string, characterAccountId?: string): Promise<void> {
     const chars = loadCharacters();
     const char = chars.find(c => c.id === characterId);
     if (!char) return;
 
-    const userName = resolveUserIdentity(characterId, "chat")?.name ?? "用户";
+    const userIdentity = resolveUserIdentity(characterId, "chat");
+    userIdentityId = userIdentityId || userIdentity?.id;
+    const userName = userIdentity?.name ?? "用户";
 
     // Find the session (still exists after contact removal)
     const sessions = loadChatSessions();
     const session = sessions.find(s => !s.isGroup && s.contactId === characterId);
     if (!session) return;
+    session.activeUserIdentityId = userIdentityId;
+    session.activeCharacterAccountId = characterAccountId;
+    saveChatSessions(sessions);
 
     // Push system message recording the deletion
     pushChatMessage({
@@ -52,20 +57,22 @@ export async function triggerDeleteFriendReaction(characterId: string): Promise<
     });
 
     // Call LLM for AI reaction
-    await generateAndStoreFriendRequest(session, characterId, 1);
+    await generateAndStoreFriendRequest(session, characterId, 1, userIdentityId, characterAccountId);
 }
 
 /**
  * Trigger AI reaction after user rejects a friend request.
  * If round < MAX_ROUNDS, the AI gets another chance.
  */
-export async function triggerRejectReaction(characterId: string): Promise<void> {
+export async function triggerRejectReaction(characterId: string, userIdentityId?: string, characterAccountId?: string): Promise<void> {
     const chars = loadCharacters();
     const char = chars.find(c => c.id === characterId);
     if (!char) return;
 
-    const userName = resolveUserIdentity(characterId, "chat")?.name ?? "用户";
-    const latest = getLatestRequestForCharacter(characterId);
+    const userIdentity = resolveUserIdentity(characterId, "chat");
+    userIdentityId = userIdentityId || userIdentity?.id;
+    const userName = userIdentity?.name ?? "用户";
+    const latest = getLatestRequestForCharacter(characterId, userIdentityId, characterAccountId);
     const currentRound = latest?.round ?? 1;
 
     if (currentRound >= MAX_ROUNDS) return; // No more attempts
@@ -73,6 +80,9 @@ export async function triggerRejectReaction(characterId: string): Promise<void> 
     const sessions = loadChatSessions();
     const session = sessions.find(s => !s.isGroup && s.contactId === characterId);
     if (!session) return;
+    session.activeUserIdentityId = userIdentityId;
+    session.activeCharacterAccountId = characterAccountId;
+    saveChatSessions(sessions);
 
     // Push system message recording the rejection
     pushChatMessage({
@@ -82,7 +92,7 @@ export async function triggerRejectReaction(characterId: string): Promise<void> 
     });
 
     // Call LLM for next round
-    await generateAndStoreFriendRequest(session, characterId, currentRound + 1);
+    await generateAndStoreFriendRequest(session, characterId, currentRound + 1, userIdentityId, characterAccountId);
 }
 
 /**
@@ -92,16 +102,23 @@ export async function triggerRejectReaction(characterId: string): Promise<void> 
 export async function handleAcceptFriendRequest(
     characterId: string,
     requestMessage: string,
+    userIdentityId?: string,
+    characterAccountId?: string,
 ): Promise<ChatSession> {
     const chars = loadCharacters();
     const char = chars.find(c => c.id === characterId);
     const userName = resolveUserIdentity(characterId, "chat")?.name ?? "用户";
 
-    // Re-add to contacts
+    // Re-add to contacts and reopen the exact account pair in this session.
     addChatContact(characterId);
 
     // Get or create session
     const session = createOrGetSession(characterId);
+    session.activeUserIdentityId = userIdentityId || resolveUserIdentity(characterId, "chat")?.id;
+    session.activeCharacterAccountId = characterAccountId;
+    const currentSessions = loadChatSessions();
+    const currentIndex = currentSessions.findIndex(item => item.id === session.id);
+    if (currentIndex >= 0) { currentSessions[currentIndex] = { ...currentSessions[currentIndex], activeUserIdentityId: session.activeUserIdentityId, activeCharacterAccountId: characterAccountId }; saveChatSessions(currentSessions); }
 
     // Record acceptance
     pushChatMessage({
@@ -111,7 +128,7 @@ export async function handleAcceptFriendRequest(
     });
 
     // Clean up friend requests for this character
-    clearRequestsForCharacter(characterId);
+    clearRequestsForCharacter(characterId, userIdentityId || session.activeUserIdentityId, characterAccountId);
     dispatchFriendRequestUpdated();
 
     // Reset autoReplied so the greeting flow doesn't interfere
@@ -136,6 +153,8 @@ async function generateAndStoreFriendRequest(
     session: ChatSession,
     characterId: string,
     round: number,
+    userIdentityId?: string,
+    characterAccountId?: string,
 ): Promise<void> {
     try {
         const messages = loadChatMessages(session.id);
@@ -178,7 +197,7 @@ async function generateAndStoreFriendRequest(
             });
 
             // Store the friend request
-            addFriendRequest(characterId, parsed.message, round);
+            addFriendRequest(characterId, parsed.message, round, userIdentityId, characterAccountId);
             dispatchFriendRequestUpdated();
             console.log(`[FriendRequest] AI sent friend request for ${characterId}, round ${round}: "${parsed.message.slice(0, 50)}..."`);
         }
