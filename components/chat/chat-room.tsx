@@ -118,7 +118,7 @@ function escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 /** Returns the effective UI role: call messages render as "system" regardless of stored role */
-const ACTION_MEDIA_TYPES = new Set(["poke", "reaction", "avatar_change", "accept_red_packet", "decline_red_packet", "accept_transfer", "decline_transfer", "accept_payment_request", "decline_payment_request", "group_admin_notice"]);
+const ACTION_MEDIA_TYPES = new Set(["poke", "reaction", "avatar_change", "accept_red_packet", "decline_red_packet", "accept_transfer", "decline_transfer", "accept_payment_request", "decline_payment_request", "group_admin_notice", "blacklist_notice"]);
 /** 聊天番外里的领取 / 退还：回应的是哪种款项、改成什么状态、灰字提示怎么写（和正篇的提示同一个说法） */
 const FANWAI_MONEY_ACTIONS: Record<string, {
     target: "red_packet" | "transfer" | "payment_request";
@@ -3350,6 +3350,28 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         };
         for (const p of parts) {
             throwIfGenerationStopped(options);
+            if (p.mediaType === "blacklist_notice" && !session.isGroup) {
+                const action = p.mediaData?.blacklistAction;
+                if (action === "block" && !session.isBlacklisted) {
+                    session.isBlacklisted = true;
+                    session.blacklistReason = p.mediaData?.blacklistReason || undefined;
+                    const sessions = loadChatSessions();
+                    const index = sessions.findIndex(item => item.id === session.id);
+                    if (index >= 0) { sessions[index] = { ...sessions[index], isBlacklisted: true, blacklistReason: session.blacklistReason }; saveChatSessions(sessions); }
+                    pushFilteredPart({ content: charN + "已将你拉黑", mediaType: "blacklist_notice" });
+                    break;
+                }
+                if (action === "unblock" && session.isBlacklisted) {
+                    session.isBlacklisted = false;
+                    session.blacklistReason = undefined;
+                    const sessions = loadChatSessions();
+                    const index = sessions.findIndex(item => item.id === session.id);
+                    if (index >= 0) { sessions[index] = { ...sessions[index], isBlacklisted: false, blacklistReason: undefined }; saveChatSessions(sessions); }
+                    pushFilteredPart({ content: charN + "解除了对你的拉黑", mediaType: "blacklist_notice" });
+                    continue;
+                }
+                continue;
+            }
             if (p.mediaType === "voice_call") { triggerCall = "voice"; continue; }
             if (p.mediaType === "video_call") { triggerCall = "video"; continue; }
             if (p.mediaType === "accept_red_packet" || p.mediaType === "decline_red_packet"
@@ -4103,6 +4125,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     const triggerAIResponse = async () => {
+        if (!session.isGroup && session.isBlacklisted) { showChatToast("你已被对方拉黑，暂时无法继续聊天"); return; }
         if (isGeneratingRef.current) {
             if (activeGenerationRuns.has(session.id)) return;
             // 上一轮被外部取消/顶替后收尾提前返回过，标记已是陈旧状态：复位后继续本次请求
@@ -4496,6 +4519,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     // 围观群/被禁言时用户不能发言
     const ensureGroupSpeakPermission = (): boolean => {
+        if (!session.isGroup && session.isBlacklisted) { showChatToast("你已被对方拉黑，暂时无法发送消息"); return false; }
         if (!session.isGroup) return true;
         if (session.isSpectator) {
             showChatToast("围观群不能发言，只能点生成");
