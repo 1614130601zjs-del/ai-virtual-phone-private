@@ -616,7 +616,7 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         if (field === "onlineModelId" || field === "offlineModelId" || field === "mcpModelId" || field === "memorySummaryModelId" || field === "embeddingModelId") {
             // API 库只负责保存可调用模型；具体用途由此处绑定决定，不用 usageTypes 提前过滤。
             return apiConfigs.flatMap(api => {
-                const models = api.selectedModels?.length ? api.selectedModels : (api.defaultModel ? [api.defaultModel] : []);
+                const models = api.selectedModels || [];
                 return models.map(model => ({ id: `${api.id}::${model}`, name: `[${api.name || api.provider}] ${model}` }));
             });
         }
