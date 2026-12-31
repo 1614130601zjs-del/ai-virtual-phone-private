@@ -244,11 +244,13 @@ function resolveGroupToolActor(
     if (!actorName) {
         return { actorName, error: "群聊动作必须标注执行角色，请使用当前群成员名。" };
     }
-    const characterId = nameToId.get(actorName);
-    if (!characterId) {
+    const memberIdentityId = nameToId.get(actorName);
+    if (!memberIdentityId) {
         return { actorName, error: `群聊成员「${actorName}」不存在，请从当前群成员中选择。` };
     }
-    return { actorName, characterId };
+    // 发言身份可以是支线 session id；执行角色动作、工具权限仍使用基础角色 ID。
+    const lineSession = loadChatSessions().find(item => item.id === memberIdentityId && !item.isGroup);
+    return { actorName, characterId: lineSession?.contactId || memberIdentityId };
 }
 
 function attachGroupToolActor<T extends Awaited<ReturnType<typeof executeToolCalls>>[number]>(
@@ -319,6 +321,8 @@ async function buildGroupChatPromptMessages(
     const chars = loadCharacters();
     const charMap = new Map(chars.map(c => [c.id, c]));
     const participantIds = session.participantIds || [];
+    const participantLineSessionIds = session.participantLineSessionIds || [];
+    const allSessions = loadChatSessions();
 
     const bindings = loadBindingConfig();
     const activeSlot = resolveBinding(bindings, undefined, "group_chat");
@@ -362,17 +366,28 @@ async function buildGroupChatPromptMessages(
 
     const now = new Date();
     const memberTimeContexts: Record<string, ReturnType<typeof buildCharacterTimeContext>> = {};
-    const memberDataPromises = participantIds.map(async (charId): Promise<GroupMemberData | null> => {
+    const memberDataPromises = participantIds.map(async (charId, memberIndex): Promise<GroupMemberData | null> => {
         const character = charMap.get(charId);
         if (!character) return null;
+        const lineSessionId = participantLineSessionIds[memberIndex] || undefined;
+        const lineSession = lineSessionId
+            ? allSessions.find(item => item.id === lineSessionId && !item.isGroup && item.contactId === charId)
+            : undefined;
+        const lineLabel = lineSession?.lineName && lineSession.lineName !== "主线" ? lineSession.lineName : "";
+        const memberCharacter = lineLabel ? { ...character, name: `${character.name}（${lineLabel}）` } : character;
         const memberTimeContext = buildCharacterTimeContext(character.timeZone, now);
         memberTimeContexts[charId] = memberTimeContext;
         const scheduleSummary = buildCalendarScheduleMarker("character", charId, getWeekStartIso(now));
         const currentSchedule = getCurrentCalendarScheduleForPrompt("character", charId, now);
         const charSlot = resolveBinding(bindings, charId, "group_chat");
+        const lineWorldBook = lineSession?.lineWorldBookId
+            ? allWorldBooks.find(book => book.id === lineSession.lineWorldBookId)
+            : undefined;
         const worldBooks = promptProfile?.enableWorldBooks === false
             ? []
-            : (charSlot.worldBookIds || []).map(id => allWorldBooks.find(w => w.id === id)).filter(Boolean) as typeof allWorldBooks;
+            : lineWorldBook
+                ? [lineWorldBook]
+                : (charSlot.worldBookIds || []).map(id => allWorldBooks.find(w => w.id === id)).filter(Boolean) as typeof allWorldBooks;
         const { wbActivationContext } = prepareShortTermContext(charId, "group_chat", {
             userName,
             excludeGroupSessionId: isOfflineMode ? undefined : session.id,
@@ -389,7 +404,7 @@ async function buildGroupChatPromptMessages(
             longTermMemories = formatLongTermMemories(results);
         } catch { /* ignore */ }
         return {
-            character,
+            character: memberCharacter,
             worldBooks,
             scheduleSummary,
             currentSchedule,
@@ -405,7 +420,14 @@ async function buildGroupChatPromptMessages(
 
     const nameToId = new Map<string, string>();
     const memberNames: string[] = [];
-    for (const m of members) { nameToId.set(m.character.name, m.character.id); memberNames.push(m.character.name); }
+    for (let index = 0; index < members.length; index++) {
+        const member = members[index];
+        const lineSessionId = participantLineSessionIds[index];
+        const lineSession = lineSessionId ? allSessions.find(item => item.id === lineSessionId && !item.isGroup) : undefined;
+        const memberIdentityId = lineSession && !lineSession.isDefaultLine ? lineSession.id : member.character.id;
+        nameToId.set(member.character.name, memberIdentityId);
+        memberNames.push(member.character.name);
+    }
     const groupTimeContext = buildGroupTimeContext(
         members.map(m => ({ name: m.character.name, timeZone: m.character.timeZone })),
         now,
@@ -1125,8 +1147,9 @@ export async function generateGroupChatCompletion(
         const { cleanText, actions } = parseActionTags(r.responseText);
         if (actions.length > 0) {
             throwIfAborted(options?.signal);
+            const lineSession = loadChatSessions().find(item => item.id === r.characterId && !item.isGroup);
             dispatchActions(actions, {
-                characterId: r.characterId,
+                characterId: lineSession?.contactId || r.characterId,
                 sessionId: session.id,
                 sourceEngine: "group_chat",
                 signal: options?.signal,

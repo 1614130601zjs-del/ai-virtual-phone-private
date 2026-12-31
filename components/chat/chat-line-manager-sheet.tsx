@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { Download, FileUp, Plus, Pencil, Check, X, GitBranch } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw, Trash2 } from "lucide-react";
 import {
     type ChatSession,
     createChatLineSession,
@@ -9,9 +9,14 @@ import {
     getChatLineSessions,
     importChatLine,
     renameChatLineSession,
+    setChatLineAvatar,
+    deleteChatSession,
 } from "@/lib/chat-storage";
 import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
 import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
+import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
+import { createWorldBook, loadBindingConfig, loadWorldBooks, resolveBinding, saveWorldBooks } from "@/lib/settings-storage";
+import { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
 
 type Props = {
     session: ChatSession;
@@ -24,8 +29,25 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [renameValue, setRenameValue] = useState("");
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
+    const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);
+    const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
     const fileRef = useRef<HTMLInputElement>(null);
+    const avatarFileRef = useRef<HTMLInputElement>(null);
+    const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
     const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
+
+    useEffect(() => {
+        let cancelled = false;
+        void Promise.all(lines.map(async item => {
+            const ref = item.avatarOverrides?.[item.contactId];
+            if (!ref) return [item.id, ""] as const;
+            const url = /^(data:|https?:|blob:)/i.test(ref) ? ref : await getChatImageFromIndexedDB(ref);
+            return [item.id, url || ""] as const;
+        })).then(entries => {
+            if (!cancelled) setAvatarPreviews(Object.fromEntries(entries.filter(([, url]) => Boolean(url))));
+        });
+        return () => { cancelled = true; };
+    }, [lines]);
 
     const refresh = () => setRevision(value => value + 1);
     const switchTo = (sessionId: string) => {
@@ -35,7 +57,27 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
 
     const createLine = () => {
         try {
-            const created = createChatLineSession(session.contactId, newName);
+            if (lines.some(item => item.lineName?.trim() === newName.trim())) {
+                throw new Error("这个角色已经有同名支线了");
+            }
+            let lineWorldBookId: string | undefined;
+            if (dedicatedWorldBook) {
+                const books = loadWorldBooks();
+                const binding = resolveBinding(loadBindingConfig(), session.contactId, "chat");
+                const source = (binding.worldBookIds || []).map(id => books.find(book => book.id === id)).find(Boolean);
+                const base = createWorldBook(source ? `${source.name} · ${newName.trim()}` : `${newName.trim()} · 专属世界书`);
+                const cloned = source ? {
+                    ...base,
+                    description: source.description,
+                    entries: source.entries.map((entry, index) => ({
+                        ...entry,
+                        uid: `line_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`,
+                    })),
+                } : base;
+                saveWorldBooks([...books, cloned]);
+                lineWorldBookId = cloned.id;
+            }
+            const created = createChatLineSession(session.contactId, newName, { lineWorldBookId });
             setNewName("");
             refresh();
             switchTo(created.id);
@@ -53,6 +95,48 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
             refresh();
         } catch (error) {
             window.alert(error instanceof Error ? error.message : "修改名称失败");
+        }
+    };
+
+    const changeAvatar = async (item: ChatSession, file?: File) => {
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+            window.alert("请选择图片文件");
+            return;
+        }
+        try {
+            const avatarId = await saveChatImageToIndexedDB(file);
+            setChatLineAvatar(item.id, avatarId);
+            if (item.id === session.id) Object.assign(session, { avatarOverrides: { ...(session.avatarOverrides || {}), [session.contactId]: avatarId } });
+            refresh();
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "头像保存失败");
+        } finally {
+            if (avatarFileRef.current) avatarFileRef.current.value = "";
+        }
+    };
+
+    const resetAvatar = (item: ChatSession) => {
+        setChatLineAvatar(item.id);
+        if (item.id === session.id) {
+            const next = { ...(session.avatarOverrides || {}) };
+            delete next[session.contactId];
+            Object.assign(session, { avatarOverrides: Object.keys(next).length ? next : undefined });
+        }
+        refresh();
+    };
+
+    const deleteLine = (item: ChatSession) => {
+        if (item.isDefaultLine) return;
+        if (!window.confirm(`确定删除「${item.lineName || "这条支线"}」及其独立聊天记录吗？${item.lineWorldBookId ? "它专属的世界书也会一并删除。" : ""}`)) return;
+        deleteChatSession(item.id);
+        clearChatOfflineTurns(item.id);
+        const remaining = getChatLineSessions(session.contactId);
+        refresh();
+        if (item.id === session.id) {
+            const fallback = remaining.find(line => line.isDefaultLine) || remaining[0];
+            if (fallback) switchTo(fallback.id);
+            else onClose();
         }
     };
 
@@ -126,6 +210,17 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 </div>
                                 <div className="text-xs text-[var(--c-icon)] mt-1 truncate">{item.lastMessagePreview || "还没有聊天记录"}</div>
                             </button>
+                            <div className="flex items-center gap-1">
+                                <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--c-input)] shrink-0 border border-[var(--c-border)]">
+                                    {avatarPreviews[item.id] || (item.id === session.id ? avatarUrls[item.contactId] : "") ? (
+                                        <img src={avatarPreviews[item.id] || avatarUrls[item.contactId]} alt="" className="w-full h-full object-cover" />
+                                    ) : (
+                                        <span className="w-full h-full flex items-center justify-center text-xs text-[var(--c-icon)]">原图</span>
+                                    )}
+                                </div>
+                                <button type="button" className="ui-bare-btn" onClick={() => { avatarFileRef.current?.setAttribute("data-target-session", item.id); avatarFileRef.current?.click(); }} aria-label="更换这条支线的头像"><ImagePlus size={17} /></button>
+                                {item.avatarOverrides?.[item.contactId] && <button type="button" className="ui-bare-btn" onClick={() => resetAvatar(item)} aria-label="恢复角色原头像"><RotateCcw size={16} /></button>}
+                            </div>
                             {renamingId === item.id ? (
                                 <div className="flex items-center gap-1">
                                     <input value={renameValue} onChange={event => setRenameValue(event.target.value)} className="w-24 rounded-lg bg-[var(--c-input)] px-2 py-1 text-sm" aria-label="支线名称" />
@@ -136,16 +231,23 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 <button type="button" className="ui-bare-btn" onClick={() => { setRenamingId(item.id); setRenameValue(item.lineName || "主线"); }} aria-label="重命名"><Pencil size={17} /></button>
                             )}
                             <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这条支线"><Download size={17} /></button>
+                            {!item.isDefaultLine && <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这条支线"><Trash2 size={17} /></button>}
                         </div>
                     ))}
                 </div>
 
+                <input ref={avatarFileRef} type="file" accept="image/*" className="hidden" onChange={event => {
+                    const targetId = event.currentTarget.getAttribute("data-target-session");
+                    const target = lines.find(item => item.id === targetId);
+                    void changeAvatar(target || session, event.currentTarget.files?.[0]);
+                }} />
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
                     <div className="text-sm font-medium text-[var(--c-text)]">新建剧情支线</div>
                     <div className="flex gap-2">
                         <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：骨科、前任" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
                         <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
                     </div>
+                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>为这条支线复制一份专属世界书（从角色当前绑定的第一本世界书复制；关闭则沿用角色原世界书）</span></label>
                 </div>
 
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
