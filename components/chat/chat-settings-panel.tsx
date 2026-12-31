@@ -35,6 +35,7 @@ import {
 import { clearChatOfflineTurns } from "@/lib/chat-offline-storage";
 import { removeChatSessionCompletely } from "@/lib/chat-session-remove";
 import { triggerDeleteFriendReaction } from "@/lib/friend-request-engine";
+import { removeCharacterContact } from "@/lib/character-contact-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { isAgentComputerConfigured } from "@/lib/agent-computer";
 import { CharacterComputerPage } from "./character-computer-page";
@@ -2055,9 +2056,10 @@ export function ChatSettingsPanel({
                     confirmLabel="删除"
                     cancelLabel="取消"
                     onConfirm={() => {
-                        removeChatContact(session.contactId);
+                        removeChatContact(session.contactId, session.activeUserIdentityId, session.activeCharacterAccountId);
+                        if (session.activeUserIdentityId) removeCharacterContact(session.contactId, session.activeUserIdentityId, session.activeCharacterAccountId);
                         // Fire-and-forget: AI reacts to being deleted
-                        triggerDeleteFriendReaction(session.contactId).catch(() => {});
+                        triggerDeleteFriendReaction(session.contactId, session.activeUserIdentityId, session.activeCharacterAccountId).catch(() => {});
                         setShowConfirmDelete(false);
                         onDeleteFriend?.();
                     }}
