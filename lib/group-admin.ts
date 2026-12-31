@@ -314,7 +314,7 @@ export function getGroupMemberDisplayName(key: string, userName: string, session
             const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
             return {
                 member: item,
-                name: lineName ? \`${accountName}（${lineName}）\` : accountName,
+                name: lineName ? `${accountName}（${lineName}）` : accountName,
                 isBranch: Boolean(line && !line.isDefaultLine),
             };
         };
@@ -326,8 +326,8 @@ export function getGroupMemberDisplayName(key: string, userName: string, session
         const sameName = display.filter(item => item.name === current.name);
         if (sameName.length < 2) return current.name;
         const index = sameName.findIndex(item => item.member.id === key) + 1;
-        const identityLabel = member.characterAccountId ? \`小号${index}\` : current.isBranch ? \`支线${index}\` : "主号";
-        return \`${current.name}（${identityLabel}）\`;
+        const identityLabel = member.characterAccountId ? `小号${index}` : current.isBranch ? `支线${index}` : "主号";
+        return `${current.name}（${identityLabel}）`;
     }
     const keyParts = key.split(":");
     const legacyCharacterId = key.startsWith("character:") ? keyParts[1] : key;
