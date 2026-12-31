@@ -76,6 +76,8 @@ export type Prompt = {
     followUpOnly?: boolean;
     /** SillyTavern source group or Float import-time smart category; presentation only, not execution order. */
     group?: string | null;
+    /** Float's import-time semantic category, independent from SillyTavern's native group metadata. */
+    smartGroup?: string;
     /** Multi-tag filtering. Entry is included only when ALL its tags are present in the active appTags. Empty/undefined = universal. */
     tags?: string[];
 };
