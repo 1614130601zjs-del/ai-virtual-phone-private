@@ -50,7 +50,7 @@ import { downloadFile } from "@/lib/download-utils";
 import { addChatMoment, type MomentChatLineDraft } from "@/lib/moment-storage";
 import { deleteWeixinCloudMessagesFromCloud, emitWeixinSyncToast, syncAllWeixinBotRuntimesToCloud } from "@/lib/weixin-cloud-sync";
 import { loadBindingConfig, loadPresets, loadOfflinePresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities,  } from "@/lib/settings-storage";
-import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNickname, groupUserAvatarKey } from "@/lib/group-user-identities";
+import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupMessageUserIdentity, getGroupUserNickname, groupUserAvatarKey } from "@/lib/group-user-identities";
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
 import { chatFanwaiSessionId, formatChatFanwaiEpisode, isChatFanwaiInstruction, loadChatFanwaiTemplate, parseChatFanwaiOutput, saveChatFanwaiTemplate, type ChatFanwaiItem, type ChatFanwaiTemplate } from "@/lib/chat-fanwai";
 import { ChatFanwaiTemplateSheet } from "./chat-fanwai-template-sheet";
@@ -7161,16 +7161,16 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     const showTime = shouldShowTimestamp(msg.createdAt, prevVisibleMsg?.createdAt ?? null)
                         || (fanwaiMode && !!prevVisibleMsg?.fanwai && uiRole(msg) !== "system");
                     // 双 user 群：这条是哪个身份说的；现在发言的身份在右边，别的身份跟角色一样在左边、带名字
-                    const userIdentityIdOf = (m: ChatMessage): string => (groupUserIdentities.find(item => item.id === m.senderIdentityId) || groupUserIdentities[0])?.id || "";
-                    // 只管气泡：「X回应了…」「拍了拍」这些 role=user 的灰字提示照旧居中
-                    const msgUserIdentity = msg.role === "user" && uiRole(msg) === "user" && groupUserIdentities.length > 0
-                        ? groupUserIdentities.find(item => item.id === msg.senderIdentityId) || groupUserIdentities[0]
+                    const userIdentityIdOf = (m: ChatMessage): string => getGroupMessageUserIdentity(session, m)?.id || "";
+                    // 被踢出群聊的身份仍保留历史发言归属；只有全局身份也已删除时才回退到群内首个身份。
+                    const msgUserIdentity = msg.role === "user" && uiRole(msg) === "user"
+                        ? getGroupMessageUserIdentity(session, msg)
                         : null;
-                    const isOtherSelf = !!msgUserIdentity && isMultiUser && msgUserIdentity.id !== userIdentity?.id;
+                    const isOtherSelf = !!msgUserIdentity && msgUserIdentity.id !== userIdentity?.id;
                     const msgUserName = msgUserIdentity ? groupUserDisplayName(msgUserIdentity) : "";
                     const isConsecutive = prevVisibleMsg && !showTime && uiRole(prevVisibleMsg) === uiRole(msg) && uiRole(msg) !== "system"
                         && (!session.isGroup || prevVisibleMsg.senderCharacterId === msg.senderCharacterId)
-                        && (!isMultiUser || msg.role !== "user" || userIdentityIdOf(prevVisibleMsg) === userIdentityIdOf(msg));
+                        && (msg.role !== "user" || userIdentityIdOf(prevVisibleMsg) === userIdentityIdOf(msg));
                     // Hide bubbles with no visible content (empty text, stripped music tags, etc.)
                     const visibleContent = getChatFlowVisibleContent(renderMsg, bubbleDisplayContent);
                     const isVisualMedia = isChatVisualMedia(renderMsg);
