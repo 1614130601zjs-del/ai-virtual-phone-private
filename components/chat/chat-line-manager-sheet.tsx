@@ -11,7 +11,10 @@ import {
     renameChatLineSession,
 } from "@/lib/chat-storage";
 import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
-import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";\nimport { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";\nimport { createWorldBook, loadBindingConfig, loadWorldBooks, resolveBinding, saveWorldBooks } from "@/lib/settings-storage";\nimport { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
+import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
+import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
+import { createWorldBook, loadBindingConfig, loadWorldBooks, resolveBinding, saveWorldBooks } from "@/lib/settings-storage";
+import { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
 
 type Props = {
     session: ChatSession;
@@ -217,7 +220,8 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             ) : (
                                 <button type="button" className="ui-bare-btn" onClick={() => { setRenamingId(item.id); setRenameValue(item.lineName || "主线"); }} aria-label="重命名"><Pencil size={17} /></button>
                             )}
-                            <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这条支线"><Download size={17} /></button>\n                            {!item.isDefaultLine && <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这条支线"><Trash2 size={17} /></button>}
+                            <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这条支线"><Download size={17} /></button>
+                            {!item.isDefaultLine && <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这条支线"><Trash2 size={17} /></button>}
                         </div>
                     ))}
                 </div>
@@ -232,7 +236,8 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     <div className="flex gap-2">
                         <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：骨科、前任" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
                         <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
-                    </div>\n                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>为这条支线复制一份专属世界书（从角色当前绑定的第一本世界书复制；关闭则沿用角色原世界书）</span></label>
+                    </div>
+                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>为这条支线复制一份专属世界书（从角色当前绑定的第一本世界书复制；关闭则沿用角色原世界书）</span></label>
                 </div>
 
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
