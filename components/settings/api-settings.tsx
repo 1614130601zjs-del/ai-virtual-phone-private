@@ -257,7 +257,7 @@ export function ApiSettings() {
                     <span className="truncate text-[calc(14.4px*var(--app-text-scale,1))] font-bold leading-tight text-[var(--c-text-title)]">{config.name || config.provider}</span>
                     {config.pinned ? <Pin size={13} className="ml-auto shrink-0 opacity-45" aria-label="已置顶" /> : null}
                 </div>
-                <span className="menu-desc truncate">{config.defaultModel ? `${config.defaultModel} 模型` : config.provider || "未设置模型"}</span>
+                <span className="menu-desc truncate">{`${config.selectedModels?.length ?? 0} 个可调用模型 · ${config.provider || "自定义渠道"}`}</span>
                 {balanceVisible && balanceText(balances[config.id]) ? (
                     <span className="menu-desc truncate">{balanceText(balances[config.id])}</span>
                 ) : null}
