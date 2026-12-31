@@ -240,14 +240,20 @@ export function resolveGroupMemberKeyByName(
     const trimmed = name.trim();
     if (!trimmed) return null;
     const members = getGroupMemberIdentities(session);
-    if (trimmed === userName || trimmed === "你") {
-        const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
-        return activeId ? `user:${activeId}` : GROUP_SELF_KEY;
-    }
+    const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
+    if (trimmed === "你") return activeId ? \`user:${activeId}\` : GROUP_SELF_KEY;
+
+    const matchedKeys = new Set<string>();
     const userIdentities = getGroupUserIdentities(session);
-    const matchedUsers = userIdentities.filter(identity => getGroupUserIdentityLabel(session, identity.id) === trimmed);
-    if (matchedUsers.length === 1) return `user:${matchedUsers[0].id}`;
-    if (matchedUsers.length > 1) return null;
+    for (const identity of userIdentities) {
+        if (getGroupUserIdentityLabel(session, identity.id) === trimmed) {
+            matchedKeys.add(\`user:${identity.id}\`);
+        }
+    }
+    // 旧群没有显式 User 成员时，才使用原始 userName 作为兼容标签。
+    if (userIdentities.length === 0 && trimmed === userName) {
+        matchedKeys.add(activeId ? \`user:${activeId}\` : GROUP_SELF_KEY);
+    }
 
     const chars = loadCharacters();
     const characterMembers = members.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
@@ -260,12 +266,11 @@ export function resolveGroupMemberKeyByName(
         const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
         return {
             member,
-            name: lineName ? `${accountName}（${lineName}）` : accountName,
+            name: lineName ? \`${accountName}（${lineName}）\` : accountName,
             isBranch: Boolean(line && !line.isDefaultLine),
         };
     });
-    // 与 group-chat-engine 的 speaker label 生成规则保持一致：
-    // 先附加支线名称，再统计重名；只有最终显示名仍重复时才追加身份序号。
+    // 与 group-chat-engine 的 speaker label 生成规则保持一致。
     const counts = new Map<string, number>();
     display.forEach(item => counts.set(item.name, (counts.get(item.name) || 0) + 1));
     const seen = new Map<string, number>();
@@ -273,23 +278,33 @@ export function resolveGroupMemberKeyByName(
         const count = counts.get(item.name) || 0;
         const index = (seen.get(item.name) || 0) + 1;
         seen.set(item.name, index);
-        const identityLabel = item.member.characterAccountId ? `小号${index}` : item.isBranch ? `支线${index}` : "主号";
-        const label = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
-        if (trimmed === label) return item.member.id;
+        const identityLabel = item.member.characterAccountId ? \`小号${index}\` : item.isBranch ? \`支线${index}\` : "主号";
+        const label = count > 1 ? \`${item.name}（${identityLabel}）\` : item.name;
+        if (trimmed === label) matchedKeys.add(item.member.id);
     }
 
     if (options?.includeOutsiders) {
-        const outsiderUsers = loadUserIdentities().filter(identity => identity.name === trimmed);
-        if (outsiderUsers.length === 1) return `user:${outsiderUsers[0].id}`;
-        if (outsiderUsers.length > 1) return null;
-        const outsiderCharacters = chars.flatMap(character => [
-            ...(character.name === trimmed ? [`character:${character.id}:main`] : []),
-            ...(character.alternateAccounts || []).filter(account => account.name === trimmed).map(account => `character:${character.id}:${account.id}`),
-        ]);
-        if (outsiderCharacters.length === 1) return outsiderCharacters[0];
-        if (outsiderCharacters.length > 1) return null;
+        const groupUserIds = new Set(userIdentities.map(identity => identity.id));
+        for (const identity of loadUserIdentities()) {
+            if (!groupUserIds.has(identity.id) && identity.name === trimmed) matchedKeys.add(\`user:${identity.id}\`);
+        }
+        const groupCharacterKeys = new Set(characterMembers.map(member => member.id));
+        for (const character of chars) {
+            if (character.name === trimmed) {
+                const key = \`character:${character.id}:main\`;
+                if (!groupCharacterKeys.has(key)) matchedKeys.add(key);
+            }
+            for (const account of character.alternateAccounts || []) {
+                if (account.name === trimmed) {
+                    const key = \`character:${character.id}:${account.id}\`;
+                    if (!groupCharacterKeys.has(key)) matchedKeys.add(key);
+                }
+            }
+        }
     }
-    return null;
+
+    // User 与角色跨类型同名也视为歧义，禁止把管理动作误投给其中一方。
+    return matchedKeys.size === 1 ? [...matchedKeys][0] : null;
 }
 
 export function getGroupMemberDisplayName(key: string, userName: string, session?: ChatSession): string {
