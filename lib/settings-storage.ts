@@ -1566,7 +1566,7 @@ export function resolveAuxiliaryApiConfig(
 ): ApiConfig | null {
     const config = loadBindingConfig();
     const apiConfigs = loadApiConfigs();
-    const resolvedSlot = characterId ? resolveBinding(config, characterId, appId) : config.globalDefaults;
+    const resolvedSlot = resolveBinding(config, characterId, appId);
     const modelField = ({
         memorySummaryApiConfigId: "memorySummaryModelId",
         embeddingApiConfigId: "embeddingModelId",
@@ -1576,22 +1576,13 @@ export function resolveAuxiliaryApiConfig(
         mixologyApiConfigId: "mixologyModelId",
     } as const)[field];
 
-    // 新配置优先使用用途槽位中的 API + 具体模型；顶层旧 API 字段继续兼容。
-    const scopedApiId = resolvedSlot[field];
-    const selectedApiId = scopedApiId || config[field];
-    const selectedModelId = scopedApiId ? resolvedSlot[modelField] : config[modelField];
-    const candidates = [
-        { id: selectedApiId, modelId: selectedModelId },
-        { id: config.globalDefaults.apiConfigId, modelId: undefined },
-    ];
-
-    for (const candidate of candidates) {
-        if (!candidate.id) continue;
-        const found = apiConfigs.find(item => item.id === candidate.id);
-        if (!found) continue;
-        return candidate.modelId ? { ...found, defaultModel: candidate.modelId } : found;
-    }
-    return null;
+    // 辅助用途也必须使用同一绑定槽位内成对保存的 API + 模型。
+    // 不读取旧顶层 API、不回退旧共享聊天 API，也不使用 API 自身的 defaultModel。
+    const selectedApiId = resolvedSlot[field];
+    const selectedModelId = resolvedSlot[modelField];
+    if (!selectedApiId || !selectedModelId) return null;
+    const found = apiConfigs.find(item => item.id === selectedApiId);
+    return found ? { ...found, defaultModel: selectedModelId } : null;
 }
 
 // --- Migration from legacy CharacterSettingsOverride ---
