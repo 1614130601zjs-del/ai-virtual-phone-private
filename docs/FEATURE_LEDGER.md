@@ -29,3 +29,8 @@
 - GitHub Actions 的 Cloudflare Worker 构建通过；预览 Worker 已部署，地址为 https://ai-virtual-phone-preview.1614130601.workers.dev 。部署成功不等于交互验收完成。
 - 尚未完成真实 API 凭证下的线上/线下/MCP/记忆/生图请求验证，也未完成人工逐项检查旧语音、画师串、Vibe、角色参考图等回归。
 - 在验证通过前，本账本中的本轮功能均保持「开发中」或「待回归」。
+- 后续代码检查补充：`resolveAuxiliaryApiConfig` 已优先采用全局/角色解析后的记忆与 Embedding API/模型槽位；清理失效 API 时会同时清理对应模型槽位。
+- 后续代码检查补充：`generateImageFromConfiguredApi` 现在在有角色 ID 和无角色 ID 两种调用中都会解析绑定；无角色调用也会使用全局生图 API/预设，不再只依赖生图设置页的激活项。
+- 角色 API 设置面板的模型下拉会读取当前 API 的 `selectedModels`；仅对旧配置在该字段为空时回退读取 `defaultModel`，用于兼容历史数据，不作为新模型库的默认选择。
+- 本轮相关提交：`d35a5ef`（辅助 API/模型解析）、`4ed93de`（失效绑定清理）、`314af54`（全局生图绑定实际调用）、`251e9ce`（角色模型列表旧数据兼容）。
+- 最新代码 `251e9ce9582c7183dbba17536b2d834c3b115ed9` 的 Cloudflare Preview workflow 已触发；部署状态待最终检查。代码级审阅不替代 TypeScript/构建与真实接口验收。
