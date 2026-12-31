@@ -31,7 +31,6 @@ import { createPortal } from "react-dom";
 import { loadCharacters, saveCharacters } from "@/lib/character-storage";
 import { Character, type CharacterAccount } from "@/lib/character-types";
 import { CharacterAccountSheet } from "./character-account-sheet";
-import { UserAccountSheet } from "./user-account-sheet";
 import { loadCustomAppChatPlusActions, type RegisteredCustomAppChatPlusAction } from "@/lib/custom-app-chat-directives";
 import { CUSTOM_APPS_UPDATED_EVENT, getInstalledCustomApp } from "@/lib/custom-app-storage";
 import { toCustomAppIconId, type InstalledCustomApp } from "@/lib/custom-app-types";
@@ -49,7 +48,7 @@ import { BottomSheet, ConfirmDialog, ContentDialog } from "@/components/ui/modal
 import { downloadFile } from "@/lib/download-utils";
 import { addChatMoment, type MomentChatLineDraft } from "@/lib/moment-storage";
 import { deleteWeixinCloudMessagesFromCloud, emitWeixinSyncToast, syncAllWeixinBotRuntimesToCloud } from "@/lib/weixin-cloud-sync";
-import { loadBindingConfig, loadPresets, loadOfflinePresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities, loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
+import { loadBindingConfig, loadPresets, loadOfflinePresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities,  } from "@/lib/settings-storage";
 import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNickname, groupUserAvatarKey } from "@/lib/group-user-identities";
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
 import { chatFanwaiSessionId, formatChatFanwaiEpisode, isChatFanwaiInstruction, loadChatFanwaiTemplate, parseChatFanwaiOutput, saveChatFanwaiTemplate, type ChatFanwaiItem, type ChatFanwaiTemplate } from "@/lib/chat-fanwai";
@@ -1294,7 +1293,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [activeCharacterAccountId, setActiveCharacterAccountId] = useState<string | undefined>(session.activeCharacterAccountId);
     const [showCharacterAccounts, setShowCharacterAccounts] = useState(false);
     const [activeUserAccountId, setActiveUserAccountId] = useState<string | undefined>(session.activeUserAccountId);
-    const [showUserAccounts, setShowUserAccounts] = useState(false);
     const activeCharacterAccount = character?.alternateAccounts?.find(account => account.id === activeCharacterAccountId);
     const activeCharacter: Character | null = character ? (activeCharacterAccount ? {
         ...character,
@@ -1314,34 +1312,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         setActiveCharacterAccountId(accountId);
         setShowCharacterAccounts(false);
     };
-    const selectUserAccount = (accountId?: string) => {
-        const sessions = loadChatSessions();
-        const index = sessions.findIndex(item => item.id === session.id);
-        if (index >= 0) {
-            sessions[index] = { ...sessions[index], activeUserAccountId: accountId };
-            saveChatSessions(sessions);
-        }
-        Object.assign(session, { activeUserAccountId: accountId });
-        setActiveUserAccountId(accountId);
-        setShowUserAccounts(false);
-        setGroupIdentityVersion(version => version + 1);
-    };
-    const saveUserAccounts = (accounts: NonNullable<UserIdentity["alternateAccounts"]>) => {
-        const identities = loadUserIdentities();
-        const ownerId = session.activeUserIdentityId || resolveUserIdentity(session.contactId, "chat")?.id;
-        if (!ownerId) return;
-        const index = identities.findIndex(item => item.id === ownerId || item.alternateAccounts?.some(account => account.id === activeUserAccountId));
-        if (index < 0) return;
-        identities[index] = { ...identities[index], alternateAccounts: accounts };
-        saveUserIdentities(identities);
-        setGroupIdentityVersion(version => version + 1);
-    };
-    const userAccountOwner = (() => {
-        const identities = loadUserIdentities();
-        return identities.find(item => item.id === (session.activeUserIdentityId || resolveUserIdentity(session.contactId, "chat")?.id))
-            || identities.find(item => item.alternateAccounts?.some(account => account.id === activeUserAccountId))
-            || resolveUserIdentity(session.contactId, "chat");
-    })();
     const saveCharacterAccounts = (accounts: CharacterAccount[]) => {
         const all = loadCharacters();
         const index = all.findIndex(item => item.id === session.contactId);
@@ -6714,34 +6684,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                             ? `${session.groupName || "群聊"}(${(session.participantIds?.length || 0) + (session.isSpectator ? 0 : Math.max(groupUserIdentities.length, 1))})`
                             : (session.alias || activeCharacter?.name || `User_${session.contactId.slice(-4)}`)}
                         {/* 双 user 群：标题下面一行「以 XX 发言」，点开换身份；对方输入中时让位给输入提示 */}
-                        {!session.isGroup && userAccountOwner && (
-                            <button
-                                type="button"
-                                className="chat-user-account-avatar-trigger"
-                                onClick={() => setShowUserAccounts(true)}
-                                aria-label={`切换用户账号，当前：${userIdentity?.name || userAccountOwner.name}`}
-                                title={`切换账号：${userIdentity?.name || userAccountOwner.name}`}
-                                style={{
-                                    width: 36,
-                                    height: 36,
-                                    minWidth: 36,
-                                    padding: 0,
-                                    borderRadius: "50%",
-                                    overflow: "hidden",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    border: "1px solid var(--c-border)",
-                                    background: "var(--c-card)",
-                                    cursor: "pointer",
-                                    verticalAlign: "middle",
-                                }}
-                            >
-                                {userAvatarUrl
-                                    ? <img src={userAvatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                                    : <User size={19} color="var(--c-text)" />}
-                            </button>
-                        )}
                         {!session.isGroup && character && (
                             <button type="button" className="chat-speaker-switch" onClick={() => setShowCharacterAccounts(true)} aria-label="切换角色账号">
                                 {activeCharacter?.avatar && <img src={activeCharacter.avatar} alt="" />}
@@ -7878,16 +7820,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     })()}
                 </div>,
                 wrapperRef.current,
-            )}
-            {/* 双 user 群：以谁发言 */}
-            {showUserAccounts && userAccountOwner && (
-                <UserAccountSheet
-                    identity={userAccountOwner}
-                    activeAccountId={activeUserAccountId}
-                    onSelect={selectUserAccount}
-                    onSave={saveUserAccounts}
-                    onClose={() => setShowUserAccounts(false)}
-                />
             )}
             {showCharacterAccounts && character && (
                 <CharacterAccountSheet
