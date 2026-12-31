@@ -82,11 +82,17 @@ export function readAvatarFrameStore(): AvatarFrameStore {
     const charById: Record<string, AvatarFrameConfig> = {};
     const npcById: Record<string, AvatarFrameConfig> = {};
     const sessionById: Record<string, Record<string, AvatarFrameConfig>> = {};
-    Object.entries(value.charById || {}).forEach(([id, frame]) => { charById[id] = normalizeFrame(frame); });
-    Object.entries(value.npcById || {}).forEach(([id, frame]) => { npcById[id] = normalizeFrame(frame); });
+    // 历史版本可能把 cute 默认框写入角色、NPC 或单个聊天参与者的存储项。
+    // 仅迁移与旧自动默认值完全一致的配置，保留所有主动调整过的头像框。
+    const migrateAutoDefault = (frame: unknown): AvatarFrameConfig => {
+      const normalized = normalizeFrame(frame, LEGACY_AUTO_DEFAULT_AVATAR_FRAME);
+      return isLegacyAutoDefaultFrame(normalized) ? { ...DEFAULT_AVATAR_FRAME } : normalized;
+    };
+    Object.entries(value.charById || {}).forEach(([id, frame]) => { charById[id] = migrateAutoDefault(frame); });
+    Object.entries(value.npcById || {}).forEach(([id, frame]) => { npcById[id] = migrateAutoDefault(frame); });
     Object.entries((value as Partial<AvatarFrameStore>).sessionById || {}).forEach(([sessionId, people]) => {
       sessionById[sessionId] = {};
-      Object.entries(people || {}).forEach(([personKey, frame]) => { sessionById[sessionId][personKey] = normalizeFrame(frame); });
+      Object.entries(people || {}).forEach(([personKey, frame]) => { sessionById[sessionId][personKey] = migrateAutoDefault(frame); });
     });
     return {
       version: 1,
@@ -96,7 +102,7 @@ export function readAvatarFrameStore(): AvatarFrameStore {
         return isLegacyAutoDefaultFrame(userFrame) ? { ...DEFAULT_AVATAR_FRAME } : userFrame;
       })(),
       charById,
-      npcDefault: normalizeFrame(value.npcDefault, DEFAULT_NPC_AVATAR_FRAME),
+      npcDefault: migrateAutoDefault(value.npcDefault),
       npcById,
       sessionById,
       presets: Array.isArray(value.presets) ? value.presets.slice(0, 100).map((p) => ({
