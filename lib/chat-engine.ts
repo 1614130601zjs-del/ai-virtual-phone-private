@@ -1936,6 +1936,9 @@ export async function buildChatPromptMessages(
     const apiConfigs = loadApiConfigs();
     const config = apiConfigs.find(c => c.id === selectedChatApiConfigId);
     if (!config) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
+    const mcpConfig = activeSlot.mcpApiConfigId
+        ? (apiConfigs.find(c => c.id === activeSlot.mcpApiConfigId) || null)
+        : null;
 
 
     const presets = isMainlineOffline ? loadOfflinePresets() : loadPresets();
@@ -2142,7 +2145,7 @@ export async function buildChatPromptMessages(
     }
     if (!options?.skipEmptyGenerateGuard) appendEmptyGenerateGuardMessage(llmMessages, config, historyForPrompt);
 
-    return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
+    return { llmMessages, character, config, mcpConfig, preset, regexes, userIdentity, toolsEnabled };
 }
 
 export type ChatCompletionCallbacks = {
@@ -2376,6 +2379,7 @@ async function generateNativeChatCompletion(
         llmMessages: LLMMessage[];
         character: Character;
         config: ApiConfig;
+        mcpConfig?: ApiConfig | null;
         preset: PresetConfig | null;
         regexes: RegexConfig[];
         userIdentity: ReturnType<typeof resolveUserIdentity>;
@@ -2384,7 +2388,8 @@ async function generateNativeChatCompletion(
         bailoutRef: ReplyBailoutRef;
     },
 ): Promise<ChatCompletionResult> {
-    const { session, llmMessages, character, config, preset, regexes, userIdentity, options, callbacks, bailoutRef } = params;
+    const { session, llmMessages, character, config, mcpConfig, preset, regexes, userIdentity, options, callbacks, bailoutRef } = params;
+    const toolRequestConfig = mcpConfig || config;
     const enabledTools = getEnabledTools(options?.appId ?? "chat");
     const requestAppTags = mergeAppTags(options?.appTags, options?.promptProfile?.appTags, options?.appId ?? "chat");
     const persistedSession = loadChatSessions().find(item => item.id === session.id);
@@ -2413,7 +2418,7 @@ async function generateNativeChatCompletion(
             if (isSessionStreamingEnabled(session, true)) {
                 let streamReasoning = "";
                 result = await sendLLMToolStreamRequest(
-                    config,
+                    toolRequestConfig,
                     preset,
                     requestMessages,
                     nativeBundle.definitions,
@@ -2436,7 +2441,7 @@ async function generateNativeChatCompletion(
                 );
             } else {
                 result = await sendLLMToolRequest(
-                    config,
+                    toolRequestConfig,
                     preset,
                     requestMessages,
                     nativeBundle.definitions,
@@ -2848,6 +2853,7 @@ async function generateChatCompletionCore(
             llmMessages,
             character,
             config,
+            mcpConfig,
             preset,
             regexes,
             userIdentity,
