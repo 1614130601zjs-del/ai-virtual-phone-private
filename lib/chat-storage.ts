@@ -66,8 +66,10 @@ export type ChatSession = {
     unreadCount: number;
     updatedAt: string; // ISO date
     isPinned: boolean;
-    /** Hidden from the chat list without deleting history; restored by the next message. */
+    /** Temporary hide behavior used by legacy chat-list actions. */
     isHiddenFromList?: boolean;
+    /** User explicitly removed this session from the chat home; only manual contact restore clears it. */
+    isRemovedFromHome?: boolean;
     backgroundImage?: string; // Add support for custom background
     autoReplied?: boolean; // Whether the initial greeting auto-reply has been triggered
     alias?: string;
