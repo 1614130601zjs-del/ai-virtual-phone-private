@@ -6779,31 +6779,34 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     <button className="page-back-btn" type="button" onClick={fanwaiMode ? exitFanwaiMode : onBack} aria-label="返回">
                         <ChevronLeft size={24} strokeWidth={1.5} />
                     </button>
-                    <span className="page-title" style={{ position: 'relative' }}>
-                        {offlineMode ? "线下 · " : fanwaiMode ? "番外 · " : ""}
-                        {session.isGroup
-                            ? `${session.groupName || "群聊"}(${(session.participantIds?.length || 0) + (session.isSpectator ? 0 : Math.max(groupUserIdentities.length, 1))})`
-                            : (session.alias || activeCharacter?.name || `User_${session.contactId.slice(-4)}`)}
-                        {/* 双 user 群：标题下面一行「以 XX 发言」，点开换身份；对方输入中时让位给输入提示 */}
-                        {!session.isGroup && character && (
-                            <button type="button" className="chat-speaker-switch" onClick={() => setShowCharacterAccounts(true)} aria-label="切换角色账号">
-                                {activeCharacter?.avatar && <img src={activeCharacter.avatar} alt="" />}
-                                <span className="chat-speaker-switch-text">角色：{activeCharacter?.name || character.name}</span>
-                                <ChevronDown size={11} strokeWidth={2.2} />
-                            </button>
-                        )}
-                        {isMultiUser && userIdentity && !(fanwaiMode ? isFanwaiGenerating : (isGenerating || isOfflineGenerating)) && (
-                            <button type="button" className="chat-speaker-switch" onClick={() => setShowSpeakerPicker(true)} aria-label="切换发言身份">
-                                {personaAvatarUrl(userIdentity) && <img src={personaAvatarUrl(userIdentity)!} alt="" />}
-                                <span className="chat-speaker-switch-text">以 {groupUserDisplayName(userIdentity)} 发言</span>
-                                <ChevronDown size={11} strokeWidth={2.2} />
-                            </button>
-                        )}
-                        {(fanwaiMode ? isFanwaiGenerating : (isGenerating || isOfflineGenerating)) && (
-                            <span className="chat-typing-indicator">
-                                {offlineMode ? "线下生成中" : fanwaiMode ? "番外生成中" : "对方正在输入"}<span className="chat-typing-dots"><i/><i/><i/></span>
-                            </span>
-                        )}
+                    <span className="page-title chat-header-title">
+                        <span className="chat-header-main-title">
+                            {offlineMode ? "线下 · " : fanwaiMode ? "番外 · " : ""}
+                            {session.isGroup
+                                ? `${session.groupName || "群聊"}(${(session.participantIds?.length || 0) + (session.isSpectator ? 0 : Math.max(groupUserIdentities.length, 1))})`
+                                : (session.alias || activeCharacter?.name || `User_${session.contactId.slice(-4)}`)}
+                        </span>
+                        <span className="chat-header-subline">
+                            {!session.isGroup && character && (
+                                <button type="button" className="chat-speaker-switch" onClick={() => setShowCharacterAccounts(true)} aria-label="切换角色账号">
+                                    {activeCharacter?.avatar && <img src={activeCharacter.avatar} alt="" />}
+                                    <span className="chat-speaker-switch-text">角色：{activeCharacter?.name || character.name}</span>
+                                    <ChevronDown size={11} strokeWidth={2.2} />
+                                </button>
+                            )}
+                            {isMultiUser && userIdentity && (
+                                <button type="button" className="chat-speaker-switch" onClick={() => setShowSpeakerPicker(true)} aria-label="切换发言身份">
+                                    {personaAvatarUrl(userIdentity) && <img src={personaAvatarUrl(userIdentity)!} alt="" />}
+                                    <span className="chat-speaker-switch-text">以 {groupUserDisplayName(userIdentity)} 发言</span>
+                                    <ChevronDown size={11} strokeWidth={2.2} />
+                                </button>
+                            )}
+                            {(fanwaiMode ? isFanwaiGenerating : (isGenerating || isOfflineGenerating)) && (
+                                <span className="chat-typing-indicator">
+                                    {offlineMode ? "线下生成中" : fanwaiMode ? "番外生成中" : "对方正在输入"}<span className="chat-typing-dots"><i/><i/><i/></span>
+                                </span>
+                            )}
+                        </span>
                     </span>
                     <span className="page-header-right">
                         {!session.isGroup && character && (
