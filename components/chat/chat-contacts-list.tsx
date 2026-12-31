@@ -765,7 +765,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                     </label>
                                 </div>
                                 <div className="flex gap-2">
-                                    <button type="button" className="ui-btn ui-btn-ghost flex-1" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); }}>取消</button>
+                                    <button type="button" className="ui-btn ui-btn-ghost flex-1" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); setFirstChatUserIdentityId(undefined); }}>取消</button>
                                     <button type="button" className="ui-btn ui-btn-success flex-1" onClick={openFirstChat}>创建聊天窗口</button>
                                 </div>
                             </div>
