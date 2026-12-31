@@ -41,6 +41,8 @@ export type ChatContact = {
 export type ChatLayoutConfig = {
     userAvatarSize: number;
     charAvatarSize: number;
+    /** Global avatar corner radius: 0 = square, 50 = circle. */
+    avatarRadius?: number;
     avatarGap: number;
     bubbleMaxWidth: number;
     messageSpacing: number;
