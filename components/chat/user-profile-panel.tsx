@@ -15,6 +15,7 @@ import {
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
 import type { UserIdentity, UserIdentityAccount } from "@/components/settings/user-identity";
 import { UserAccountSheet } from "./user-account-sheet";
+import { UserIdentitySwitcherSheet } from "./user-identity-switcher-sheet";
 import { getApiLogs, clearApiLogs, type DebugInfo } from "@/lib/chat-engine";
 import type { FollowUpConfig } from "@/lib/settings-storage";
 import { PageShell } from "@/components/ui/page-shell";
@@ -170,6 +171,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
     const [showWalletPanel, setShowWalletPanel] = useState(false);
     const [identity, setIdentity] = useState<UserIdentity | null>(null);
     const [showUserAccounts, setShowUserAccounts] = useState(false);
+    const [showUserSwitcher, setShowUserSwitcher] = useState(false);
     // 主页网名：点名字设置；设了就在这里显示它，朋友圈开了「朋友圈显示网名」时顶上也用它
     const [homeNickname, setHomeNickname] = useState(() => loadChatHomeNickname());
     const [homeNicknameDraft, setHomeNicknameDraft] = useState<string | null>(null);
@@ -190,6 +192,8 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
 
     useEffect(() => {
         setIdentity(resolveUserIdentity());
+        const handleIdentityChanged = () => setIdentity(resolveUserIdentity());
+        window.addEventListener("user-identity-changed", handleIdentityChanged);
         const settings = loadChatAppSettings();
         const browserGranted = isBrowserNotificationGranted();
         setNotifEnabled(settings.browserNotificationsEnabled === true && browserGranted);
@@ -214,6 +218,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 visitors: 1234 + contactsCount * 17 + userPostsCount * 43 // simple deterministic mock equation
             });
         } catch (e) { }
+        return () => window.removeEventListener("user-identity-changed", handleIdentityChanged);
     }, []);
 
     useEffect(() => {
@@ -394,6 +399,20 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
 
                     <button
                         type="button"
+                        className="mx-4 mb-2 rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card)] px-4 py-3.5 flex items-center gap-3 text-left"
+                        onClick={() => setShowUserSwitcher(true)}
+                    >
+                        <div className="w-10 h-10 rounded-xl bg-[var(--c-page-body-bg)] flex items-center justify-center shrink-0">
+                            <User size={20} className="text-[var(--c-icon)]" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="ts-14 font-semibold text-[var(--c-text-title)]">当前 User</div>
+                            <div className="ts-11 text-[var(--c-icon)] mt-0.5">{identity?.name || "未设置"} · 编辑资料 / 切换身份</div>
+                        </div>
+                        <ChevronRight size={18} className="text-[var(--c-icon)] shrink-0" />
+                    </button>
+                    <button
+                        type="button"
                         className="mx-4 mb-4 rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card)] px-4 py-3.5 flex items-center gap-3 text-left"
                         onClick={() => setShowUserAccounts(true)}
                     >
@@ -401,10 +420,8 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <User size={20} className="text-[var(--c-icon)]" />
                         </div>
                         <div className="min-w-0 flex-1">
-                            <div className="ts-14 font-semibold text-[var(--c-text-title)]">User 身份与大小号</div>
-                            <div className="ts-11 text-[var(--c-icon)] mt-0.5">
-                                {identity?.name || "当前 User"} · {identity?.alternateAccounts?.length || 0} 个小号
-                            </div>
+                            <div className="ts-14 font-semibold text-[var(--c-text-title)]">User 大小号</div>
+                            <div className="ts-11 text-[var(--c-icon)] mt-0.5">{identity?.alternateAccounts?.length || 0} 个小号</div>
                         </div>
                         <ChevronRight size={18} className="text-[var(--c-icon)] shrink-0" />
                     </button>
@@ -545,6 +562,14 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     </div>
                 </div>
             </PageShell>
+
+            {showUserSwitcher && (
+                <UserIdentitySwitcherSheet
+                    currentIdentityId={identity?.id}
+                    onClose={() => setShowUserSwitcher(false)}
+                    onChanged={setIdentity}
+                />
+            )}
 
             {showUserAccounts && identity && (
                 <UserAccountSheet
