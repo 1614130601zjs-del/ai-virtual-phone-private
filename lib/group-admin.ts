@@ -198,7 +198,8 @@ export function canGroupAdminAct(
         case "invite": {
             const alreadyMember = members.some(member => member.id === targetKey);
             if (alreadyMember) return false;
-            if (actorMember?.type === "user") {
+            const inviterMember = members.find(member => member.id === getGroupOwnerKey(session)) || actorMember;
+            if (inviterMember?.type === "user") {
                 if (!targetKey.startsWith("character:")) return false;
                 const parts = targetKey.split(":");
                 const characterId = parts[1];
@@ -207,13 +208,13 @@ export function canGroupAdminAct(
                 return loadChatContacts().some(contact =>
                     contact.characterId === characterId
                     && (contact.characterAccountId || undefined) === characterAccountId
-                    && (contact.userIdentityId || primaryUserIdentityId) === actorMember.userIdentityId
+                    && (contact.userIdentityId || primaryUserIdentityId) === inviterMember.userIdentityId
                 );
             }
-            if (actorMember?.type === "character") {
+            if (inviterMember?.type === "character") {
                 if (!targetKey.startsWith("user:")) return false;
                 const targetUserIdentityId = targetKey.slice("user:".length);
-                return loadCharacterContacts(actorMember.characterId, actorMember.characterAccountId)
+                return loadCharacterContacts(inviterMember.characterId, inviterMember.characterAccountId)
                     .some(contact => contact.userIdentityId === targetUserIdentityId);
             }
             // Legacy groups retain the old character-only invite behavior.
