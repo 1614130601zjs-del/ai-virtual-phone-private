@@ -39,7 +39,8 @@ import { removeCharacterContact } from "@/lib/character-contact-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { isAgentComputerConfigured } from "@/lib/agent-computer";
 import { CharacterComputerPage } from "./character-computer-page";
-import { resolveUserIdentity, loadApiConfigs, loadBindingConfig, loadPresets, loadUserIdentities, resolveBinding } from "@/lib/settings-storage";
+import { resolveUserIdentity, loadApiConfigs, loadBindingConfig, loadPresets, loadOfflinePresets, loadUserIdentities, resolveBinding } from "@/lib/settings-storage";
+import { loadCharacterAppSlot, saveCharacterAppSlotField } from "@/lib/app-api-binding";
 import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNickname, groupUserAvatarKey } from "@/lib/group-user-identities";
 import { getStatusRegionConfig, saveStatusRegionConfig, presetSupportsStatusRegion, isCustomStatusRegionActive, STATUS_REGION_SCHEME_TARGET, STATUS_REGION_UPDATED_EVENT, type StatusRegionConfig } from "@/lib/chat-status-region";
 import { downloadFile } from "@/lib/download-utils";
@@ -342,6 +343,31 @@ export function ChatSettingsPanel({
         return characterAppWorldBookLabel(session.contactId, "chat");
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session.isGroup, session.contactId, chatWorldBookRevision]);
+    // 当前聊天实际采用的线上/线下预设；角色单独选择优先，否则显示继承后的实际预设。
+    const [chatPresetRevision, setChatPresetRevision] = useState(0);
+    const chatPresetInfo = useMemo(() => {
+        if (session.isGroup) return null;
+        const resolved = resolveBinding(loadBindingConfig(), session.contactId, "chat");
+        const own = loadCharacterAppSlot(session.contactId, "chat");
+        const onlinePresets = loadPresets();
+        const offlinePresets = loadOfflinePresets();
+        const online = onlinePresets.find(item => item.id === resolved.presetId)
+            ?? onlinePresets.find(item => item.builtIn)
+            ?? null;
+        const offline = offlinePresets.find(item => item.id === resolved.offlinePresetId)
+            ?? offlinePresets[0]
+            ?? onlinePresets.find(item => item.builtIn)
+            ?? null;
+        return {
+            onlinePresets,
+            offlinePresets,
+            online,
+            offline,
+            onlineOverride: own.presetId && onlinePresets.some(item => item.id === own.presetId) ? own.presetId : "",
+            offlineOverride: own.offlinePresetId && offlinePresets.some(item => item.id === own.offlinePresetId) ? own.offlinePresetId : "",
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [session.isGroup, session.contactId, chatPresetRevision]);
     // 自定义状态栏（状态区）
     const [statusRegion, setStatusRegion] = useState<StatusRegionConfig>(() => getStatusRegionConfig(session.id));
     const [showStatusRegionDialog, setShowStatusRegionDialog] = useState(false);
@@ -1242,6 +1268,52 @@ export function ChatSettingsPanel({
                                 <ChevronRight size={16} />
                             </div>
                         </button>
+                    )}
+                    {!session.isGroup && chatPresetInfo && (
+                        <>
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={SlidersHorizontal} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group min-w-0">
+                                    <span className="menu-label">线上生效预设</span>
+                                    <span className="menu-desc">当前实际使用：{chatPresetInfo.online?.name || "无可用预设"}{chatPresetInfo.onlineOverride ? " · 本角色单独设置" : " · 继承全局"}</span>
+                                </div>
+                                <div className="menu-right min-w-0">
+                                    <select
+                                        className="ui-select max-w-[150px]"
+                                        aria-label="选择线上聊天预设"
+                                        value={chatPresetInfo.onlineOverride}
+                                        onChange={event => {
+                                            saveCharacterAppSlotField(session.contactId, "chat", "presetId", event.target.value || undefined);
+                                            setChatPresetRevision(value => value + 1);
+                                        }}
+                                    >
+                                        <option value="">继承（{chatPresetInfo.online?.name || "默认预设"}）</option>
+                                        {chatPresetInfo.onlinePresets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={SlidersHorizontal} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group min-w-0">
+                                    <span className="menu-label">线下生效预设</span>
+                                    <span className="menu-desc">当前实际使用：{chatPresetInfo.offline?.name || "无可用预设"}{chatPresetInfo.offlineOverride ? " · 本角色单独设置" : " · 继承默认"}</span>
+                                </div>
+                                <div className="menu-right min-w-0">
+                                    <select
+                                        className="ui-select max-w-[150px]"
+                                        aria-label="选择线下聊天预设"
+                                        value={chatPresetInfo.offlineOverride}
+                                        onChange={event => {
+                                            saveCharacterAppSlotField(session.contactId, "chat", "offlinePresetId", event.target.value || undefined);
+                                            setChatPresetRevision(value => value + 1);
+                                        }}
+                                    >
+                                        <option value="">继承（{chatPresetInfo.offline?.name || "线下默认预设"}）</option>
+                                        {chatPresetInfo.offlinePresets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+                        </>
                     )}
                     <div className="menu-item">
                         <ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.api} />
