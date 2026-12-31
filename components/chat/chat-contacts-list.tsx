@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { loadChatContacts, ChatContact, createOrGetSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
@@ -351,7 +352,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
             </div>
 
             {/* Friend Request List Modal */}
-            {showRequestList && (
+            {showRequestList && typeof document !== "undefined" && createPortal((
                 <div className="modal-overlay" onClick={() => setShowRequestList(false)}>
                     <div className="modal-dialog freq-dialog" onClick={e => e.stopPropagation()}>
                         <div className="ts-17 font-semibold text-center text-[var(--c-text-title)]">
@@ -401,7 +402,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                         </button>
                     </div>
                 </div>
-            )}
+            ), document.body)}
 
             {/* Friend Request Detail Modal */}
             {selectedRequest && (() => {
