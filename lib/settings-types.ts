@@ -74,6 +74,8 @@ export type Prompt = {
     featureTag?: string;
     /** @deprecated Use `tags: [..., "followup"]` instead. */
     followUpOnly?: boolean;
+    /** SillyTavern prompt-group metadata; retained on import/export even when Float has no matching group UI. */
+    group?: string | null;
     /** Multi-tag filtering. Entry is included only when ALL its tags are present in the active appTags. Empty/undefined = universal. */
     tags?: string[];
 };
