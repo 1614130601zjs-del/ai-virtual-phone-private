@@ -268,6 +268,8 @@ export function parseCharacterOverwriteFromJson(
     personality: has("personality") ? data.personality : existing.personality,
     tags: has("tags") ? data.tags : existing.tags,
     timeZone: has("timeZone", "timezone", "time_zone") ? data.timeZone : existing.timeZone,
+    // 角色卡明确提供开场白字段时同步更新；未提供时保留本机已有开场白。
+    greetings: has("first_mes", "alternate_greetings") ? data.greetings : existing.greetings,
     // 文件带了头像就连裁剪一起换；没带就留着原来的头像和裁剪
     avatar: data.avatar ?? existing.avatar,
     polaroidImageX: data.avatar ? data.polaroidImageX ?? 50 : existing.polaroidImageX,
@@ -287,6 +289,8 @@ export function parseCharacterOverwriteFromPng(buffer: ArrayBuffer, existing: Ch
     personality: data.personality ?? existing.personality,
     tags: data.tags ?? existing.tags,
     timeZone: data.timeZone ?? existing.timeZone,
+    // PNG 卡解析出开场白时同步保存，空结果则保留现有设置。
+    greetings: data.greetings?.length ? data.greetings : existing.greetings,
     avatar: data.avatar ?? existing.avatar,
     polaroidImageX: data.avatar ? 50 : existing.polaroidImageX,
     polaroidImageY: data.avatar ? 50 : existing.polaroidImageY,
