@@ -477,6 +477,26 @@ export function applyGroupAdminAction(
             } else if (targetKey !== GROUP_SELF_KEY) {
                 updates.participantIds = (session.participantIds || []).filter(id => id !== targetKey);
             }
+            if (targetMember?.type === "user" && targetMember.userIdentityId === session.userIdentityIds?.[0]) {
+                const removedIdentityId = targetMember.userIdentityId;
+                const nextPrimaryId = (updates.userIdentityIds || []).find(id => id !== removedIdentityId);
+                const avatarOverrides = { ...(session.avatarOverrides || {}) };
+                if (avatarOverrides.self) avatarOverrides[`self:${removedIdentityId}`] = avatarOverrides.self;
+                const nextPrimaryAvatarKey = nextPrimaryId ? `self:${nextPrimaryId}` : undefined;
+                if (nextPrimaryAvatarKey && avatarOverrides[nextPrimaryAvatarKey]) {
+                    avatarOverrides.self = avatarOverrides[nextPrimaryAvatarKey];
+                } else {
+                    delete avatarOverrides.self;
+                }
+                if (nextPrimaryAvatarKey) delete avatarOverrides[nextPrimaryAvatarKey];
+                updates.avatarOverrides = Object.keys(avatarOverrides).length > 0 ? avatarOverrides : undefined;
+
+                const nicknames = { ...(session.userIdentityNicknames || {}) };
+                if (session.userNickname?.trim()) nicknames[removedIdentityId] = session.userNickname;
+                updates.userNickname = nextPrimaryId ? nicknames[nextPrimaryId] || "" : "";
+                if (nextPrimaryId) delete nicknames[nextPrimaryId];
+                updates.userIdentityNicknames = Object.keys(nicknames).length > 0 ? nicknames : undefined;
+            }
             const legacyTargetKey = getLegacyMemberKey(session, targetMember);
             updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== legacyTargetKey);
             if (session.groupMutes?.[targetKey] || (legacyTargetKey && session.groupMutes?.[legacyTargetKey])) {
