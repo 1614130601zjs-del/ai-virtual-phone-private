@@ -91,8 +91,9 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                 lineWorldBookId = cloned.id;
             }
             const created = createChatLineSession(session.contactId, newName, { lineWorldBookId });
-            const opening = customGreeting.trim()
-                || (useGreeting && selectedGreetingIndex >= 0 ? characterGreetings[selectedGreetingIndex] || "" : "");
+            const opening = useGreeting
+                ? customGreeting.trim() || (selectedGreetingIndex >= 0 ? characterGreetings[selectedGreetingIndex] || "" : "")
+                : "";
             if (opening.trim()) {
                 pushChatMessage({ sessionId: created.id, role: "assistant", content: opening.trim(), status: "sent" });
             }
