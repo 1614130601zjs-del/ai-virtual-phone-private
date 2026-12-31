@@ -64,7 +64,7 @@ import { cancelBailoutKey } from "@/lib/push-bailout-client";
 import { scheduleActiveContactAfterUserMessage } from "@/lib/active-contact-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import type { UserIdentity } from "@/components/settings/user-identity";
-import { AlertCircle, Blocks, Bookmark, Check, Trash2, User, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock, Eye, EyeOff, Gift, ImageDown, Languages, Loader2, MoreHorizontal, X, Bot, GitBranch } from "lucide-react";
+import { AlertCircle, Blocks, Bookmark, Check, Trash2, User, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock, Eye, EyeOff, Gift, ImageDown, Languages, Loader2, MoreHorizontal, Users, X, Bot, GitBranch } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import { loadGlobalChatStyle, GLOBAL_CHAT_STYLE_UPDATED_EVENT } from "@/lib/global-chat-style-storage";
