@@ -146,10 +146,7 @@ export function exportCharacterAsJson(char: Character): void {
     description: char.persona,
     personality: char.personality || "",
     avatar: char.avatar ?? "none",
-    ...(char.greetings?.length ? {
-      first_mes: char.greetings[0] || "",
-      alternate_greetings: char.greetings.slice(1),
-    } : {}),
+    ...(char.greetings?.length ? { greetings: char.greetings } : {}),
     tags: char.tags || [],
     wechatID: char.wechatID || "",
     timeZone: char.timeZone || "",
@@ -237,6 +234,9 @@ export function parseCharacterFromJson(
       persona: String(src.description ?? src.persona ?? ""),
       avatar: validAvatar(src.avatar),
       personality: typeof src.personality === "string" && src.personality.trim() ? src.personality : undefined,
+      greetings: Array.isArray(src.greetings)
+        ? src.greetings.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+        : undefined,
       tags: Array.isArray(src.tags) ? src.tags.map(String) : [],
       wechatID: typeof src.wechatID === "string" && src.wechatID.trim() ? src.wechatID : undefined,
       timeZone: normalizeTimeZone(src.timeZone ?? src.timezone ?? src.time_zone),
@@ -273,7 +273,7 @@ export function parseCharacterOverwriteFromJson(
     tags: has("tags") ? data.tags : existing.tags,
     timeZone: has("timeZone", "timezone", "time_zone") ? data.timeZone : existing.timeZone,
     // 角色卡明确提供开场白字段时同步更新；未提供时保留本机已有开场白。
-    greetings: has("first_mes", "alternate_greetings") ? data.greetings : existing.greetings,
+    greetings: has("first_mes", "alternate_greetings", "greetings") ? data.greetings : existing.greetings,
     // 文件带了头像就连裁剪一起换；没带就留着原来的头像和裁剪
     avatar: data.avatar ?? existing.avatar,
     polaroidImageX: data.avatar ? data.polaroidImageX ?? 50 : existing.polaroidImageX,
