@@ -467,8 +467,10 @@ export function applyGroupAdminAction(
         case "unmute": {
             const mutes = { ...(session.groupMutes || {}) };
             delete mutes[targetKey];
-            if (targetMember?.type === "user") delete mutes[GROUP_SELF_KEY];
-            if (targetMember?.type === "character") delete mutes[targetMember.characterId];
+            // 只清理当前身份实际继承的旧版键：主 User 对应 "self"，角色主号对应 characterId。
+            // 小号/其他 User 身份没有旧版别名，不能顺手解除另一个身份的禁言。
+            const legacyTargetKey = getLegacyMemberKey(session, targetMember);
+            if (legacyTargetKey) delete mutes[legacyTargetKey];
             updates.groupMutes = mutes;
             break;
         }
