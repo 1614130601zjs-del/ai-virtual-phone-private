@@ -353,6 +353,33 @@ export function saveOfflinePresets(presets: PresetConfig[]): void {
     window.dispatchEvent(new CustomEvent("settings-offline-presets-updated"));
 }
 
+/** 按名称优先、正文辅助的轻量规则分类；只写入管理元数据，不改写提示词正文或执行顺序。 */
+function classifySillyTavernPromptGroup(name: string, content: string, existingGroup?: string): string {
+    if (existingGroup?.trim()) return existingGroup.trim();
+    const title = name.toLowerCase();
+    const body = content.slice(0, 1200).toLowerCase();
+    const rules: Array<{ label: string; patterns: RegExp[] }> = [
+        { label: "核心规则", patterns: [/核心规则|总则|基础规则|优先级|系统指令|必须遵守|禁止事项|system prompt|instructions?/i] },
+        { label: "叙事逻辑", patterns: [/剧情|情节|叙事逻辑|连续性|因果|时间线|反套路|故事推进|人物连续|plot|continuity|causality/i] },
+        { label: "人物塑造", patterns: [/人物|角色|性格|心理|情绪|关系|人设|对话|character|persona|personality/i] },
+        { label: "文风与修辞", patterns: [/文风|风格|修辞|语言|措辞|句式|写作指导|创作指导|文学性|叙述口吻|style|prose|writing voice|tone/i] },
+        { label: "描写增强", patterns: [/描写|感官|环境|动作|细节|氛围|场景|画面|五感|sensory|description/i] },
+        { label: "视角与结构", patterns: [/视角|人称|叙事者|叙事结构|章节|段落|镜头|pov|perspective|structure/i] },
+        { label: "世界与设定", patterns: [/世界观|世界设定|社会肌理|社会环境|文化|历史|地理|背景设定|world.?building|setting/i] },
+        { label: "格式与输出", patterns: [/格式|输出|排版|字数|长度|标签|标记|markdown|format|output|template/i] },
+    ];
+    let bestLabel = "其他";
+    let bestScore = 0;
+    for (const rule of rules) {
+        let score = 0;
+        for (const pattern of rule.patterns) {
+            if (pattern.test(title)) score += 5;
+            if (pattern.test(body)) score += 1;
+        }
+        if (score > bestScore) { bestScore = score; bestLabel = rule.label; }
+    }
+    return bestLabel;
+}
 /** SillyTavern preset export converter (flat prompt list + character-scoped prompt_order). */
 export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒馆预设"): PresetConfig | null {
     try {
@@ -374,7 +401,7 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
         const skippedEmptyMarkerCount = sourcePrompts.filter(p => p.marker === true && !(typeof p.content === "string" && p.content.trim())).length;
         preset.prompts = sourcePrompts.filter(p => !(p.marker === true && !(typeof p.content === "string" && p.content.trim()))).map((p, index) => {
             const identifier = typeof p.identifier === "string" && p.identifier ? p.identifier : "st_prompt_" + (index + 1);
-            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled === true, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0, group: typeof p.group === "string" ? p.group : null });
+            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled === true, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0, group: classifySillyTavernPromptGroup(typeof p.name === "string" ? p.name : identifier, typeof p.content === "string" ? p.content : "", typeof p.group === "string" ? p.group : undefined) });
         });
         const rawOrder = Array.isArray(source.prompt_order) ? source.prompt_order : [];
         const scopedOrder = rawOrder.find((entry) => Boolean(entry && typeof entry === "object" && Array.isArray((entry as Record<string, unknown>).order))) as Record<string, unknown> | undefined;
