@@ -102,6 +102,11 @@ export function ImageGenerationSettings() {
         ? settings.activeOpenAiPresetId
         : openaiPresets[0].id;
     const activeOpenAiPreset = openaiPresets.find(p => p.id === activeOpenAiPresetId) || openaiPresets[0];
+    const persist = useCallback((next: ImageGenerationSettingsType) => {
+        setSettings(next);
+        saveImageGenerationSettings(next);
+    }, []);
+
     const imageConnections = settings.imageApiConnections || [];
     const activeImageApiConnection = imageConnections.find(item => item.id === settings.activeImageApiConnectionId && item.provider === (settings.provider || "openai"))
         || imageConnections.find(item => item.provider === (settings.provider || "openai"));
@@ -170,11 +175,6 @@ export function ImageGenerationSettings() {
             if (testPreviewUrl) URL.revokeObjectURL(testPreviewUrl);
         };
     }, [testPreviewUrl]);
-
-    const persist = useCallback((next: ImageGenerationSettingsType) => {
-        setSettings(next);
-        saveImageGenerationSettings(next);
-    }, []);
 
     const updateSettings = useCallback((patch: Partial<ImageGenerationSettingsType>) => {
         persist({ ...settings, ...patch });
