@@ -214,8 +214,8 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
 
                 <div className="flex flex-col gap-2 overflow-y-auto min-h-0">
                     {lines.map(item => (
-                        <div key={item.id} className="rounded-xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex items-center gap-2">
-                            <button type="button" className="min-w-0 flex-1 text-left" onClick={() => switchTo(item.id)}>
+                        <div key={item.id} className="rounded-xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-wrap items-center gap-2">
+                            <button type="button" className="min-w-0 flex-[1_1_100%] text-left" onClick={() => switchTo(item.id)}>
                                 <div className="flex items-center gap-2">
                                     <span className="font-medium text-[var(--c-text)] truncate">{item.lineName || "主线"}</span>
                                     {item.id === session.id && <span className="text-[11px] text-[var(--c-accent)]">当前</span>}
@@ -224,7 +224,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 </div>
                                 <div className="text-xs text-[var(--c-icon)] mt-1 truncate">{item.lastMessagePreview || "还没有聊天记录"}</div>
                             </button>
-                            <div className="flex items-center gap-1">
+                            <div className="flex flex-wrap items-center justify-end gap-1 w-full">
                                 {!item.isDefaultLine && (
                                     <>
                                         <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => promoteToMain(item)} aria-label="设为主展示" title="设为主展示"><Star size={14} />设为主展示</button>
@@ -245,15 +245,15 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             </div>
                             {renamingId === item.id ? (
                                 <div className="flex items-center gap-1">
-                                    <input value={renameValue} onChange={event => setRenameValue(event.target.value)} className="w-24 rounded-lg bg-[var(--c-input)] px-2 py-1 text-sm" aria-label="支线名称" />
+                                    <input value={renameValue} onChange={event => setRenameValue(event.target.value)} className="w-24 rounded-lg bg-[var(--c-input)] px-2 py-1 text-sm" aria-label="存档名称" />
                                     <button type="button" className="ui-bare-btn" onClick={saveRename} aria-label="保存名称"><Check size={17} /></button>
                                     <button type="button" className="ui-bare-btn" onClick={() => setRenamingId(null)} aria-label="取消修改"><X size={17} /></button>
                                 </div>
                             ) : (
                                 <button type="button" className="ui-bare-btn" onClick={() => { setRenamingId(item.id); setRenameValue(item.lineName || "主线"); }} aria-label="重命名"><Pencil size={17} /></button>
                             )}
-                            <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这条支线"><Download size={17} /></button>
-                            {!item.isDefaultLine && <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这条支线"><Trash2 size={17} /></button>}
+                            <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这个存档"><Download size={17} /></button>
+                            {!item.isDefaultLine && <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这个存档"><Trash2 size={17} /></button>}
                         </div>
                     ))}
                 </div>
@@ -261,13 +261,13 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                 {avatarCropSessionId && (
                     <AvatarCropDialog
                         key={avatarCropSessionId}
-                        title="调整支线头像"
+                        title="调整存档头像"
                         currentUrl={avatarPreviews[avatarCropSessionId] || null}
                         canReset={false}
                         onClose={() => setAvatarCropSessionId(null)}
                         onSave={async blob => {
                             const target = lines.find(item => item.id === avatarCropSessionId);
-                            if (!target) throw new Error("找不到对应支线，请重新打开裁剪窗口");
+                            if (!target) throw new Error("找不到对应存档，请重新打开裁剪窗口");
                             try {
                                 // 支线头像只允许保存裁剪器导出的结果，绝不回退保存原图。
                                 const avatarId = await saveChatImageToIndexedDB(blob);
@@ -295,13 +295,14 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={useGreeting} onChange={event => setUseGreeting(event.target.checked)} className="mt-0.5" /><span>使用开场白（关闭则创建空白开场）</span></label>
                     {useGreeting && (
                         <div className="flex flex-col gap-2">
-                            {characterGreetings.length > 0 && (
-                                <select value={selectedGreetingIndex} onChange={event => setSelectedGreetingIndex(Number(event.target.value))} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
-                                    <option value={-1}>不使用酒馆开场白</option>
-                                    {characterGreetings.map((greeting, index) => (
-                                        <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}</option>
-                                    ))}
-                                </select>
+                            <select value={selectedGreetingIndex} onChange={event => setSelectedGreetingIndex(Number(event.target.value))} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
+                                <option value={-1}>不使用酒馆开场白</option>
+                                {characterGreetings.map((greeting, index) => (
+                                    <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}</option>
+                                ))}
+                            </select>
+                            {characterGreetings.length === 0 && (
+                                <p className="text-xs text-[var(--c-icon)]">这张角色卡目前没有可选的已导入开场白；你仍可以在下方填写本存档专属开场白。</p>
                             )}
                             <textarea value={customGreeting} onChange={event => setCustomGreeting(event.target.value)} placeholder="也可以在这里编写本存档专属开场白（留空则使用上方选择）" rows={2} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm resize-y" />
                         </div>
@@ -313,7 +314,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     <div className="flex items-center gap-2">
                         <select value={importMode} onChange={event => setImportMode(event.target.value as "append" | "replace")} className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
                             <option value="append">追加到现有记录</option>
-                            <option value="replace">替换当前支线记录</option>
+                            <option value="replace">替换当前存档记录</option>
                         </select>
                         <button type="button" className="ui-btn ui-btn-outline" onClick={() => fileRef.current?.click()}><FileUp size={16} />选择文件</button>
                         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={event => void importFile(event.target.files?.[0])} />
