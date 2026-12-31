@@ -4364,6 +4364,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 stateValues: !attachedState && stateValues.length > 0 ? stateValues : undefined,
                                 freshStateValues: !attachedState ? freshStateValues : undefined,
                                 senderCharacterId: senderInfo.characterId,
+                                ...(senderInfo.characterAccountId ? { senderCharacterAccountId: senderInfo.characterAccountId } : {}),
+                                ...(senderInfo.memberIdentityId ? { senderGroupMemberIdentityId: senderInfo.memberIdentityId } : {}),
                                 senderName: senderInfo.characterName,
                             }, generationGuard);
                             throwIfGenerationStopped(generationGuard);
@@ -4391,6 +4393,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 stateValues: stateValues.length > 0 ? stateValues : undefined,
                                 freshStateValues,
                                 senderCharacterId: senderInfo.characterId,
+                                ...(senderInfo.characterAccountId ? { senderCharacterAccountId: senderInfo.characterAccountId } : {}),
+                                ...(senderInfo.memberIdentityId ? { senderGroupMemberIdentityId: senderInfo.memberIdentityId } : {}),
                                 senderName: senderInfo.characterName,
                             });
                             setMessages(prev => [...prev, msg]);
