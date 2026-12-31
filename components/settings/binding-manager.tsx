@@ -754,8 +754,9 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
 
     const getAuxChoiceValue = (field: AuxBindingField): string | undefined => {
         const modelField = auxModelField(field);
-        const apiId = config.globalDefaults[field] || config[field];
-        const modelId = config.globalDefaults[modelField] || config[modelField];
+        const scopedApiId = config.globalDefaults[field];
+        const apiId = scopedApiId || config[field];
+        const modelId = scopedApiId ? config.globalDefaults[modelField] : config[modelField];
         return apiId && modelId ? `${apiId}::${modelId}` : undefined;
     };
 
