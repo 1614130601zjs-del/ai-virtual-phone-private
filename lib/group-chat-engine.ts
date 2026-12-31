@@ -668,6 +668,8 @@ async function runNativeGroupToolLoop(params: {
     preset: PresetConfig | null;
     regexes: RegexConfig[];
     nameToId: Map<string, string>;
+    nameToAccountId: Map<string, string>;
+    nameToMemberIdentityId: Map<string, string>;
     memberNames: string[];
     enabledTools: ReturnType<typeof getEnabledTools>;
     userName: string;
@@ -675,7 +677,7 @@ async function runNativeGroupToolLoop(params: {
     signal?: AbortSignal;
     callbacks?: ChatCompletionCallbacks;
 }): Promise<string> {
-    const { session, llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, appTags, signal, callbacks } = params;
+    const { session, llmMessages, config, preset, regexes, nameToId, nameToAccountId, nameToMemberIdentityId, memberNames, enabledTools, appTags, signal, callbacks } = params;
     const MAX_TOOL_ROUNDS = 5;
     let askedAfterProposal = false;
     const onlineThinkingEnabled = preset?.online_thinking_enabled === true;
@@ -1013,7 +1015,7 @@ export async function generateGroupChatCompletion(
         // Push text to UI immediately before tool execution (parse per-character for proper avatar/name)
         if (callbacks?.onTextPart) {
             throwIfAborted(options?.signal);
-            const intermediateResults = parseGroupChatResponse(filteredOutput, nameToId);
+            const intermediateResults = parseGroupChatResponse(filteredOutput, nameToId, nameToAccountId, nameToMemberIdentityId);
             const responseRoundId = createResponseRoundId();
             const editableResponseText = buildEditableGroupRoundText(intermediateResults);
             for (const r of intermediateResults) {
@@ -1023,6 +1025,8 @@ export async function generateGroupChatCompletion(
                     await callbacks.onTextPart(r.responseText, {
                         characterId: r.characterId,
                         characterName: r.characterName,
+                        ...(r.characterAccountId ? { characterAccountId: r.characterAccountId } : {}),
+                        ...(r.memberIdentityId ? { memberIdentityId: r.memberIdentityId } : {}),
                         responseRoundId,
                         editableResponseText,
                     }, {
