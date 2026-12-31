@@ -17,6 +17,7 @@ import {
     saveAvatarPendant,
     saveBubbleSkin,
     setSessionDecor,
+    setSharedDecor,
     sharedDecorKey,
     useChatDecor,
     type AvatarPendant,
@@ -142,10 +143,13 @@ export function ChatDecorPage({ sessionId, people = [], mode, onBack }: {
     const bubbles = decor.bubbles;
 
     const pickedOf = (slot: DecorSlot): string | undefined => (
-        sessionId ? decor.sessions[sessionId]?.[person.key]?.[slot] : undefined
+        sessionId
+            ? decor.sessions[sessionId]?.[person.key]?.[slot]
+            : decor.shared[sharedKey]?.[slot]
     );
     const pick = (slot: DecorSlot, value: string | undefined) => {
         if (sessionId) setSessionDecor(sessionId, person.key, slot, value);
+        else if (!libraryMode) setSharedDecor(sharedKey, slot, value);
     };
     const pickBubble = (value: string | undefined) => pick("bubble", value);
 
