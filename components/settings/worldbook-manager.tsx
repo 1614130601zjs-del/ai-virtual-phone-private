@@ -51,22 +51,48 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
     const [moveSelection, setMoveSelection] = useState<Set<string> | null>(null);
     /** 最外层文件夹和世界书混排的顺序（长按拖出来的） */
     const [rootOrder, setRootOrder] = useState<string[]>([]);
+    const [requestedBookId, setRequestedBookId] = useState<string | null>(null);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const { setSubpageTitle, setOverrideBack, setSubpageRightAction } = useContext(SettingsContext);
 
-    // Initial load
+    // Initial load; a newly cloned archive worldbook can request its own editor directly.
     useEffect(() => {
         const loaded = loadWorldBooks();
         if (loaded.length > 0) {
             setBooks(loaded);
-            setActiveBookId(loaded[0]?.id || "");
+            const requestedId = sessionStorage.getItem("float-open-worldbook-id");
+            if (requestedId && loaded.some(book => book.id === requestedId)) {
+                setActiveBookId(requestedId);
+                setViewMode("detail");
+                sessionStorage.removeItem("float-open-worldbook-id");
+            } else {
+                setActiveBookId(loaded[0]?.id || "");
+            }
         }
         setFolders(loadWorldBookFolders());
         setRootOrder(loadWorldBookRootOrder());
         setIsLoaded(true);
     }, []);
+
+    useEffect(() => {
+        const onOpenBook = (event: Event) => {
+            const bookId = (event as CustomEvent<{ bookId?: string }>).detail?.bookId;
+            if (bookId) setRequestedBookId(bookId);
+        };
+        window.addEventListener("worldbook-open-book", onOpenBook);
+        return () => window.removeEventListener("worldbook-open-book", onOpenBook);
+    }, []);
+
+    useEffect(() => {
+        if (!requestedBookId || !books.some(book => book.id === requestedBookId)) return;
+        setCurrentFolderId(null);
+        setActiveBookId(requestedBookId);
+        setViewMode("detail");
+        sessionStorage.removeItem("float-open-worldbook-id");
+        setRequestedBookId(null);
+    }, [requestedBookId, books]);
 
     // 数据比页面晚读完、或者上次没读出来这次重读成功了：按读到的刷新，不然一直显示 0 本
     useEffect(() => {
