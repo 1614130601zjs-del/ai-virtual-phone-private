@@ -42,6 +42,11 @@ type ChatContactsListProps = {
     onPendingAddContactBack?: () => void;
 };
 
+/** 空存档不代表已经开始过聊天；只有确实存在消息才跳过首次开场白选择。 */
+function hasExistingChatHistory(characterId: string): boolean {
+    return getChatLineSessions(characterId).some(item => loadChatMessages(item.id).length > 0);
+}
+
 export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, pendingAddContactId, onPendingAddContactConsumed, onPendingAddContactBack }: ChatContactsListProps) {
     const [contacts, setContacts] = useState<(ChatContact & { char?: Character })[]>([]);
     const [userScope, setUserScope] = useState<"current" | "all">("current");
@@ -183,7 +188,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
         if (!firstChatCharacter) return;
         setIsProcessing(true);
         try {
-            const hasExistingArchive = getChatLineSessions(firstChatCharacter.id).length > 0;
+            const hasExistingArchive = hasExistingChatHistory(firstChatCharacter.id);
             const newSession = firstChatRequest
                 ? await handleAcceptFriendRequest(
                     firstChatCharacter.id,
@@ -229,7 +234,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
 
     const handleAccept = async (req: FriendRequest) => {
         const character = chars.find(item => item.id === req.characterId);
-        if (character && getChatLineSessions(req.characterId).length === 0) {
+        if (character && !hasExistingChatHistory(req.characterId)) {
             setFirstChatCharacter(character);
             setFirstChatRequest(req);
             setFirstChatAccountId(req.characterAccountId);
@@ -376,7 +381,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                             key={c.id}
                                             onClick={() => {
                                                 // 第一次打开这个角色的聊天窗口时，先让用户选择酒馆开场白。
-                                                if (getChatLineSessions(char.id).length === 0) {
+                                                if (!hasExistingChatHistory(char.id)) {
                                                     setFirstChatCharacter(char);
                                                     setFirstChatAccountId(c.characterAccountId);
                                                     setFirstChatUserIdentityId(c.userIdentityId || identity?.id);
