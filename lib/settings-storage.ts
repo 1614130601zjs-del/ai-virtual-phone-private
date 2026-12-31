@@ -1050,7 +1050,8 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
 
     // API credentials used to live inside image presets. Migrate them into a reusable
     // connection library while retaining the legacy fields for safe rollback compatibility.
-    const rawConnections = Array.isArray(settings?.imageApiConnections) ? settings.imageApiConnections : [];
+    const hasImageApiConnectionLibrary = Array.isArray(settings?.imageApiConnections);
+    const rawConnections = hasImageApiConnectionLibrary ? settings!.imageApiConnections! : [];
     const imageApiConnections: import("./settings-types").ImageApiConnection[] = rawConnections
         .filter((item: any) => item && typeof item.id === "string" && (item.provider === "openai" || item.provider === "novelai"))
         .map((item: any) => ({
@@ -1065,14 +1066,16 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         if (imageApiConnections.some(item => item.id === id)) return;
         imageApiConnections.push({ id, name, provider, apiKey, baseUrl, requestMode: mode });
     };
-    for (const preset of openaiPresets) {
-        ensureConnection("openai", `image_api_openai_${preset.id}`, preset.name || "OpenAI 生图接口", preset.apiKey, preset.baseUrl, preset.requestMode);
+    if (!hasImageApiConnectionLibrary) {
+        for (const preset of openaiPresets) {
+            ensureConnection("openai", `image_api_openai_${preset.id}`, preset.name || "OpenAI 生图接口", preset.apiKey, preset.baseUrl, preset.requestMode);
+        }
+        const legacyNai = settings?.novelai;
+        ensureConnection("novelai", "image_api_novelai_default", "NovelAI 接口",
+            typeof legacyNai?.apiKey === "string" ? legacyNai.apiKey : "",
+            typeof legacyNai?.baseUrl === "string" ? legacyNai.baseUrl : "",
+            "direct");
     }
-    const legacyNai = settings?.novelai;
-    ensureConnection("novelai", "image_api_novelai_default", "NovelAI 接口",
-        typeof legacyNai?.apiKey === "string" ? legacyNai.apiKey : "",
-        typeof legacyNai?.baseUrl === "string" ? legacyNai.baseUrl : "",
-        "direct");
     const requestedConnectionId = typeof settings?.activeImageApiConnectionId === "string" ? settings.activeImageApiConnectionId : "";
     const activeImageApiConnectionId = imageApiConnections.some(item => item.id === requestedConnectionId && item.provider === provider)
         ? requestedConnectionId
