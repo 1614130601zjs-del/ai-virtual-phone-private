@@ -100,7 +100,7 @@ import {
     rollChatDiceFace,
 } from "@/lib/chat-screen-effects";
 import { abortableDelay, throwIfAborted } from "@/lib/abort-utils";
-import { GROUP_SELF_KEY, canGroupAdminAct, applyGroupAdminAction, buildGroupAdminNoticeText, getGroupMemberDisplayName, getGroupMuteRemainingMs, getGroupRole, getCharacterGroupMemberKey, getActiveGroupUserMemberKey, isGroupMuted, formatMuteRemainingLabel, resolveGroupMemberKeyByName, type GroupAdminAction } from "@/lib/group-admin";
+import { GROUP_SELF_KEY, canGroupAdminAct, applyGroupAdminAction, buildGroupAdminNoticeText, getGroupMemberDisplayName, getGroupMuteRemainingMs, getGroupRole, getCharacterGroupMemberKey, getActiveGroupUserMemberKey, isGroupMemberKey, isGroupMuted, formatMuteRemainingLabel, resolveGroupMemberKeyByName, type GroupAdminAction } from "@/lib/group-admin";
 import { extractTextToolDirectiveText } from "@/lib/text-tool-protocol";
 import { emitChatPluginEvent, getChatPluginHookBus, runChatPluginTransform } from "@/lib/chat-plugin-hooks";
 import { CHAT_PLUGIN_TOAST_EVENT, getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
@@ -2972,7 +2972,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     // Helper: process group chat AI response parts with media filtering
     const processGroupParts = async (
-        results: { characterId: string; characterName: string; responseText: string; characterAccountId?: string }[],
+        results: { characterId: string; characterName: string; responseText: string; characterAccountId?: string; memberIdentityId?: string }[],
         msgsSetter: typeof setMessages,
         guard?: GenerationRunGuard,
         roundReasoning?: string,
@@ -4660,7 +4660,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             showChatToast("围观群不能发言，只能点生成");
             return false;
         }
-        const muteMs = getGroupMuteRemainingMs(session, GROUP_SELF_KEY);
+        const muteMs = getGroupMuteRemainingMs(session, getActiveGroupUserMemberKey(session));
         if (muteMs > 0) {
             showChatToast(`你已被禁言，剩余${formatMuteRemainingLabel(muteMs)}`);
             return false;
