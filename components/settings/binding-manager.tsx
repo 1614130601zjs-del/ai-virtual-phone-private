@@ -614,10 +614,6 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
     /** hint：名字后面浅灰色括号里的那部分（同名人设靠它分） */
     const getBindingFieldOptions = (field: BindingField, slot: BindingSlot = getCurrentSlot()): { id: string; name: string; hint?: string | null }[] => {
         if (field === "onlineModelId" || field === "offlineModelId" || field === "mcpModelId" || field === "memorySummaryModelId" || field === "embeddingModelId") {
-            const usageByField = {
-                onlineModelId: "chat", offlineModelId: "chat", mcpModelId: "chat",
-                memorySummaryModelId: "memorySummary", embeddingModelId: "embedding",
-            } as const;
             // API 库只负责保存可调用模型；具体用途由此处绑定决定，不用 usageTypes 提前过滤。
             return apiConfigs.flatMap(api => {
                 const models = api.selectedModels?.length ? api.selectedModels : (api.defaultModel ? [api.defaultModel] : []);
