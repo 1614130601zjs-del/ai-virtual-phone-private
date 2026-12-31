@@ -4422,10 +4422,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         if (!isCurrentGeneration()) return;
                         handleToolExecution(results, generationGuard, options?.toolExecutionId);
                     },
-                    onNativeToolAssistantTurn: async ({ content, rawContent, reasoning, openRouterReasoningDetails, toolCalls }) => {
+                    onNativeToolAssistantTurn: async ({ content, rawContent, reasoning, openRouterReasoningDetails, toolCalls, nameToId, nameToAccountId, nameToMemberIdentityId }) => {
                         if (!isCurrentGeneration()) return;
-                        const nameToId = new Map(groupCharacters.map(item => [item.name, item.id]));
-                        const visibleResults = parseGroupChatResponse(content, nameToId)
+                        const responseNameToId = nameToId || new Map(groupCharacters.map(item => [item.name, item.id]));
+                        const visibleResults = parseGroupChatResponse(content, responseNameToId, nameToAccountId, nameToMemberIdentityId)
                             .filter(item => item.responseText.trim());
                         if (visibleResults.length > 0) {
                             await processGroupParts(visibleResults, setMessages, generationGuard, reasoning, { instantReveal: isSessionStreamingEnabled(session, true) });
