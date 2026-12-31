@@ -3001,9 +3001,14 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const targetKey = resolveGroupMemberKeyByName(session, data.adminTargetName || "", userN, { includeOutsiders: action === "invite" });
         if (!targetKey) return null;
         if (!canGroupAdminAct(session, actorKey, action, targetKey)) return null;
-        applyGroupAdminAction(session, action, actorKey, targetKey, data.adminMuteMinutes);
         const actorDisplay = getGroupMemberDisplayName(actorKey, userN, session);
-        const targetDisplay = getGroupMemberDisplayName(targetKey, userN, session);
+        // Kick 会立刻从群成员表移除目标身份；先缓存名字，避免移除后再查只得到“未知”。
+        const targetDisplayBeforeAction = getGroupMemberDisplayName(targetKey, userN, session);
+        applyGroupAdminAction(session, action, actorKey, targetKey, data.adminMuteMinutes);
+        // 邀请对象在执行前尚未入群，名字要在写入成员表后解析。
+        const targetDisplay = action === "invite"
+            ? getGroupMemberDisplayName(targetKey, userN, session)
+            : targetDisplayBeforeAction;
         return {
             content: buildGroupAdminNoticeText(action, actorDisplay, targetDisplay, data.adminMuteMinutes),
             mediaData: {
