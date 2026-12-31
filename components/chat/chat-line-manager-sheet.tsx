@@ -189,12 +189,12 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     };
 
     return (
-        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="聊天支线与存档" onClick={onClose}>
+        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="支线管理" onClick={onClose}>
             <div className="modal-sheet w-full max-h-[82vh] flex flex-col gap-4 p-4" onClick={event => event.stopPropagation()}>
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                         <GitBranch size={19} />
-                        <div className="font-semibold text-[var(--c-text)]">聊天支线与存档</div>
+                        <div className="font-semibold text-[var(--c-text)]">支线管理</div>
                     </div>
                     <button type="button" className="ui-bare-btn" onClick={onClose} aria-label="关闭"><X size={19} /></button>
                 </div>
@@ -242,7 +242,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     void changeAvatar(target || session, event.currentTarget.files?.[0]);
                 }} />
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
-                    <div className="text-sm font-medium text-[var(--c-text)]">新建剧情支线</div>
+                    <div className="text-sm font-medium text-[var(--c-text)]">新建支线</div>
                     <div className="flex gap-2">
                         <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：骨科、前任" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
                         <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
