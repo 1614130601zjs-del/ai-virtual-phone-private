@@ -112,6 +112,7 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
                     <>
                         <span className="modal-header-title">选择群成员</span>
                         <span className="group-create-section-label">角色与剧情支线</span>
+                        <span className="menu-desc">同一角色账号只能选择一条支线；切换支线会替换该角色的当前选择。</span>
                         {choices.length === 0 ? (
                             <span className="menu-desc">暂无联系人，请先添加好友</span>
                         ) : (
