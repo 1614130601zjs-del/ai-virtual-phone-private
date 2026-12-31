@@ -29,7 +29,11 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [renameValue, setRenameValue] = useState("");
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
+    const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);
+    const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
     const fileRef = useRef<HTMLInputElement>(null);
+    const avatarFileRef = useRef<HTMLInputElement>(null);
+    const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
     const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
 
     useEffect(() => {
