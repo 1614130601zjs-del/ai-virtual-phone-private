@@ -26,7 +26,7 @@ const DEFAULT_CONFIGS: ApiConfig[] = [
         name: "OpenAI 官方",
         provider: "OpenAI",
         apiKey: "",
-        defaultModel: "gpt-4o",
+        defaultModel: "",
         enableNativeTools: true,
         enableImageRecognition: true,
         enableImageGeneration: true,
