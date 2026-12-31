@@ -435,7 +435,7 @@ export function ImageGenerationSettings() {
 
     const encodeVibeFile = async (file: File) => {
         try {
-            if (!naiSettings.apiKey.trim()) throw new Error("请先填写 NAI API Token。");
+            if (!(activeImageApiConnection?.apiKey || "").trim()) throw new Error("请先填写当前 NovelAI 接入的 Token。");
             const dataUrl = await new Promise<string>((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("图片读取失败"));
@@ -463,8 +463,8 @@ export function ImageGenerationSettings() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    provider: "novelai", action: "encode-vibe", apiKey: naiSettings.apiKey,
-                    baseUrl: settings.novelai?.baseUrl, model: naiSettings.activePreset.model,
+                    provider: "novelai", action: "encode-vibe", apiKey: activeImageApiConnection?.apiKey || "",
+                    baseUrl: activeImageApiConnection?.baseUrl || undefined, model: naiSettings.activePreset.model,
                     image: encoded, informationExtracted: 1,
                 }),
             });
