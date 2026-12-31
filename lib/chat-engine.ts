@@ -1925,15 +1925,19 @@ export async function buildChatPromptMessages(
     const bindings = loadBindingConfig();
     const activeSlot = resolveBinding(bindings, character.id, resolvedAppId);
 
-    if (!activeSlot.apiConfigId) {
-        throw new ChatEngineError(`No API Configuration bound for ${character.name}. Please go to Settings -> Chat to assign one.`);
+    const isMainlineOffline = resolvedAppId === "chat" && options?.appTags?.includes("offline") === true;
+    const selectedChatApiConfigId = isMainlineOffline
+        ? (activeSlot.offlineApiConfigId || activeSlot.apiConfigId)
+        : (activeSlot.onlineApiConfigId || activeSlot.apiConfigId);
+    if (!selectedChatApiConfigId) {
+        throw new ChatEngineError(`No ${isMainlineOffline ? "offline" : "online"} API Configuration bound for ${character.name}. Please configure it in Settings -> Model Services.`);
     }
 
     const apiConfigs = loadApiConfigs();
-    const config = apiConfigs.find(c => c.id === activeSlot.apiConfigId);
+    const config = apiConfigs.find(c => c.id === selectedChatApiConfigId);
     if (!config) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
 
-    const isMainlineOffline = resolvedAppId === "chat" && options?.appTags?.includes("offline") === true;
+
     const presets = isMainlineOffline ? loadOfflinePresets() : loadPresets();
     let preset = isMainlineOffline
         ? (presets[0] ?? loadPresets().find(p => p.builtIn) ?? null)
