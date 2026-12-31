@@ -1493,7 +1493,7 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         ...(groupOwnerIdentity ? { groupOwnerIdentity } : {}),
         participantLineSessionIds: canonicalParticipantLineSessionIds,
         // 围观群用户不在群内，群主落在第一位成员头上
-        groupOwnerId: groupOwnerIdentity?.id || (isSpectator ? participantIds[0] : "self"),
+        groupOwnerId: groupOwnerIdentity?.id || (isSpectator ? canonicalParticipantIds[0] : "self"),
         ...(isSpectator ? { isSpectator: true } : {}),
         ...(canonicalUserIdentityIds.length > 0 ? { userIdentityIds: canonicalUserIdentityIds, activeUserIdentityId: canonicalUserIdentityIds[0] } : { userIdentityIds: [] }),
     };

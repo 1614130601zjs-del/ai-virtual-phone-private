@@ -80,9 +80,14 @@ export function getGroupRole(session: ChatSession, key: string): GroupRole {
 /** Group permissions are keyed by exact member identity; legacy keys remain readable. */
 export function isGroupMemberKey(session: ChatSession, key: string): boolean {
     const members = getGroupMemberIdentities(session);
+    if (Array.isArray(session.groupMembers)) {
+        // Canonical rosters are authoritative, even when empty; accept only exact IDs or
+        // a legacy alias that resolves to a member still present in that roster.
+        return members.some(member => member.id === key || getLegacyMemberKey(session, member) === key);
+    }
     if (members.some(member => member.id === key)) return true;
     // "self" is only a valid legacy key when the group has no explicit User identities.
-    if (key === GROUP_SELF_KEY) return !session.isSpectator && !session.groupMembers?.length && !session.userIdentityIds?.length;
+    if (key === GROUP_SELF_KEY) return !session.isSpectator && !session.userIdentityIds?.length;
     return (session.participantIds || []).includes(key);
 }
 
@@ -401,11 +406,6 @@ export function buildGroupAdminBracketText(
 
 // ── Action application ─────────────────────────────────
 
-/**
- * Apply a permitted admin action to the persisted session.
- * Does NOT check permission — call canGroupAdminAct first.
- * Returns the updated fields (also merged into the passed session object).
- */
 /** Build synchronized legacy projections from the canonical exact-identity roster. */
 export function buildGroupMemberRosterUpdates(
     members: GroupMemberIdentity[],
@@ -420,6 +420,11 @@ export function buildGroupMemberRosterUpdates(
     };
 }
 
+/**
+ * Apply a permitted admin action to the persisted session.
+ * Does NOT check permission — call canGroupAdminAct first.
+ * Returns the updated fields (also merged into the passed session object).
+ */
 export function applyGroupAdminAction(
     session: ChatSession,
     action: GroupAdminAction,
@@ -618,7 +623,7 @@ export function buildGroupRosterMacro(
         .filter(key => key !== ownerKey && isGroupMemberKey(session, key));
     const hasUserIdentities = identityMembers.some(member => member.type === "user");
     const allKeys: string[] = [
-        ...(!session.isSpectator && !hasUserIdentities ? [GROUP_SELF_KEY] : []),
+        ...(!Array.isArray(session.groupMembers) && !session.isSpectator && !hasUserIdentities ? [GROUP_SELF_KEY] : []),
         ...identityMembers.map(member => member.id),
         ...(identityMembers.length ? [] : memberNames.map(member => member.id)),
     ];
