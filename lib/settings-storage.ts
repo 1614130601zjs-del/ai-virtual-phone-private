@@ -1460,6 +1460,14 @@ export function resolveBinding(
         mcpModelId: global.mcpModelId,
         memorySummaryModelId: global.memorySummaryModelId,
         embeddingModelId: global.embeddingModelId,
+        mascotApiConfigId: global.mascotApiConfigId,
+        mascotModelId: global.mascotModelId,
+        reasoningTranslateApiConfigId: global.reasoningTranslateApiConfigId,
+        reasoningTranslateModelId: global.reasoningTranslateModelId,
+        qaApiConfigId: global.qaApiConfigId,
+        qaModelId: global.qaModelId,
+        mixologyApiConfigId: global.mixologyApiConfigId,
+        mixologyModelId: global.mixologyModelId,
         voiceConfigId: global.voiceConfigId,
         memorySummaryApiConfigId: global.memorySummaryApiConfigId,
         embeddingApiConfigId: global.embeddingApiConfigId,
@@ -1504,6 +1512,14 @@ export function resolveBinding(
         if (slot.mcpModelId) resolved.mcpModelId = slot.mcpModelId;
         if (slot.memorySummaryModelId) resolved.memorySummaryModelId = slot.memorySummaryModelId;
         if (slot.embeddingModelId) resolved.embeddingModelId = slot.embeddingModelId;
+        if (slot.mascotApiConfigId) resolved.mascotApiConfigId = slot.mascotApiConfigId;
+        if (slot.mascotModelId) resolved.mascotModelId = slot.mascotModelId;
+        if (slot.reasoningTranslateApiConfigId) resolved.reasoningTranslateApiConfigId = slot.reasoningTranslateApiConfigId;
+        if (slot.reasoningTranslateModelId) resolved.reasoningTranslateModelId = slot.reasoningTranslateModelId;
+        if (slot.qaApiConfigId) resolved.qaApiConfigId = slot.qaApiConfigId;
+        if (slot.qaModelId) resolved.qaModelId = slot.qaModelId;
+        if (slot.mixologyApiConfigId) resolved.mixologyApiConfigId = slot.mixologyApiConfigId;
+        if (slot.mixologyModelId) resolved.mixologyModelId = slot.mixologyModelId;
         if (slot.voiceConfigId) resolved.voiceConfigId = slot.voiceConfigId;
         if (slot.memorySummaryApiConfigId) resolved.memorySummaryApiConfigId = slot.memorySummaryApiConfigId;
         if (slot.embeddingApiConfigId) resolved.embeddingApiConfigId = slot.embeddingApiConfigId;
