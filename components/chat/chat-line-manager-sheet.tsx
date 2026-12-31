@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw } from "lucide-react";
 import {
     type ChatSession,
@@ -10,7 +10,7 @@ import {
     importChatLine,
     renameChatLineSession,
 } from "@/lib/chat-storage";
-import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";\nimport { saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";\nimport { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
+import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";\nimport { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";\nimport { createWorldBook, loadBindingConfig, loadWorldBooks, resolveBinding, saveWorldBooks } from "@/lib/settings-storage";\nimport { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
 import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
 
 type Props = {
@@ -23,9 +23,22 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [newName, setNewName] = useState("");
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [renameValue, setRenameValue] = useState("");
-    const [importMode, setImportMode] = useState<"append" | "replace">("append");
+    const [importMode, setImportMode] = useState<"append" | "replace">("append");\n    const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);\n    const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
     const fileRef = useRef<HTMLInputElement>(null);\n    const avatarFileRef = useRef<HTMLInputElement>(null);\n    const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
     const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
+
+    useEffect(() => {
+        let cancelled = false;
+        void Promise.all(lines.map(async item => {
+            const ref = item.avatarOverrides?.[item.contactId];
+            if (!ref) return [item.id, ""] as const;
+            const url = /^(data:|https?:|blob:)/i.test(ref) ? ref : await getChatImageFromIndexedDB(ref);
+            return [item.id, url || ""] as const;
+        })).then(entries => {
+            if (!cancelled) setAvatarPreviews(Object.fromEntries(entries.filter(([, url]) => Boolean(url))));
+        });
+        return () => { cancelled = true; };
+    }, [lines]);
 
     const refresh = () => setRevision(value => value + 1);
     const switchTo = (sessionId: string) => {
@@ -35,7 +48,24 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
 
     const createLine = () => {
         try {
-            const created = createChatLineSession(session.contactId, newName);
+            let lineWorldBookId: string | undefined;
+            if (dedicatedWorldBook) {
+                const books = loadWorldBooks();
+                const binding = resolveBinding(loadBindingConfig(), session.contactId, "chat");
+                const source = (binding.worldBookIds || []).map(id => books.find(book => book.id === id)).find(Boolean);
+                const base = createWorldBook(source ? `${source.name} · ${newName.trim()}` : `${newName.trim()} · 专属世界书`);
+                const cloned = source ? {
+                    ...base,
+                    description: source.description,
+                    entries: source.entries.map((entry, index) => ({
+                        ...entry,
+                        uid: `line_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`,
+                    })),
+                } : base;
+                saveWorldBooks([...books, cloned]);
+                lineWorldBookId = cloned.id;
+            }
+            const created = createChatLineSession(session.contactId, newName, { lineWorldBookId });
             setNewName("");
             refresh();
             switchTo(created.id);
@@ -160,10 +190,8 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             </button>
                             <div className="flex items-center gap-1">
                                 <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--c-input)] shrink-0 border border-[var(--c-border)]">
-                                    {item.id === session.id && avatarUrls[item.contactId] ? (
-                                        <img src={avatarUrls[item.contactId]} alt="" className="w-full h-full object-cover" />
-                                    ) : item.avatarOverrides?.[item.contactId] ? (
-                                        <span className="w-full h-full flex items-center justify-center text-[10px]">已设置</span>
+                                    {avatarPreviews[item.id] || (item.id === session.id ? avatarUrls[item.contactId] : "") ? (
+                                        <img src={avatarPreviews[item.id] || avatarUrls[item.contactId]} alt="" className="w-full h-full object-cover" />
                                     ) : (
                                         <span className="w-full h-full flex items-center justify-center text-xs text-[var(--c-icon)]">原图</span>
                                     )}
@@ -196,6 +224,10 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                         <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：骨科、前任" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
                         <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
                     </div>
+                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]">
+                        <input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" />
+                        <span>为这条支线复制一份专属世界书（从角色当前绑定的第一本世界书复制；关闭则沿用角色原世界书）</span>
+                    </label>
                 </div>
 
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
