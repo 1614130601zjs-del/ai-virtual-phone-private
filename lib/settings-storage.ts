@@ -1306,10 +1306,8 @@ export function saveBindingConfig(config: BindingConfig, notify: boolean = true)
 }
 
 /**
- * 全局默认绑定「所见即所得」：API 配置 / 预设 / 用户身份三项不再有"未设置"态。
- * 未设置（或指向已删除对象）时，把实际兜底值写进存储——API=第一个配置、
- * 预设=内置预设、身份=列表第一条——让绑定界面显示的就是实际生效的，
- * 消灭"没绑却悄悄用了第一个"的静默兜底（多身份用户曾因此身份错乱进记忆）。
+ * 仅对预设与用户身份补齐可见的默认值；API 接入库不再自动选取任何渠道。
+ * 线上、线下、MCP 和辅助用途必须由用户明确绑定完整的 API + 模型组合。
  * 列表为空的项保持缺省。应用启动和绑定界面加载时各跑一次即可，不在热路径调用。
  */
 export function ensureGlobalBindingDefaults(): void {
@@ -1557,7 +1555,7 @@ export function resolveBinding(
 
 /**
  * Resolve auxiliary API config for system features.
- * Falls back to global default apiConfigId if not explicitly set.
+ * Requires an explicit API + model pair in the resolved purpose slot; no legacy fallback.
  */
 export function resolveAuxiliaryApiConfig(
     field: "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId" | "mixologyApiConfigId",
