@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useContext } from "react";
 import { Plus, User, Trash2, FileEdit, AlertCircle, Camera, Link, X, Check, Copy, Folder, FolderPlus, FolderInput, Pencil, ChevronRight, Pin } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
 import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
+import { getGroupMemberIdentities, getGroupOwnerIdentity, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
 import { buildPinnedEntries, buildRootEntries, groupItemsByFolder } from "@/lib/item-folders";
 import { createUserIdentityFolder, loadUserIdentityFolders, saveUserIdentityFolders, type UserIdentityFolder } from "@/lib/user-identity-folders";
 import { Input } from "@/components/ui/form";
@@ -204,6 +205,57 @@ export function UserIdentitySettings() {
 
     const removeIdentity = (id: string) => {
         const next = identities.filter(i => i.id !== id);
+        const memberKey = `user:${id}`;
+        const sessions = loadChatSessions();
+        const updatedSessions = sessions.map(session => {
+            if (!session.isGroup) return session;
+            const members = getGroupMemberIdentities(session);
+            const removedMember = members.find(member => member.type === "user" && member.userIdentityId === id);
+            if (!removedMember && !(session.userIdentityIds || []).includes(id)) return session;
+
+            const wasPrimary = session.userIdentityIds?.[0] === id;
+            const remainingUserIds = (session.userIdentityIds || []).filter(identityId => identityId !== id);
+            const remainingMembers = members.filter(member => member.id !== memberKey);
+            const inferredOwner = getGroupOwnerIdentity(session);
+            const explicitOwnerId = session.groupOwnerIdentity?.id
+                || (session.groupOwnerId === "self"
+                    ? members.find(member => member.type === "user" && member.userIdentityId === session.userIdentityIds?.[0])?.id
+                    : members.find(member => member.id === session.groupOwnerId)?.id
+                        || (members.find(member => member.type === "character" && member.characterId === session.groupOwnerId)?.id))
+                || inferredOwner?.id;
+            const ownerRemoved = explicitOwnerId === memberKey
+                || session.groupOwnerIdentity?.userIdentityId === id
+                || session.groupOwnerId === memberKey
+                || (wasPrimary && session.groupOwnerId === "self");
+            const nextOwner = ownerRemoved
+                ? remainingMembers.find(member => member.type === "user") || remainingMembers.find(member => member.type === "character")
+                : undefined;
+            const groupMutes = { ...(session.groupMutes || {}) };
+            delete groupMutes[memberKey];
+            if (wasPrimary) delete groupMutes.self;
+            const groupAdminIds = (session.groupAdminIds || []).filter(key => key !== memberKey && !(wasPrimary && key === "self"));
+            const userIdentityNicknames = { ...(session.userIdentityNicknames || {}) };
+            delete userIdentityNicknames[id];
+
+            return {
+                ...session,
+                userIdentityIds: remainingUserIds,
+                activeUserIdentityId: session.activeUserIdentityId === id
+                    ? remainingUserIds[0]
+                    : session.activeUserIdentityId,
+                groupMembers: remainingMembers,
+                groupAdminIds,
+                groupMutes,
+                userIdentityNicknames,
+                ...(ownerRemoved ? {
+                    groupOwnerIdentity: nextOwner,
+                    groupOwnerId: nextOwner?.id,
+                } : {}),
+            };
+        });
+        if (updatedSessions.some((session, index) => session !== sessions[index])) {
+            saveChatSessions(updatedSessions);
+        }
         setIdentities(next);
         if (editingId === id) {
             setEditingId(null);
