@@ -570,7 +570,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                         <option value={-1}>不使用开场白</option>
                                         {(addResult.greetings || []).map((greeting, index) => (
                                             <option key={index} value={index}>
-                                                {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}
+                                                {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\s+/g, " ").slice(0, 48)}
                                             </option>
                                         ))}
                                     </select>
