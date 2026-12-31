@@ -201,6 +201,7 @@ export function parseCharacterFromJson(
         sillyTavernRegexScripts: sillyTavernCard.regexScripts.length ? sillyTavernCard.regexScripts : undefined,
         avatar: validAvatar(obj.avatar),
         personality: sillyTavernCard.personality || undefined,
+        greetings: [sillyTavernCard.firstMessage, ...sillyTavernCard.alternateGreetings].filter((item) => item.trim().length > 0),
         tags: sillyTavernCard.tags,
       };
     }
