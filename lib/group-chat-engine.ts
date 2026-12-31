@@ -330,7 +330,7 @@ async function buildGroupChatPromptMessages(
     const memberDescriptors: Extract<GroupMemberIdentity, { type: "character" }>[] = storedGroupMembers.length
         ? storedGroupMembers
         : participantIds.map((characterId, index) => ({
-            id: `character:${characterId}:${participantLineSessionIds[index] || "main"}`,
+            id: `character:${characterId}:main`,
             type: "character" as const,
             characterId,
             ...(participantLineSessionIds[index] ? { lineSessionId: participantLineSessionIds[index]! } : {}),
