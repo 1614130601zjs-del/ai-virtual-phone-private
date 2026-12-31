@@ -7393,8 +7393,19 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             ) : (
                                                 <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0" {...pendantHostProps(personDecor.pendant)}>
                                                     {(() => {
+                                                        const senderIdentityCharacterId = msg.senderGroupMemberIdentityId?.startsWith("character:")
+                                                            ? msg.senderGroupMemberIdentityId.split(":")[1]
+                                                            : undefined;
                                                         const senderBaseCharacter = session.isGroup && msg.senderCharacterId
-                                                            ? groupCharMap.get(msg.senderCharacterId) || loadCharacters().find(item => item.id === msg.senderCharacterId) || character
+                                                            ? (() => {
+                                                                const currentMemberCharacter = groupCharMap.get(msg.senderCharacterId);
+                                                                if (currentMemberCharacter) return currentMemberCharacter;
+                                                                // 成员被踢/退出后，群名单已没有支线映射；历史气泡仍按消息保存的精确成员 ID 找回基础角色档案。
+                                                                const base = loadCharacters().find(item => item.id === (senderIdentityCharacterId || msg.senderCharacterId)) || character;
+                                                                return base && base.id !== msg.senderCharacterId
+                                                                    ? { ...base, id: msg.senderCharacterId }
+                                                                    : base;
+                                                            })()
                                                             : character;
                                                         const savedCharacterAccount = msg.senderCharacterAccountId
                                                             ? senderBaseCharacter?.alternateAccounts?.find(account => account.id === msg.senderCharacterAccountId)
