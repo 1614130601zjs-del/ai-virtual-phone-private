@@ -1,5 +1,6 @@
 name: Deploy Float Preview
 # Keep the Preview Worker refreshed on every main-branch update.
+# Subaccount profile entry deployment trigger: 2026-12-31.
 
 on:
   workflow_dispatch:
