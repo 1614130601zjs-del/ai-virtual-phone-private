@@ -416,7 +416,7 @@ export function applyGroupAdminAction(
     const updates: Partial<ChatSession> = {};
     const currentMembers = getGroupMemberIdentities(session);
     const exactMembers = session.groupMembers?.length ? [...session.groupMembers] : null;
-    const targetMember = currentMembers.find(member => member.id === targetKey);
+    const targetMember = currentMembers.find(member => member.id === targetKey || getLegacyMemberKey(session, member) === targetKey);
     switch (action) {
         case "transfer_owner": {
             updates.groupOwnerId = targetKey;
@@ -452,8 +452,10 @@ export function applyGroupAdminAction(
             break;
         }
         case "kick": {
-            if (exactMembers && targetMember) {
-                const remaining = exactMembers.filter(member => member.id !== targetKey);
+            if (targetMember) {
+                // 无论旧群是否已有 groupMembers，都在首次成员变更时统一迁移到精确身份列表。
+                // 以成员身份 ID 过滤，避免同一角色的不同账号/支线被 participantIds 的位置误删。
+                const remaining = currentMembers.filter(member => member.id !== targetMember.id);
                 updates.groupMembers = remaining;
                 const characterMembers = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
                 updates.participantIds = characterMembers.map(member => member.characterId);
@@ -463,18 +465,8 @@ export function applyGroupAdminAction(
                 if (session.activeUserIdentityId && !remainingUserIds.includes(session.activeUserIdentityId)) {
                     updates.activeUserIdentityId = remainingUserIds[0];
                 }
-            } else if (targetMember?.type === "character") {
-                const characterMembers = currentMembers.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
-                const targetIndex = characterMembers.findIndex(member => member.id === targetKey);
-                if (targetIndex >= 0) {
-                    updates.participantIds = (session.participantIds || []).filter((_, index) => index !== targetIndex);
-                    updates.participantLineSessionIds = (session.participantLineSessionIds || []).filter((_, index) => index !== targetIndex);
-                }
-            } else if (targetMember?.type === "user") {
-                const remainingUserIds = (session.userIdentityIds || []).filter(id => id !== targetMember.userIdentityId);
-                updates.userIdentityIds = remainingUserIds;
-                if (session.activeUserIdentityId === targetMember.userIdentityId) updates.activeUserIdentityId = remainingUserIds[0];
             } else if (targetKey !== GROUP_SELF_KEY) {
+                // 极早期数据没有可恢复的身份对象时，保留旧字段的最小兼容删除行为。
                 updates.participantIds = (session.participantIds || []).filter(id => id !== targetKey);
             }
             if (targetMember?.type === "user" && targetMember.userIdentityId === session.userIdentityIds?.[0]) {
@@ -498,10 +490,11 @@ export function applyGroupAdminAction(
                 updates.userIdentityNicknames = Object.keys(nicknames).length > 0 ? nicknames : undefined;
             }
             const legacyTargetKey = getLegacyMemberKey(session, targetMember);
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== legacyTargetKey);
-            if (session.groupMutes?.[targetKey] || (legacyTargetKey && session.groupMutes?.[legacyTargetKey])) {
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== targetMember?.id && id !== legacyTargetKey);
+            if (session.groupMutes?.[targetKey] || (targetMember && session.groupMutes?.[targetMember.id]) || (legacyTargetKey && session.groupMutes?.[legacyTargetKey])) {
                 const mutes = { ...session.groupMutes };
                 delete mutes[targetKey];
+                if (targetMember) delete mutes[targetMember.id];
                 if (legacyTargetKey) delete mutes[legacyTargetKey];
                 updates.groupMutes = mutes;
             }
