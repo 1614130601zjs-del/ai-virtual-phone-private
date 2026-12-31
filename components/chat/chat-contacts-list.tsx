@@ -42,6 +42,8 @@ type ChatContactsListProps = {
 export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, pendingAddContactId, onPendingAddContactConsumed, onPendingAddContactBack }: ChatContactsListProps) {
     const [contacts, setContacts] = useState<(ChatContact & { char?: Character })[]>([]);
     const [userScope, setUserScope] = useState<"current" | "all">("current");
+    const [identity, setIdentity] = useState(() => resolveUserIdentity());
+    const [identities, setIdentities] = useState(() => loadUserIdentities());
     const [contactFilter, setContactFilter] = useState("");
     const [latestPost, setLatestPost] = useState<Record<string, string>>({});
     const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
@@ -58,8 +60,6 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const mascotSettings = useSyncExternalStore(subscribeMascotSettings, getMascotSettingsSnapshot, getMascotSettingsSnapshot);
     const [mascotAvatarUrl, setMascotAvatarUrl] = useState(mascotSettings.avatarImage || DEFAULT_MASCOT_AVATAR);
 
-    const identity = useMemo(() => resolveUserIdentity(), []);
-    const identities = useMemo(() => loadUserIdentities(), []);
     const chars = useMemo(() => loadCharacters(), []);
     const deferredContactFilter = useDeferredValue(contactFilter);
     const bodyRef = useRef<HTMLDivElement>(null);
@@ -125,8 +125,11 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     useEffect(() => {
         refresh();
         const handler = () => refresh();
+        const identityHandler = () => { setIdentity(resolveUserIdentity()); setIdentities(loadUserIdentities()); refresh(); };
         window.addEventListener("friend-requests-updated", handler);
-        return () => window.removeEventListener("friend-requests-updated", handler);
+        window.addEventListener("user-identity-updated", identityHandler);
+        window.addEventListener("settings-bindings-updated", identityHandler);
+        return () => { window.removeEventListener("friend-requests-updated", handler); window.removeEventListener("user-identity-updated", identityHandler); window.removeEventListener("settings-bindings-updated", identityHandler); };
     }, [refresh]);
 
     /** Group contacts by pinyin initial */
@@ -234,7 +237,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                 <div className="mb-3 mt-3">
                     <div
                         className="minimal-list-item"
-                        onClick={() => pendingRequests.length > 0 && setShowRequestList(true)}
+                        onClick={() => setShowRequestList(true)}
                     >
                         <div className="w-[48px] h-[48px] rounded-full bg-[var(--c-action-blue,#246bfd)] flex items-center justify-center shrink-0">
                             <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -380,12 +383,10 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                 })}
                             </div>
                         )}
-                        <button
-                            onClick={() => setShowRequestList(false)}
-                            className="ui-btn ui-btn-ghost w-full"
-                        >
-                            关闭
-                        </button>
+                        <div className="flex gap-2">
+                            <button type="button" onClick={() => { setShowRequestList(false); addFromCardRef.current = false; setIsAddFriendOpen(true); setAddQuery(""); setAddResult(undefined); setIsSendingAdd(false); setGreetingText(identity?.name ? "我是" + identity.name : "你好"); }} className="ui-btn ui-btn-success flex-1">添加朋友</button>
+                            <button type="button" onClick={() => setShowRequestList(false)} className="ui-btn ui-btn-ghost flex-1">关闭</button>
+                        </div>
                     </div>
                 </div>
             )}
