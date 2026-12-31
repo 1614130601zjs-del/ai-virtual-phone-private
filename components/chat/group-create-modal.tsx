@@ -70,10 +70,25 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
     const pickedAny = charCount + selectedIdentities.length > 0;
 
     const toggleMember = (key: string) => {
+        const choice = choices.find(item => item.key === key);
+        if (!choice) return;
         setSelectedMemberKeys(prev => {
             const next = new Set(prev);
-            if (next.has(key)) next.delete(key);
-            else next.add(key);
+            if (next.has(key)) {
+                next.delete(key);
+            } else {
+                // 支线只决定该角色身份使用哪份聊天上下文，不是另一位独立成员；
+                // 同一角色账号在一个群里只能选择一条支线，避免生成重复的成员身份 ID。
+                for (const selectedKey of next) {
+                    const selected = choices.find(item => item.key === selectedKey);
+                    if (selected
+                        && selected.characterId === choice.characterId
+                        && selected.characterAccountId === choice.characterAccountId) {
+                        next.delete(selectedKey);
+                    }
+                }
+                next.add(key);
+            }
             return next;
         });
     };
