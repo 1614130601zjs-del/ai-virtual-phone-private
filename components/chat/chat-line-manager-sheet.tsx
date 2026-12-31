@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw } from "lucide-react";
+import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw, Trash2 } from "lucide-react";
 import {
     type ChatSession,
     createChatLineSession,
@@ -118,6 +118,19 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         }
     };
 
+    const deleteLine = (item: ChatSession) => {
+        if (item.isDefaultLine) return;
+        if (!window.confirm(`确定删除「${item.lineName || "这条支线"}」及其独立聊天记录吗？${item.lineWorldBookId ? "它专属的世界书也会一并删除。" : ""}`)) return;
+        deleteChatSession(item.id);
+        const remaining = getChatLineSessions(session.contactId);
+        refresh();
+        if (item.id === session.id) {
+            const fallback = remaining.find(line => line.isDefaultLine) || remaining[0];
+            if (fallback) switchTo(fallback.id);
+            else onClose();
+        }
+    };
+
     const exportLine = (item: ChatSession) => {
         try {
             const payload = { ...exportChatLine(item.id), offlineTurns: loadChatOfflineTurns(item.id) };
@@ -209,6 +222,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 <button type="button" className="ui-bare-btn" onClick={() => { setRenamingId(item.id); setRenameValue(item.lineName || "主线"); }} aria-label="重命名"><Pencil size={17} /></button>
                             )}
                             <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这条支线"><Download size={17} /></button>
+                            {!item.isDefaultLine && <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这条支线"><Trash2 size={17} /></button>}
                         </div>
                     ))}
                 </div>
