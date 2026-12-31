@@ -47,6 +47,9 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         } else {
             chatOverride[field] = value;
         }
+        if (field === "onlineApiConfigId") delete chatOverride.onlineModelId;
+        if (field === "offlineApiConfigId") delete chatOverride.offlineModelId;
+        if (field === "mcpApiConfigId") delete chatOverride.mcpModelId;
         const nextOverrides = { ...current.appOverrides };
         if (Object.keys(chatOverride).length === 0) delete nextOverrides.chat;
         else nextOverrides.chat = chatOverride;
