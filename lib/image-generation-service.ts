@@ -1045,12 +1045,20 @@ export function isImageGenerationNotConfiguredError(error: unknown): boolean {
 }
 
 /** 生图打开了、当前用的那套必填项也都填了（和 generateImageFromConfiguredApi 返回 null 的条件一致） */
+function getActiveImageApiConnection(settings: ImageGenerationSettings) {
+  const provider = settings.provider === "novelai" ? "novelai" : "openai";
+  return settings.imageApiConnections?.find(item =>
+    item.id === settings.activeImageApiConnectionId && item.provider === provider
+  ) || settings.imageApiConnections?.find(item => item.provider === provider);
+}
+
 export function isImageGenerationConfigured(settings: ImageGenerationSettings = loadImageGenerationSettings()): boolean {
   if (!settings.enabled) return false;
-  if (settings.provider === "novelai") return Boolean(settings.novelai?.apiKey?.trim());
+  const connection = getActiveImageApiConnection(settings);
+  if (settings.provider === "novelai") return Boolean((connection?.apiKey || settings.novelai?.apiKey)?.trim());
   const preset = settings.openaiPresets?.find(item => item.id === settings.activeOpenAiPresetId) || settings.openaiPresets?.[0];
   const active = preset ? { ...settings, ...preset } : settings;
-  return Boolean(active.apiKey.trim() && active.baseUrl.trim() && active.model.trim());
+  return Boolean((connection?.apiKey || active.apiKey).trim() && (connection?.baseUrl || active.baseUrl).trim() && active.model.trim());
 }
 
 export async function generateImageFromConfiguredApi(params: {
@@ -1066,12 +1074,18 @@ export async function generateImageFromConfiguredApi(params: {
   const description = params.description.trim();
   if (!description) return null;
 
+  const activeImageConnection = getActiveImageApiConnection(settings);
+
   // NovelAI 模式
   if (settings.provider === "novelai") {
-    const naiApiKey = settings.novelai?.apiKey?.trim();
+    const naiApiKey = (activeImageConnection?.apiKey || settings.novelai?.apiKey)?.trim();
     if (!naiApiKey) return null;
 
-    const nai = settings.novelai;
+    const nai = {
+      ...settings.novelai,
+      apiKey: naiApiKey,
+      baseUrl: activeImageConnection?.baseUrl || settings.novelai?.baseUrl,
+    };
     const presets = nai?.presets && nai.presets.length > 0 ? nai.presets : [DEFAULT_NOVELAI_PRESET];
     const fallbackPreset = presets.find(p => p.id === nai?.activePresetId) || presets[0];
     const stylePresets = nai?.stylePresets || [];
@@ -1161,7 +1175,14 @@ export async function generateImageFromConfiguredApi(params: {
   // OpenAI 兼容模式：使用当前激活预设（旧配置由存储层迁移后仍保持兼容）
   const openaiPreset = settings.openaiPresets?.find(preset => preset.id === settings.activeOpenAiPresetId)
     || settings.openaiPresets?.[0];
-  const openaiSettings = openaiPreset ? { ...settings, ...openaiPreset } : settings;
+  const openaiSettings = {
+    ...(openaiPreset ? { ...settings, ...openaiPreset } : settings),
+    ...(activeImageConnection ? {
+      apiKey: activeImageConnection.apiKey,
+      baseUrl: activeImageConnection.baseUrl,
+      requestMode: activeImageConnection.requestMode,
+    } : {}),
+  };
   if (!openaiSettings.apiKey.trim() || !openaiSettings.baseUrl.trim() || !openaiSettings.model.trim()) return null;
 
   const reference = params.characterId ? settings.characterReferences[params.characterId] : undefined;
