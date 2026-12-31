@@ -3,7 +3,8 @@
 // action application and the {{groupRoster}} prompt macro.
 // Current groups use GroupMemberIdentity.id; legacy groups still accept "self" / characterId keys.
 
-import { ChatSession, GroupMemberIdentity, getGroupMemberIdentities, getGroupOwnerIdentity, loadChatSessions, saveChatSessions } from "./chat-storage";
+import { ChatSession, GroupMemberIdentity, getGroupMemberIdentities, getGroupOwnerIdentity, loadChatContacts, loadChatSessions, saveChatSessions } from "./chat-storage";
+import { loadCharacterContacts } from "./character-contact-storage";
 import { loadCharacters } from "./character-storage";
 import { getGroupUserIdentities } from "./group-user-identities";
 
@@ -177,16 +178,29 @@ export function canGroupAdminAct(
             return true;
         }
         case "invite": {
-            // Target must be an existing character not already in the group
+            const alreadyMember = members.some(member => member.id === targetKey);
+            if (alreadyMember) return false;
+            if (actorMember?.type === "user") {
+                if (!targetKey.startsWith("character:")) return false;
+                const parts = targetKey.split(":");
+                const characterId = parts[1];
+                const characterAccountId = parts[2] && parts[2] !== "main" ? parts[2] : undefined;
+                return loadChatContacts().some(contact =>
+                    contact.characterId === characterId
+                    && (contact.characterAccountId || undefined) === characterAccountId
+                    && (!contact.userIdentityId || contact.userIdentityId === actorMember.userIdentityId)
+                );
+            }
+            if (actorMember?.type === "character") {
+                if (!targetKey.startsWith("user:")) return false;
+                const targetUserIdentityId = targetKey.slice("user:".length);
+                return loadCharacterContacts(actorMember.characterId, actorMember.characterAccountId)
+                    .some(contact => contact.userIdentityId === targetUserIdentityId);
+            }
+            // Legacy groups retain the old character-only invite behavior.
             if (targetKey === GROUP_SELF_KEY || targetKey.startsWith("user:")) return false;
             const targetCharacterId = targetKey.startsWith("character:") ? targetKey.split(":")[1] : targetKey;
-            if (session.groupMembers?.length) {
-                // 同一角色的主号、小号是不同成员；只阻止重复邀请同一个身份。
-                if (session.groupMembers.some(member => member.id === targetKey)) return false;
-            } else if ((session.participantIds || []).includes(targetCharacterId)) {
-                return false;
-            }
-            return true;
+            return !(session.participantIds || []).includes(targetCharacterId);
         }
         default:
             return false;
@@ -386,13 +400,21 @@ export function applyGroupAdminAction(
         }
         case "invite": {
             if (exactMembers) {
-                const targetParts = targetKey.split(":");
-                const characterId = targetKey.startsWith("character:") ? targetParts[1] : targetKey;
-                const characterAccountId = targetKey.startsWith("character:") && targetParts[2] && targetParts[2] !== "main" ? targetParts[2] : undefined;
-                if (!exactMembers.some(member => member.id === targetKey)) {
-                    updates.groupMembers = [...exactMembers, { id: targetKey, type: "character", characterId, ...(characterAccountId ? { characterAccountId } : {}) }];
-                    updates.participantIds = [...(session.participantIds || []), characterId];
-                    updates.participantLineSessionIds = [...(session.participantLineSessionIds || []), null];
+                if (targetKey.startsWith("user:")) {
+                    const userIdentityId = targetKey.slice("user:".length);
+                    if (!exactMembers.some(member => member.id === targetKey)) {
+                        updates.groupMembers = [...exactMembers, { id: targetKey, type: "user", userIdentityId }];
+                        updates.userIdentityIds = [...(session.userIdentityIds || []), userIdentityId];
+                    }
+                } else {
+                    const targetParts = targetKey.split(":");
+                    const characterId = targetKey.startsWith("character:") ? targetParts[1] : targetKey;
+                    const characterAccountId = targetKey.startsWith("character:") && targetParts[2] && targetParts[2] !== "main" ? targetParts[2] : undefined;
+                    if (!exactMembers.some(member => member.id === targetKey)) {
+                        updates.groupMembers = [...exactMembers, { id: targetKey, type: "character", characterId, ...(characterAccountId ? { characterAccountId } : {}) }];
+                        updates.participantIds = [...(session.participantIds || []), characterId];
+                        updates.participantLineSessionIds = [...(session.participantLineSessionIds || []), null];
+                    }
                 }
             } else {
                 const ids = session.participantIds || [];
