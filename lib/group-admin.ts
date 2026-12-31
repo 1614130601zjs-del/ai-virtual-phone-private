@@ -3,7 +3,7 @@
 // action application and the {{groupRoster}} prompt macro.
 // Member keys: "self" = the user, otherwise characterId.
 
-import { ChatSession, loadChatSessions, saveChatSessions } from "./chat-storage";
+import { ChatSession, GroupMemberIdentity, getGroupMemberIdentities, getGroupOwnerIdentity, loadChatSessions, saveChatSessions } from "./chat-storage";
 import { loadCharacters } from "./character-storage";
 import { getGroupUserIdentities } from "./group-user-identities";
 
@@ -23,23 +23,59 @@ export type GroupRole = "owner" | "admin" | "member";
 // ── Roles ──────────────────────────────────────────────
 
 export function getGroupOwnerKey(session: ChatSession): string {
-    if (session.groupOwnerId) return session.groupOwnerId;
-    // Legacy groups (created before roles existed): the user is the owner.
-    // Spectator groups without an explicit owner: first member owns the group.
-    if (session.isSpectator) return session.participantIds?.[0] || GROUP_SELF_KEY;
-    return GROUP_SELF_KEY;
+    const owner = getGroupOwnerIdentity(session);
+    if (owner) return owner.id;
+    if (session.groupOwnerId) {
+        const members = getGroupMemberIdentities(session);
+        const exact = members.find(member => member.id === session.groupOwnerId);
+        if (exact) return exact.id;
+        if (session.groupOwnerId === GROUP_SELF_KEY) {
+            const user = members.find(member => member.type === "user");
+            return user?.id || GROUP_SELF_KEY;
+        }
+        const character = members.find(member => member.type === "character" && member.characterId === session.groupOwnerId);
+        return character?.id || session.groupOwnerId;
+    }
+    const members = getGroupMemberIdentities(session);
+    if (session.isSpectator) return members.find(member => member.type === "character")?.id || session.participantIds?.[0] || GROUP_SELF_KEY;
+    return members.find(member => member.type === "user")?.id || GROUP_SELF_KEY;
 }
 
 export function getGroupRole(session: ChatSession, key: string): GroupRole {
     if (getGroupOwnerKey(session) === key) return "owner";
     if ((session.groupAdminIds || []).includes(key)) return "admin";
+    // Backward compatibility: old role keys were base character IDs or "self".
+    const members = getGroupMemberIdentities(session);
+    const legacyMatch = key === GROUP_SELF_KEY
+        ? members.find(member => member.type === "user")
+        : members.find(member => member.type === "character" && member.characterId === key);
+    if (legacyMatch && legacyMatch.id !== key) {
+        if (getGroupOwnerKey(session) === legacyMatch.id) return "owner";
+        if ((session.groupAdminIds || []).includes(legacyMatch.id)) return "admin";
+    }
     return "member";
 }
 
-/** Is this key currently part of the group? ("self" counts unless spectator) */
+/** Group permissions are keyed by exact member identity; legacy keys remain readable. */
 export function isGroupMemberKey(session: ChatSession, key: string): boolean {
+    const members = getGroupMemberIdentities(session);
+    if (session.groupMembers?.length) return members.some(member => member.id === key);
     if (key === GROUP_SELF_KEY) return !session.isSpectator;
     return (session.participantIds || []).includes(key);
+}
+
+/** Resolve a concrete member identity for a character message. */
+export function getCharacterGroupMemberKey(
+    session: ChatSession,
+    characterId: string,
+    characterAccountId?: string,
+): string | null {
+    const members = getGroupMemberIdentities(session);
+    const found = members.find((member): member is Extract<GroupMemberIdentity, { type: "character" }> =>
+        member.type === "character" && (characterAccountId
+            ? member.characterAccountId === characterAccountId && member.characterId === characterId
+            : member.characterId === characterId || member.lineSessionId === characterId));
+    return found?.id || (members.length ? null : characterId);
 }
 
 // ── Mute state ─────────────────────────────────────────
