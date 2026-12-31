@@ -68,6 +68,9 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
     const chatOverride = bindings
         ? getCharacterBinding(bindings, characterId).appOverrides.chat
         : undefined;
+    const selectedImageProvider = imageSettings?.imageApiConnections?.find(
+        item => item.id === (chatOverride?.imageApiConfigId || resolved?.imageApiConfigId)
+    )?.provider;
 
     return (
         <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={onClose}>
@@ -173,8 +176,8 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <select className="ui-select w-full" value={chatOverride?.imagePresetId || INHERIT}
                             onChange={(event) => saveField("imagePresetId", event.target.value)}>
                             <option value={INHERIT}>继承通用（未单独指定）</option>
-                            {[...(imageSettings?.openaiPresets || []).map(item => ({ id: item.id, name: `OpenAI · ${item.name}` })),
-                              ...(imageSettings?.novelai?.stylePresets || []).map(item => ({ id: item.id, name: `NovelAI · ${item.name}` }))].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                            {[...((!selectedImageProvider || selectedImageProvider === "openai") ? (imageSettings?.openaiPresets || []).map(item => ({ id: item.id, name: `OpenAI · ${item.name}` })) : []),
+                              ...((!selectedImageProvider || selectedImageProvider === "novelai") ? (imageSettings?.novelai?.stylePresets || []).map(item => ({ id: item.id, name: `NovelAI · ${item.name}` })) : [])].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
