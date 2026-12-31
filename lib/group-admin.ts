@@ -198,7 +198,8 @@ export function canGroupAdminAct(
         case "invite": {
             const alreadyMember = members.some(member => member.id === targetKey);
             if (alreadyMember) return false;
-            const inviterMember = members.find(member => member.id === getGroupOwnerKey(session)) || actorMember;
+            // 邀请权限按实际执行者的身份联系人列表校验；不能借用群主的联系人权限。
+            const inviterMember = actorMember;
             if (inviterMember?.type === "user") {
                 if (!targetKey.startsWith("character:")) return false;
                 const parts = targetKey.split(":");
