@@ -241,6 +241,10 @@ export function UserIdentitySettings() {
             );
             const userIdentityNicknames = { ...(session.userIdentityNicknames || {}) };
             delete userIdentityNicknames[id];
+            const avatarOverrides = { ...(session.avatarOverrides || {}) };
+            delete avatarOverrides[`self:${id}`];
+            if (wasPrimary) delete avatarOverrides.self;
+            const hasAvatarOverrides = Object.keys(avatarOverrides).length > 0;
 
             return {
                 ...session,
@@ -252,6 +256,8 @@ export function UserIdentitySettings() {
                 groupAdminIds,
                 groupMutes,
                 userIdentityNicknames,
+                avatarOverrides: hasAvatarOverrides ? avatarOverrides : undefined,
+                ...(wasPrimary ? { userNickname: undefined } : {}),
                 ...(ownerRemoved ? {
                     groupOwnerIdentity: nextOwner,
                     groupOwnerId: nextOwner?.id,
