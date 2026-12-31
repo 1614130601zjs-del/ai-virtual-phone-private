@@ -223,10 +223,8 @@ export function UserIdentitySettings() {
                     : members.find(member => member.id === session.groupOwnerId)?.id
                         || (members.find(member => member.type === "character" && member.characterId === session.groupOwnerId)?.id))
                 || inferredOwner?.id;
-            const ownerRemoved = explicitOwnerId === memberKey
-                || (session.groupOwnerIdentity?.type === "user" && session.groupOwnerIdentity.userIdentityId === id)
-                || session.groupOwnerId === memberKey
-                || (wasPrimary && session.groupOwnerId === "self");
+            // 新版 groupOwnerIdentity 是权威值；只有旧群没有它时才回退解析 groupOwnerId / 默认群主。
+            const ownerRemoved = explicitOwnerId === memberKey;
             const nextOwner = ownerRemoved
                 ? remainingMembers.find(member => member.type === "user") || remainingMembers.find(member => member.type === "character")
                 : undefined;
