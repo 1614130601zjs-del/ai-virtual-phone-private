@@ -136,6 +136,7 @@ export function CharacterAccountSheet({ character, activeAccountId, onSelect, on
   };
 
   return (
+    <>
     <BottomSheet title={`${character.name} · 账号管理`} onClose={onClose}>
       <div style={{ display: "grid", gap: 14, padding: "2px 2px 22px" }}>
         <div style={{ display: "grid", gap: 5, padding: "2px 2px 4px" }}>
@@ -190,5 +191,7 @@ export function CharacterAccountSheet({ character, activeAccountId, onSelect, on
         </div>
       </div>
     </BottomSheet>
+    {cropFile && editingId ? <AvatarCropDialog title="裁剪角色小号头像" currentUrl={avatar || null} canReset={false} initialFile={cropFile} onSave={async blob => { setAvatar(await blobToDataUrl(blob)); setCropFile(null); }} onClose={() => setCropFile(null)} /> : null}
+    </>
   );
 }
