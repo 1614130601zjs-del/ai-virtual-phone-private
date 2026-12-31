@@ -1032,7 +1032,8 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                                                 if (isMulti) {
                                                     toggleMulti(option.id);
                                                 } else {
-                                                    updateGlobalSlot(field, option.id);
+                                                    if (isModelBindingField(field)) selectModelChoice(field, option.id);
+                                                    else updateGlobalSlot(field, option.id);
                                                     setActiveGlobalSheetField(null);
                                                 }
                                             }}
@@ -1178,7 +1179,8 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                                                 } else if (isIdentityMulti) {
                                                     toggleIdentity(option.id);
                                                 } else {
-                                                    handleUpdate(field, option.id);
+                                                    if (isModelBindingField(field)) selectModelChoice(field, option.id);
+                                                    else handleUpdate(field, option.id);
                                                     setActiveSlotSheetField(null);
                                                 }
                                             }}
