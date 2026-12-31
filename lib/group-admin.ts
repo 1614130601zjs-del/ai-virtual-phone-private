@@ -488,26 +488,33 @@ export function applyGroupAdminAction(
             break;
         }
         case "invite": {
-            if (exactMembers) {
+            // 新旧群统一升级为精确成员列表；旧群不能把 user:xxx 或 character:xxx:account
+            // 直接塞进 participantIds，否则角色加载会把身份键误当成角色档案 ID。
+            const members = exactMembers || currentMembers;
+            if (!members.some(member => member.id === targetKey)) {
+                let invited: GroupMemberIdentity;
                 if (targetKey.startsWith("user:")) {
                     const userIdentityId = targetKey.slice("user:".length);
-                    if (!exactMembers.some(member => member.id === targetKey)) {
-                        updates.groupMembers = [...exactMembers, { id: targetKey, type: "user", userIdentityId }];
-                        updates.userIdentityIds = [...(session.userIdentityIds || []), userIdentityId];
-                    }
+                    invited = { id: targetKey, type: "user", userIdentityId };
                 } else {
                     const targetParts = targetKey.split(":");
                     const characterId = targetKey.startsWith("character:") ? targetParts[1] : targetKey;
                     const characterAccountId = targetKey.startsWith("character:") && targetParts[2] && targetParts[2] !== "main" ? targetParts[2] : undefined;
-                    if (!exactMembers.some(member => member.id === targetKey)) {
-                        updates.groupMembers = [...exactMembers, { id: targetKey, type: "character", characterId, ...(characterAccountId ? { characterAccountId } : {}) }];
-                        updates.participantIds = [...(session.participantIds || []), characterId];
-                        updates.participantLineSessionIds = [...(session.participantLineSessionIds || []), null];
-                    }
+                    invited = {
+                        id: targetKey.startsWith("character:") ? targetKey : `character:${characterId}:${characterAccountId || "main"}`,
+                        type: "character",
+                        characterId,
+                        ...(characterAccountId ? { characterAccountId } : {}),
+                    };
                 }
-            } else {
-                const ids = session.participantIds || [];
-                if (!ids.includes(targetKey)) updates.participantIds = [...ids, targetKey];
+                const nextMembers = [...members, invited];
+                const characterMembers = nextMembers.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+                updates.groupMembers = nextMembers;
+                updates.participantIds = characterMembers.map(member => member.characterId);
+                updates.participantLineSessionIds = characterMembers.map(member => member.lineSessionId || null);
+                updates.userIdentityIds = nextMembers
+                    .filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user")
+                    .map(member => member.userIdentityId);
             }
             break;
         }
