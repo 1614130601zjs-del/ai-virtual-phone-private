@@ -405,6 +405,14 @@ export type BindingSlot = {
     mcpModelId?: string;
     memorySummaryModelId?: string;
     embeddingModelId?: string;
+    mascotApiConfigId?: string;
+    mascotModelId?: string;
+    reasoningTranslateApiConfigId?: string;
+    reasoningTranslateModelId?: string;
+    qaApiConfigId?: string;
+    qaModelId?: string;
+    mixologyApiConfigId?: string;
+    mixologyModelId?: string;
     /** Image-generation connection and style preset are selected independently. */
     imageApiConfigId?: string;
     imagePresetId?: string;
@@ -447,6 +455,13 @@ export type BindingConfig = {
     reasoningTranslateApiConfigId?: string;
     /** 独家特调 API：没单独选 API 的对局都用它；不填就跟全局默认（独家特调「设置」里改的也是这一格） */
     mixologyApiConfigId?: string;
+    /** Concrete models paired with legacy top-level auxiliary API bindings. */
+    memorySummaryModelId?: string;
+    embeddingModelId?: string;
+    mascotModelId?: string;
+    qaModelId?: string;
+    reasoningTranslateModelId?: string;
+    mixologyModelId?: string;
 };
 
 // --- Chat Toolbox ---
