@@ -19,6 +19,8 @@ export type UserIdentityAccount = {
     age: string;
     occupation: string;
     customSettings: string;
+    /** 是否主动展开到聊天主页；身份仍然是小号。 */
+    isExpandedOnHome?: boolean;
     createdAt: string;
 };
 
