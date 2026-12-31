@@ -41,15 +41,10 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         [bindings, characterId],
     );
 
-    // selectedModels is the current callable-model catalogue; defaultModel is read
-    // only for legacy configurations that predate the catalogue field.
+    // 只展示 API 接入库明确保存的可调用模型清单，不从旧 defaultModel 补模型。
     const getModelsForApi = (apiId?: string): string[] => {
         const api = apiConfigs.find(item => item.id === apiId);
-        return api?.selectedModels?.length
-            ? api.selectedModels
-            : api?.defaultModel
-                ? [api.defaultModel]
-                : [];
+        return api?.selectedModels || [];
     };
 
     type ModelBindingField = "onlineModelId" | "offlineModelId" | "mcpModelId" | "memorySummaryModelId" | "embeddingModelId";
