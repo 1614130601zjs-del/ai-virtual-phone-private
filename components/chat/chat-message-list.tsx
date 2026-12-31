@@ -39,6 +39,11 @@ import {
     updateMascotSettings,
 } from "@/lib/mascot-settings";
 
+/** 空存档不代表已经开始过聊天；线上消息或线下记录存在时才跳过首次开场白选择。 */
+function hasExistingChatHistory(characterId: string): boolean {
+    return getChatLineSessions(characterId).some(item => loadChatMessages(item.id).length > 0 || Boolean(getLastChatOfflineTurn(item.id)));
+}
+
 function parseTime(value?: string | null): number {
     if (!value) return 0;
     const time = new Date(value).getTime();
@@ -578,7 +583,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             <div className="flex flex-col gap-3">
                                 <button
                                     onClick={() => {
-                                        if (getChatLineSessions(searchResult.id).length === 0) {
+                                        if (!hasExistingChatHistory(searchResult.id)) {
                                             setFirstChatCharacter(searchResult);
                                             setFirstChatGreetingIndex(searchResult.greetings?.length ? 0 : -1);
                                             setFirstChatGreetingOnline(false);
@@ -631,7 +636,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                     onClose={() => setShowContactPicker(false)}
                     onSelect={(charId) => {
                         const character = loadCharacters().find(item => item.id === charId);
-                        if (character && getChatLineSessions(charId).length === 0) {
+                        if (character && !hasExistingChatHistory(charId)) {
                             setFirstChatCharacter(character);
                             setFirstChatGreetingIndex(character.greetings?.length ? 0 : -1);
                             setFirstChatGreetingOnline(false);
