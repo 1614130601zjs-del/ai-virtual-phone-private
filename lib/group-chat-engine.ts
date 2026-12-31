@@ -383,7 +383,7 @@ async function buildGroupChatPromptMessages(
         const charId = descriptor.characterId;
         const character = charMap.get(charId);
         if (!character) return null;
-        const lineSessionId = descriptor.lineSessionId || participantLineSessionIds[memberDescriptors.indexOf(descriptor)] || undefined;
+        const lineSessionId = descriptor.lineSessionId;
         const characterAccount = descriptor.characterAccountId
             ? character.alternateAccounts?.find(account => account.id === descriptor.characterAccountId)
             : undefined;
@@ -490,7 +490,7 @@ async function buildGroupChatPromptMessages(
     for (let index = 0; index < members.length; index++) {
         const member = members[index];
         const descriptor = memberDescriptors.find(item => item.id === member.memberIdentityId);
-        const lineSessionId = descriptor?.lineSessionId || participantLineSessionIds[index];
+        const lineSessionId = descriptor?.lineSessionId;
         const lineSession = lineSessionId ? allSessions.find(item => item.id === lineSessionId && !item.isGroup) : undefined;
         // senderCharacterId 始终保存基础角色 ID；小号由 senderCharacterAccountId 单独标记。
         // 只有剧情支线沿用旧的 line-session ID，避免把角色小号 ID 错当成角色 ID。

@@ -1128,6 +1128,9 @@ function normalizeLegacyTextToolHistory(messages: ChatMessage[]): {
             editableResponseText: current.editableResponseText,
             mediaType: "tool_call",
             senderCharacterId: current.senderCharacterId,
+            senderCharacterAccountId: current.senderCharacterAccountId,
+            senderGroupMemberIdentityId: current.senderGroupMemberIdentityId,
+            senderIdentityId: current.senderIdentityId,
             senderName: current.senderName,
         };
         added.push(toolCall);
@@ -1406,7 +1409,9 @@ export function renameChatLineSession(sessionId: string, lineName: string): Chat
 export function getGroupMemberIdentities(session: Pick<ChatSession,
     "groupMembers" | "participantIds" | "participantLineSessionIds" | "userIdentityIds" | "isSpectator"
 >): GroupMemberIdentity[] {
-    if (session.groupMembers?.length) return session.groupMembers;
+    // Presence of the canonical field is authoritative, including an empty array.
+    // Falling back on legacy participantIds after the last member leaves would resurrect removed members.
+    if (Array.isArray(session.groupMembers)) return session.groupMembers;
     const characters: GroupMemberIdentity[] = (session.participantIds || []).map((characterId, index) => ({
         id: `character:${characterId}:main`,
         type: "character",
@@ -1460,7 +1465,14 @@ export function createGroupSession(groupName: string, participantIds: string[], 
             userIdentityId,
         })),
     ];
-    const groupMembers = options?.groupMembers || legacyMembers;
+    const groupMembers = options?.groupMembers ? [...options.groupMembers] : legacyMembers;
+    // Exact identities are the source of truth. Keep legacy arrays as synchronized projections only.
+    const characterMembers = groupMembers.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const canonicalParticipantIds = characterMembers.map(member => member.characterId);
+    const canonicalParticipantLineSessionIds = characterMembers.map(member => member.lineSessionId || null);
+    const canonicalUserIdentityIds = groupMembers
+        .filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user")
+        .map(member => member.userIdentityId);
     const groupOwnerIdentity = options?.groupOwnerIdentity
         || (isSpectator
             ? groupMembers.find(member => member.type === "character")
@@ -1476,14 +1488,14 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         visionImagePromptLimit: DEFAULT_VISION_IMAGE_PROMPT_LIMIT,
         isGroup: true,
         groupName,
-        participantIds,
+        participantIds: canonicalParticipantIds,
         groupMembers,
         ...(groupOwnerIdentity ? { groupOwnerIdentity } : {}),
-        ...(options?.participantLineSessionIds ? { participantLineSessionIds: options.participantLineSessionIds } : {}),
+        participantLineSessionIds: canonicalParticipantLineSessionIds,
         // 围观群用户不在群内，群主落在第一位成员头上
         groupOwnerId: groupOwnerIdentity?.id || (isSpectator ? participantIds[0] : "self"),
         ...(isSpectator ? { isSpectator: true } : {}),
-        ...(userIdentityIds.length > 0 ? { userIdentityIds, activeUserIdentityId: userIdentityIds[0] } : {}),
+        ...(canonicalUserIdentityIds.length > 0 ? { userIdentityIds: canonicalUserIdentityIds, activeUserIdentityId: canonicalUserIdentityIds[0] } : { userIdentityIds: [] }),
     };
     saveChatSessions([newSession, ...sessions]);
     return newSession;
@@ -2965,6 +2977,7 @@ export function replaceGroupResponseRound(
         senderCharacterId?: string;
         senderCharacterAccountId?: string;
         senderGroupMemberIdentityId?: string;
+        senderIdentityId?: string;
         senderName?: string;
     }>,
 ): ChatMessage[] {
@@ -3012,6 +3025,7 @@ export function replaceGroupResponseRound(
         senderCharacterId: msg.senderCharacterId,
         senderCharacterAccountId: msg.senderCharacterAccountId,
         senderGroupMemberIdentityId: msg.senderGroupMemberIdentityId,
+        senderIdentityId: msg.senderIdentityId,
         senderName: msg.senderName,
     }));
     carryUserReactions(roundMessages, newMessages);

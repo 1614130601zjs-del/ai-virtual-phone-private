@@ -71,6 +71,13 @@ export function removeCharacterContact(characterId: string, userIdentityId: stri
         || contact.userIdentityId !== userIdentityId));
 }
 
+/** Remove every Character-side friendship that points to a deleted User identity. */
+export function removeCharacterContactsForUserIdentity(userIdentityId: string): void {
+    const contacts = readContacts();
+    const remaining = contacts.filter(contact => contact.userIdentityId !== userIdentityId);
+    if (remaining.length !== contacts.length) writeContacts(remaining);
+}
+
 export function hasCharacterContact(characterId: string, userIdentityId: string, characterAccountId?: string): boolean {
     return readContacts().some(contact => contact.characterId === characterId
         && (contact.characterAccountId || undefined) === characterAccountId

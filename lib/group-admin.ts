@@ -406,6 +406,20 @@ export function buildGroupAdminBracketText(
  * Does NOT check permission — call canGroupAdminAct first.
  * Returns the updated fields (also merged into the passed session object).
  */
+/** Build synchronized legacy projections from the canonical exact-identity roster. */
+export function buildGroupMemberRosterUpdates(
+    members: GroupMemberIdentity[],
+): Partial<ChatSession> {
+    const characters = members.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const users = members.filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user");
+    return {
+        groupMembers: members,
+        participantIds: characters.map(member => member.characterId),
+        participantLineSessionIds: characters.map(member => member.lineSessionId || null),
+        userIdentityIds: users.map(member => member.userIdentityId),
+    };
+}
+
 export function applyGroupAdminAction(
     session: ChatSession,
     action: GroupAdminAction,
@@ -456,12 +470,10 @@ export function applyGroupAdminAction(
                 // 无论旧群是否已有 groupMembers，都在首次成员变更时统一迁移到精确身份列表。
                 // 以成员身份 ID 过滤，避免同一角色的不同账号/支线被 participantIds 的位置误删。
                 const remaining = currentMembers.filter(member => member.id !== targetMember.id);
-                updates.groupMembers = remaining;
-                const characterMembers = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
-                updates.participantIds = characterMembers.map(member => member.characterId);
-                updates.participantLineSessionIds = characterMembers.map(member => member.lineSessionId || null);
-                const remainingUserIds = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user").map(member => member.userIdentityId);
-                updates.userIdentityIds = remainingUserIds;
+                Object.assign(updates, buildGroupMemberRosterUpdates(remaining));
+                const remainingUserIds = remaining
+                    .filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user")
+                    .map(member => member.userIdentityId);
                 if (session.activeUserIdentityId && !remainingUserIds.includes(session.activeUserIdentityId)) {
                     updates.activeUserIdentityId = remainingUserIds[0];
                 }
@@ -521,13 +533,7 @@ export function applyGroupAdminAction(
                     };
                 }
                 const nextMembers = [...members, invited];
-                const characterMembers = nextMembers.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
-                updates.groupMembers = nextMembers;
-                updates.participantIds = characterMembers.map(member => member.characterId);
-                updates.participantLineSessionIds = characterMembers.map(member => member.lineSessionId || null);
-                updates.userIdentityIds = nextMembers
-                    .filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user")
-                    .map(member => member.userIdentityId);
+                Object.assign(updates, buildGroupMemberRosterUpdates(nextMembers));
             }
             break;
         }

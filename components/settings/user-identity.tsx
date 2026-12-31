@@ -5,6 +5,7 @@ import { Plus, User, Trash2, FileEdit, AlertCircle, Camera, Link, X, Check, Copy
 import { SettingsContext } from "../phone-settings-app";
 import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
 import { getGroupMemberIdentities, getGroupOwnerIdentity, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
+import { removeCharacterContactsForUserIdentity } from "@/lib/character-contact-storage";
 import { buildPinnedEntries, buildRootEntries, groupItemsByFolder } from "@/lib/item-folders";
 import { createUserIdentityFolder, loadUserIdentityFolders, saveUserIdentityFolders, type UserIdentityFolder } from "@/lib/user-identity-folders";
 import { Input } from "@/components/ui/form";
@@ -204,6 +205,8 @@ export function UserIdentitySettings() {
     };
 
     const removeIdentity = (id: string) => {
+        // Reciprocal Character-side contacts must not retain a dangling deleted User identity.
+        removeCharacterContactsForUserIdentity(id);
         const next = identities.filter(i => i.id !== id);
         const memberKey = `user:${id}`;
         const sessions = loadChatSessions();
