@@ -634,6 +634,22 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                         </div>
                     )}
                 </PageShell>
+                {isGroupCreateOpen && (
+                    <GroupCreateModal
+                        onClose={() => setIsGroupCreateOpen(false)}
+                        onCreate={(groupName, participantIds, isSpectator, userIdentityIds, participantLineSessionIds, groupMembers, groupOwnerIdentity) => {
+                            const group = createGroupSession(groupName, participantIds, {
+                                isSpectator,
+                                userIdentityIds,
+                                participantLineSessionIds,
+                                groupMembers,
+                                groupOwnerIdentity,
+                            });
+                            setIsGroupCreateOpen(false);
+                            onSelectSession(group);
+                        }}
+                    />
+                )}
                 </div>
                 </div>
             )}
