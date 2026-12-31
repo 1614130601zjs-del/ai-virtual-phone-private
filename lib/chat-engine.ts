@@ -1952,8 +1952,9 @@ export async function buildChatPromptMessages(
 
     const presets = isMainlineOffline ? loadOfflinePresets() : loadPresets();
     let preset = isMainlineOffline
-        ? (presets[0] ?? loadPresets().find(p => p.builtIn) ?? null)
+        ? (activeSlot.offlinePresetId ? presets.find(p => p.id === activeSlot.offlinePresetId) || null : null)
         : (activeSlot.presetId ? presets.find(p => p.id === activeSlot.presetId) || null : null);
+    if (!preset && isMainlineOffline) preset = presets[0] ?? loadPresets().find(p => p.builtIn) ?? null;
     if (!preset && !isMainlineOffline) preset = presets.find(p => p.builtIn) ?? null;
     const promptProfile = options?.promptProfile;
     if (preset && promptProfile) {
