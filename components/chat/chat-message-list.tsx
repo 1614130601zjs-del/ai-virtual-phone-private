@@ -126,6 +126,15 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
 
     useEffect(() => {
         setIdentity(resolveUserIdentity());
+        const handleIdentityChanged = (event: Event) => {
+            const identityId = (event as CustomEvent<{ identityId?: string }>).detail?.identityId;
+            const next = identityId
+                ? loadUserIdentities().find(item => item.id === identityId) || resolveUserIdentity()
+                : resolveUserIdentity();
+            setIdentity(next);
+        };
+        window.addEventListener("user-identity-changed", handleIdentityChanged);
+        return () => window.removeEventListener("user-identity-changed", handleIdentityChanged);
     }, []);
 
     useEffect(() => {

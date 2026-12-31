@@ -58,7 +58,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const mascotSettings = useSyncExternalStore(subscribeMascotSettings, getMascotSettingsSnapshot, getMascotSettingsSnapshot);
     const [mascotAvatarUrl, setMascotAvatarUrl] = useState(mascotSettings.avatarImage || DEFAULT_MASCOT_AVATAR);
 
-    const identity = useMemo(() => resolveUserIdentity(), []);
+    const [identity, setIdentity] = useState(() => resolveUserIdentity());
     const identities = useMemo(() => loadUserIdentities(), []);
     const chars = useMemo(() => loadCharacters(), []);
     const deferredContactFilter = useDeferredValue(contactFilter);
@@ -119,8 +119,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
         setLatestPost(map);
 
         setPendingRequests(getPendingFriendRequests());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userScope]);
+    }, [userScope, identity?.id]);
 
     useEffect(() => {
         refresh();
@@ -128,6 +127,18 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
         window.addEventListener("friend-requests-updated", handler);
         return () => window.removeEventListener("friend-requests-updated", handler);
     }, [refresh]);
+
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const identityId = (event as CustomEvent<{ identityId?: string }>).detail?.identityId;
+            const next = identityId
+                ? loadUserIdentities().find(item => item.id === identityId) || resolveUserIdentity()
+                : resolveUserIdentity();
+            setIdentity(next);
+        };
+        window.addEventListener("user-identity-changed", handler);
+        return () => window.removeEventListener("user-identity-changed", handler);
+    }, []);
 
     /** Group contacts by pinyin initial */
     const { grouped, indexLetters } = useMemo(() => {
@@ -232,9 +243,11 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
 
                 {/* New Friends entry */}
                 <div className="mb-3 mt-3">
-                    <div
-                        className="minimal-list-item"
-                        onClick={() => pendingRequests.length > 0 && setShowRequestList(true)}
+                    <button
+                        type="button"
+                        className="minimal-list-item w-full border-0 text-left"
+                        onClick={() => setShowRequestList(true)}
+                        aria-label="打开新的朋友"
                     >
                         <div className="w-[48px] h-[48px] rounded-full bg-[var(--c-action-blue,#246bfd)] flex items-center justify-center shrink-0">
                             <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -250,7 +263,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                         {pendingRequests.length > 0 && (
                             <div className="minimal-unread-count ml-auto shrink-0">{pendingRequests.length}</div>
                         )}
-                    </div>
+                    </button>
                 </div>
 
                 {mascotSettings.chatEnabled && (
