@@ -431,6 +431,13 @@ export function applyGroupAdminAction(
                 && id !== actorKey
                 && id !== legacyActorKey
             );
+            // 新群主不能继承普通成员阶段的禁言状态。
+            if (session.groupMutes?.[targetKey] || (legacyTargetKey && session.groupMutes?.[legacyTargetKey])) {
+                const mutes = { ...session.groupMutes };
+                delete mutes[targetKey];
+                if (legacyTargetKey) delete mutes[legacyTargetKey];
+                updates.groupMutes = mutes;
+            }
             break;
         }
         case "set_admin": {
