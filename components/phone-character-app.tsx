@@ -41,6 +41,7 @@ import { loadMomentsConfig, saveMomentsConfig } from "@/lib/moments-storage";
 import type { CanvasBgItem } from "@/lib/character-types";
 import { PageShell } from "@/components/ui/page-shell";
 import { ConfirmDialog } from "@/components/ui/modal";
+import { AvatarCropDialog } from "@/components/chat/avatar-crop-dialog";
 import { AlertCircle, Copy, History } from "lucide-react";
 import {
   backupCharacterVersion,
@@ -2173,6 +2174,7 @@ function CharArchiveView({
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Ctrl+滚轮缩放：React 把 wheel 注册成被动监听，onWheel 里 preventDefault 不生效，
@@ -2571,7 +2573,7 @@ function CharArchiveView({
               disabled={avatarBusy}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
-                if (file) await handleAvatarFile(file);
+                if (file) setAvatarCropFile(file);
                 e.target.value = "";
               }}
             />
@@ -3141,6 +3143,20 @@ function CharArchiveView({
 
 
 
+      {avatarCropFile && (
+        <AvatarCropDialog
+          title="裁剪角色头像"
+          currentUrl={avatar}
+          canReset={false}
+          initialFile={avatarCropFile}
+          onClose={() => setAvatarCropFile(null)}
+          onSave={async blob => {
+            const file = new File([blob], "character-avatar.webp", { type: blob.type || "image/webp" });
+            await handleAvatarFile(file);
+            setAvatarCropFile(null);
+          }}
+        />
+      )}
       {/* Unsaved changes confirmation dialog */}
       {showUnsavedConfirm && (
         <ConfirmDialog
