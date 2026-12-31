@@ -354,8 +354,7 @@ export function saveOfflinePresets(presets: PresetConfig[]): void {
 }
 
 /** 按名称优先、正文辅助的轻量规则分类；只写入管理元数据，不改写提示词正文或执行顺序。 */
-function classifySillyTavernPromptGroup(name: string, content: string, existingGroup?: string): string {
-    if (existingGroup?.trim()) return existingGroup.trim();
+function classifySillyTavernPromptGroup(name: string, content: string): string {
     const title = name.toLowerCase();
     const body = content.slice(0, 1200).toLowerCase();
     const titleRules: Array<{ label: string; pattern: RegExp }> = [
@@ -404,7 +403,7 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
         const skippedEmptyMarkerCount = sourcePrompts.filter(p => p.marker === true && !(typeof p.content === "string" && p.content.trim())).length;
         preset.prompts = sourcePrompts.filter(p => !(p.marker === true && !(typeof p.content === "string" && p.content.trim()))).map((p, index) => {
             const identifier = typeof p.identifier === "string" && p.identifier ? p.identifier : "st_prompt_" + (index + 1);
-            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled === true, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0, group: classifySillyTavernPromptGroup(typeof p.name === "string" ? p.name : identifier, typeof p.content === "string" ? p.content : "", typeof p.group === "string" ? p.group : undefined) });
+            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled === true, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0, group: typeof p.group === "string" ? p.group : null, smartGroup: classifySillyTavernPromptGroup(typeof p.name === "string" ? p.name : identifier, typeof p.content === "string" ? p.content : "") });
         });
         const rawOrder = Array.isArray(source.prompt_order) ? source.prompt_order : [];
         // ST may export several character-scoped order lists. Choose the one that covers
