@@ -300,12 +300,34 @@ export function getGroupMemberDisplayName(key: string, userName: string, session
         return getGroupUserIdentityLabel(session, member.userIdentityId) || userName;
     }
     if (member?.type === "character") {
-        const character = loadCharacters().find(item => item.id === member.characterId);
-        const name = (member.characterAccountId
-            ? character?.alternateAccounts?.find(account => account.id === member.characterAccountId)?.name
-            : character?.name) || character?.name || "未知";
-        const line = member.lineSessionId ? loadChatSessions().find(item => item.id === member.lineSessionId && !item.isGroup) : undefined;
-        return line && !line.isDefaultLine ? `${name}（${line.lineName || "支线"}）` : name;
+        const characters = loadCharacters();
+        const sessions = loadChatSessions();
+        const getDisplay = (item: Extract<GroupMemberIdentity, { type: "character" }>) => {
+            const character = characters.find(entry => entry.id === item.characterId);
+            const account = item.characterAccountId
+                ? character?.alternateAccounts?.find(entry => entry.id === item.characterAccountId)
+                : undefined;
+            const line = item.lineSessionId
+                ? sessions.find(entry => entry.id === item.lineSessionId && !entry.isGroup)
+                : undefined;
+            const accountName = account?.name || character?.name || "未知";
+            const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
+            return {
+                member: item,
+                name: lineName ? \`${accountName}（${lineName}）\` : accountName,
+                isBranch: Boolean(line && !line.isDefaultLine),
+            };
+        };
+        const display = members
+            .filter((item): item is Extract<GroupMemberIdentity, { type: "character" }> => item.type === "character")
+            .map(getDisplay);
+        const current = display.find(item => item.member.id === key);
+        if (!current) return "未知";
+        const sameName = display.filter(item => item.name === current.name);
+        if (sameName.length < 2) return current.name;
+        const index = sameName.findIndex(item => item.member.id === key) + 1;
+        const identityLabel = member.characterAccountId ? \`小号${index}\` : current.isBranch ? \`支线${index}\` : "主号";
+        return \`${current.name}（${identityLabel}）\`;
     }
     const keyParts = key.split(":");
     const legacyCharacterId = key.startsWith("character:") ? keyParts[1] : key;
