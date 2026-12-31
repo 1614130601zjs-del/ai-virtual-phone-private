@@ -317,12 +317,18 @@ export function BindingManager() {
 
     const updateGlobalSlot = (field: keyof BindingSlot, value: string | string[] | undefined) => {
         const newGlobal = { ...config.globalDefaults, [field]: value || undefined };
+        if (field === "onlineApiConfigId") delete newGlobal.onlineModelId;
+        if (field === "offlineApiConfigId") delete newGlobal.offlineModelId;
+        if (field === "mcpApiConfigId") delete newGlobal.mcpModelId;
         persist({ ...config, globalDefaults: newGlobal });
     };
 
     const updateCharDefaultSlot = (field: keyof BindingSlot, value: string | string[] | undefined) => {
         const binding = getCharacterBinding(config, selectedCharId);
         const newDefaults = { ...binding.defaults, [field]: value || undefined };
+        if (field === "onlineApiConfigId") delete newDefaults.onlineModelId;
+        if (field === "offlineApiConfigId") delete newDefaults.offlineModelId;
+        if (field === "mcpApiConfigId") delete newDefaults.mcpModelId;
         const newBinding: CharacterBinding = { ...binding, defaults: newDefaults };
         persist(setCharacterBinding(config, newBinding));
     };
@@ -332,6 +338,9 @@ export function BindingManager() {
         const binding = getCharacterBinding(config, selectedCharId);
         const appSlot = binding.appOverrides[selectedAppId] || {};
         const newAppSlot = { ...appSlot, [field]: value || undefined };
+        if (field === "onlineApiConfigId") delete newAppSlot.onlineModelId;
+        if (field === "offlineApiConfigId") delete newAppSlot.offlineModelId;
+        if (field === "mcpApiConfigId") delete newAppSlot.mcpModelId;
         const newOverrides = { ...binding.appOverrides, [selectedAppId]: newAppSlot };
         const newBinding: CharacterBinding = { ...binding, appOverrides: newOverrides };
         persist(setCharacterBinding(config, newBinding));
