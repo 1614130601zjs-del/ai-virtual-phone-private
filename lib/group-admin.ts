@@ -186,10 +186,11 @@ export function canGroupAdminAct(
                 const parts = targetKey.split(":");
                 const characterId = parts[1];
                 const characterAccountId = parts[2] && parts[2] !== "main" ? parts[2] : undefined;
+                const primaryUserIdentityId = loadUserIdentities()[0]?.id;
                 return loadChatContacts().some(contact =>
                     contact.characterId === characterId
                     && (contact.characterAccountId || undefined) === characterAccountId
-                    && (!contact.userIdentityId || contact.userIdentityId === actorMember.userIdentityId)
+                    && (contact.userIdentityId || primaryUserIdentityId) === actorMember.userIdentityId
                 );
             }
             if (actorMember?.type === "character") {
