@@ -453,7 +453,9 @@ async function buildGroupChatPromptMessages(
         if ((displayNameCounts.get(member.character.name) || 0) < 2) return member;
         const nextIndex = (duplicateNameIndexes.get(member.character.name) || 0) + 1;
         duplicateNameIndexes.set(member.character.name, nextIndex);
-        const identityLabel = member.characterAccountId ? `小号${nextIndex}` : "主号";
+        const descriptor = memberDescriptors.find(item => item.id === member.memberIdentityId);
+        const line = descriptor?.lineSessionId ? allSessions.find(item => item.id === descriptor.lineSessionId && !item.isGroup) : undefined;
+        const identityLabel = member.characterAccountId ? `小号${nextIndex}` : line && !line.isDefaultLine ? `支线${nextIndex}` : "主号";
         return { ...member, character: { ...member.character, name: `${member.character.name}（${identityLabel}）` } };
     });
 
