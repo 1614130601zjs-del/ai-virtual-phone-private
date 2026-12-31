@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { X, Check, AudioLines, Bot, Brain, Database } from "lucide-react";
-import type { ApiConfig, VoiceApiConfig, BindingConfig, BindingSlot } from "@/lib/settings-types";
+import type { ApiConfig, VoiceApiConfig, BindingConfig, BindingSlot, ImageGenerationSettings } from "@/lib/settings-types";
 import {
     getCharacterBinding,
     loadApiConfigs,
@@ -11,6 +11,7 @@ import {
     resolveBinding,
     saveBindingConfig,
     setCharacterBinding,
+    loadImageGenerationSettings,
 } from "@/lib/settings-storage";
 
 type Props = {
@@ -25,12 +26,14 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
     const [apiConfigs, setApiConfigs] = useState<ApiConfig[]>([]);
     const [voiceConfigs, setVoiceConfigs] = useState<VoiceApiConfig[]>([]);
     const [bindings, setBindings] = useState<BindingConfig | null>(null);
+    const [imageSettings, setImageSettings] = useState<ImageGenerationSettings | null>(null);
     const [saved, setSaved] = useState(false);
 
     useEffect(() => {
         setApiConfigs(loadApiConfigs());
         setVoiceConfigs(loadVoiceConfigs());
         setBindings(loadBindingConfig());
+        setImageSettings(loadImageGenerationSettings());
     }, []);
 
     const resolved = useMemo(
@@ -38,7 +41,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         [bindings, characterId],
     );
 
-    const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId", value: string) => {
+    const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId", value: string) => {
         if (!bindings) return;
         const current = getCharacterBinding(bindings, characterId);
         const chatOverride: BindingSlot = { ...(current.appOverrides.chat ?? {}) };
@@ -151,6 +154,25 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             onChange={(event) => saveField("mcpModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.mcpModelId || "未指定"}）</option>
                             {(apiConfigs.find(item => item.id === resolved?.mcpApiConfigId)?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                        </select>
+                    </section>
+
+                    <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
+                            <Bot size={17} /> 生图 API
+                        </div>
+                        <select className="ui-select w-full" value={chatOverride?.imageApiConfigId || INHERIT}
+                            onChange={(event) => saveField("imageApiConfigId", event.target.value)}>
+                            <option value={INHERIT}>继承通用（{imageSettings?.imageApiConnections?.find(item => item.id === bindings?.globalDefaults.imageApiConfigId)?.name || "全局生图 API"}）</option>
+                            {(imageSettings?.imageApiConnections || []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                        </select>
+                        <p className="menu-desc !mt-0">当前生效：{imageSettings?.imageApiConnections?.find(item => item.id === (resolved?.imageApiConfigId || bindings?.globalDefaults.imageApiConfigId))?.name || "未绑定生图 API"}</p>
+                        <label className="menu-desc">生图预设</label>
+                        <select className="ui-select w-full" value={chatOverride?.imagePresetId || INHERIT}
+                            onChange={(event) => saveField("imagePresetId", event.target.value)}>
+                            <option value={INHERIT}>继承通用（未单独指定）</option>
+                            {[...(imageSettings?.openaiPresets || []).map(item => ({ id: item.id, name: `OpenAI · ${item.name}` })),
+                              ...(imageSettings?.novelai?.stylePresets || []).map(item => ({ id: item.id, name: `NovelAI · ${item.name}` }))].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
