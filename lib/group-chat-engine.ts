@@ -1,7 +1,7 @@
 // lib/group-chat-engine.ts
 // Group chat engine: single API call for all characters.
 
-import { ChatSession, ChatMessage, loadChatAppSettings, createResponseBatchId, createResponseRoundId, createToolExecutionId, loadChatSessions, getLatestCharacterStateValues, isSessionStreamingEnabled } from "./chat-storage";
+import { ChatSession, ChatMessage, GroupMemberIdentity, getGroupMemberIdentities, loadChatAppSettings, createResponseBatchId, createResponseRoundId, createToolExecutionId, loadChatSessions, getLatestCharacterStateValues, isSessionStreamingEnabled } from "./chat-storage";
 import { extractTextToolDirectiveText, stripTextToolDirectives } from "./text-tool-protocol";
 import type { ApiConfig, PresetConfig, RegexConfig } from "./settings-types";
 import { loadCharacters } from "./character-storage";
@@ -164,7 +164,8 @@ export function annotateGroupHistory(
 export function parseGroupChatResponse(
     text: string,
     nameToId: Map<string, string>,
-): { characterId: string; characterName: string; responseText: string }[] {
+    nameToAccountId: Map<string, string> = new Map(),
+): { characterId: string; characterName: string; responseText: string; characterAccountId?: string }[] {
     const names = [...nameToId.keys()];
     // 通用切分：任何 [名字]: 行都开启新段落——包括被踢成员、冒用的用户名或
     // 幻觉名字。未知名字的段落随后被 nameToId 校验整段丢弃，防止其内容以
@@ -191,7 +192,7 @@ export function parseGroupChatResponse(
         const firstName = names[0];
         if (!firstName) return [];
         const charId = nameToId.get(firstName)!;
-        return [{ characterId: charId, characterName: firstName, responseText: text.trim() }];
+        return [{ characterId: charId, characterName: firstName, responseText: text.trim(), ...(nameToAccountId.get(firstName) ? { characterAccountId: nameToAccountId.get(firstName)! } : {}) }];
     }
 
     const rawResults: { characterId: string; characterName: string; responseText: string }[] = [];
@@ -200,7 +201,7 @@ export function parseGroupChatResponse(
         if (!content) continue;
         const charId = nameToId.get(seg.name);
         if (!charId) continue;
-        rawResults.push({ characterId: charId, characterName: seg.name, responseText: content });
+        rawResults.push({ characterId: charId, characterName: seg.name, responseText: content, ...(nameToAccountId.get(seg.name) ? { characterAccountId: nameToAccountId.get(seg.name)! } : {}) });
     }
 
     // Preserve original segment order, but repair a common format slip:
@@ -317,11 +318,20 @@ async function buildGroupChatPromptMessages(
     session: ChatSession,
     history: ChatMessage[],
     options?: GroupChatPromptBuildOptions,
-): Promise<{ llmMessages: LLMMessage[]; config: ApiConfig; preset: PresetConfig | null; regexes: RegexConfig[]; nameToId: Map<string, string>; memberNames: string[]; enabledTools: import("./tool-storage").EnabledTool[]; userName: string; appTags: string[] }> {
+): Promise<{ llmMessages: LLMMessage[]; config: ApiConfig; preset: PresetConfig | null; regexes: RegexConfig[]; nameToId: Map<string, string>; nameToAccountId: Map<string, string>; memberNames: string[]; enabledTools: import("./tool-storage").EnabledTool[]; userName: string; appTags: string[] }> {
     const chars = loadCharacters();
     const charMap = new Map(chars.map(c => [c.id, c]));
     const participantIds = session.participantIds || [];
     const participantLineSessionIds = session.participantLineSessionIds || [];
+    const storedGroupMembers = getGroupMemberIdentities(session).filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const memberDescriptors: Extract<GroupMemberIdentity, { type: "character" }>[] = storedGroupMembers.length
+        ? storedGroupMembers
+        : participantIds.map((characterId, index) => ({
+            id: `character:${characterId}:${participantLineSessionIds[index] || "main"}`,
+            type: "character" as const,
+            characterId,
+            ...(participantLineSessionIds[index] ? { lineSessionId: participantLineSessionIds[index]! } : {}),
+        }));
     const allSessions = loadChatSessions();
 
     const bindings = loadBindingConfig();
@@ -366,15 +376,29 @@ async function buildGroupChatPromptMessages(
 
     const now = new Date();
     const memberTimeContexts: Record<string, ReturnType<typeof buildCharacterTimeContext>> = {};
-    const memberDataPromises = participantIds.map(async (charId, memberIndex): Promise<GroupMemberData | null> => {
+    const memberDataPromises = memberDescriptors.map(async (descriptor): Promise<GroupMemberData | null> => {
+        const charId = descriptor.characterId;
         const character = charMap.get(charId);
         if (!character) return null;
-        const lineSessionId = participantLineSessionIds[memberIndex] || undefined;
+        const lineSessionId = descriptor.lineSessionId || participantLineSessionIds[memberDescriptors.indexOf(descriptor)] || undefined;
+        const characterAccount = descriptor.characterAccountId
+            ? character.alternateAccounts?.find(account => account.id === descriptor.characterAccountId)
+            : undefined;
+        if (descriptor.characterAccountId && !characterAccount) return null;
         const lineSession = lineSessionId
             ? allSessions.find(item => item.id === lineSessionId && !item.isGroup && item.contactId === charId)
             : undefined;
         const lineLabel = lineSession?.lineName && lineSession.lineName !== "主线" ? lineSession.lineName : "";
-        const memberCharacter = lineLabel ? { ...character, name: `${character.name}（${lineLabel}）` } : character;
+        const accountName = characterAccount?.name?.trim() || character.name;
+        const memberCharacter = {
+            ...character,
+            name: lineLabel ? `${accountName}（${lineLabel}）` : accountName,
+            ...(characterAccount ? {
+                persona: characterAccount.persona,
+                personality: characterAccount.personality ?? character.personality,
+                avatar: characterAccount.avatar ?? character.avatar,
+            } : {}),
+        };
         const memberTimeContext = buildCharacterTimeContext(character.timeZone, now);
         memberTimeContexts[charId] = memberTimeContext;
         const scheduleSummary = buildCalendarScheduleMarker("character", charId, getWeekStartIso(now));
@@ -405,6 +429,8 @@ async function buildGroupChatPromptMessages(
         } catch { /* ignore */ }
         return {
             character: memberCharacter,
+            ...(descriptor.characterAccountId ? { characterAccountId: descriptor.characterAccountId } : {}),
+            memberIdentityId: descriptor.id,
             worldBooks,
             scheduleSummary,
             currentSchedule,
@@ -419,13 +445,15 @@ async function buildGroupChatPromptMessages(
     if (members.length === 0) throw new ChatEngineError("No valid group members found.");
 
     const nameToId = new Map<string, string>();
+    const nameToAccountId = new Map<string, string>();
     const memberNames: string[] = [];
     for (let index = 0; index < members.length; index++) {
         const member = members[index];
-        const lineSessionId = participantLineSessionIds[index];
+        const lineSessionId = memberDescriptors[index]?.lineSessionId || participantLineSessionIds[index];
         const lineSession = lineSessionId ? allSessions.find(item => item.id === lineSessionId && !item.isGroup) : undefined;
         const memberIdentityId = lineSession && !lineSession.isDefaultLine ? lineSession.id : member.character.id;
         nameToId.set(member.character.name, memberIdentityId);
+        if (member.characterAccountId) nameToAccountId.set(member.character.name, member.characterAccountId);
         memberNames.push(member.character.name);
     }
     const groupTimeContext = buildGroupTimeContext(
@@ -563,7 +591,7 @@ async function buildGroupChatPromptMessages(
     }
     appendEmptyGenerateGuardMessage(llmMessages, config, history);
 
-    return { llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, userName, appTags: activeAppTags };
+    return { llmMessages, config, preset, regexes, nameToId, nameToAccountId, memberNames, enabledTools, userName, appTags: activeAppTags };
 }
 
 function nativeGroupToolCallToTextCall(call: LlmToolCall, bundle: NativeChatToolBundle): ToolCall {
@@ -862,7 +890,7 @@ export async function generateGroupChatCompletion(
     callbacks?: ChatCompletionCallbacks,
     options?: GroupChatPromptBuildOptions & { signal?: AbortSignal; skipMemorySummarization?: boolean },
 ): Promise<{ characterId: string; characterName: string; responseText: string }[]> {
-    const { llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, userName, appTags } = await buildGroupChatPromptMessages(session, history, {
+    const { llmMessages, config, preset, regexes, nameToId, nameToAccountId, memberNames, enabledTools, userName, appTags } = await buildGroupChatPromptMessages(session, history, {
         appTags: options?.appTags,
         disableTools: options?.disableTools,
         promptProfile: options?.promptProfile,
@@ -1140,7 +1168,7 @@ export async function generateGroupChatCompletion(
 
     // Parse final output into per-character results
     throwIfAborted(options?.signal);
-    const parsed = parseGroupChatResponse(finalRawOutput, nameToId);
+    const parsed = parseGroupChatResponse(finalRawOutput, nameToId, nameToAccountId);
 
     const finalResults: typeof parsed = [];
     for (const r of parsed) {
