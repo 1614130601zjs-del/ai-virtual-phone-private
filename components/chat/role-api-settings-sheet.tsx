@@ -185,13 +185,13 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             value={chatOverride?.memorySummaryApiConfigId || INHERIT}
                             onChange={(event) => saveField("memorySummaryApiConfigId", event.target.value)}
                         >
-                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.memorySummaryApiConfigId)?.name || "全局辅助 API"}）</option>
+                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === (bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId))?.name || "全局辅助 API"}）</option>
                             {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("memorySummary")).map(config => (
                                 <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
                             ))}
                         </select>
                         <p className="menu-desc !mt-0">
-                            当前生效：{apiConfigs.find(item => item.id === (resolved?.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
+                            当前生效：{apiConfigs.find(item => item.id === (resolved?.memorySummaryApiConfigId || bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
                         </p>
                     </section>
 
