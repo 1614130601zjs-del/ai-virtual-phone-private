@@ -14,6 +14,16 @@
 | 生图绑定 | 全局及角色级分别绑定生图 API 和生图预设 | 开发中 | `components/settings/binding-manager.tsx`、`components/chat/role-api-settings-sheet.tsx`、`lib/image-generation-service.ts` | 实际生成按角色解析独立绑定；未覆盖时逐项继承全局 |
 | 语音 API | 保留 TTS/STT 现有配置与角色语音绑定 | 待回归 | `components/settings/voice-settings.tsx`、`lib/settings-types.ts` | 原语音入口、配置、音色绑定和调用行为不回归 |
 
+## 设置页面职责边界修正
+
+| 页面 | 应显示内容 | 不应混入的内容 |
+|---|---|---|
+| 模型配置 | 线上/线下/MCP API 与模型、记忆/Embedding/其他辅助用途 API、生图 API 与生图预设；全局及角色级覆盖 | 角色预设、世界书、正则、用户身份、语音 API |
+| 角色绑定 | 原有角色预设、世界书、正则、用户身份等绑定管理 | 不因模型配置拆分而删除或迁移原有数据 |
+| 语音模型 | 原有语音 API 与 TTS/STT 配置 | 不并入模型配置页面 |
+
+模型配置现已使用独立路由 modelConfig 和 BindingManager modelOnly 展示，原有 binding 路由保持完整通用绑定页面。仅调整页面可见字段，不删除 BindingSlot 中的世界书、正则、预设、身份数据，也不更改其存储结构。
+
 ## 本轮必须保护的既有功能
 
 - NovelAI 参数预设、画师串、Vibe 池、Vibe 分组、角色风格预设绑定。
