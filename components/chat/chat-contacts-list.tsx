@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { loadChatContacts, ChatContact, createOrGetSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
+import { loadChatContacts, ChatContact, createOrGetSession, createGroupSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import { loadCharacters } from "@/lib/character-storage";
@@ -214,20 +214,19 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                 onBack={onCloseApp}
                 bodyRef={bodyRef}
                 rightAction={
-                    <button
-                        className="page-back-btn"
-                        type="button"
-                        onClick={() => {
+                    <div className="flex items-center gap-1">
+                        <button className="page-back-btn" type="button" aria-label="创建群聊" title="创建群聊" onClick={() => setIsGroupCreateOpen(true)}>群</button>
+                        <button className="page-back-btn" type="button" aria-label="添加好友" onClick={() => {
                             addFromCardRef.current = false;
                             setIsAddFriendOpen(true);
                             setAddQuery("");
                             setAddResult(undefined);
                             setIsSendingAdd(false);
                             setGreetingText(identity?.name ? `我是${identity.name}` : "你好");
-                        }}
-                    >
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 8v8M8 12h8" /></svg>
-                    </button>
+                        }}>
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 8v8M8 12h8" /></svg>
+                        </button>
+                    </div>
                 }
             >
             <div className="px-5">
