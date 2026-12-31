@@ -3092,6 +3092,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         // 系统小字样式不显示面板，不在这里挂载（见 canCarryFoldedPanel）
                         senderCharacterId: r.characterId,
                         ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
+                        ...(r.memberIdentityId ? { senderGroupMemberIdentityId: r.memberIdentityId } : {}),
                         senderName: applied.senderName,
                     });
                     savedAnyPart = true;
@@ -3116,6 +3117,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         editableResponseText,
                         senderCharacterId: r.characterId,
                         ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
+                        ...(r.memberIdentityId ? { senderGroupMemberIdentityId: r.memberIdentityId } : {}),
                         senderName: r.characterName,
                     });
                     savedAnyPart = true;
@@ -3164,6 +3166,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         // 系统小字样式不显示面板，不在这里挂载（见 canCarryFoldedPanel）
                         senderCharacterId: r.characterId,
                         ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
+                        ...(r.memberIdentityId ? { senderGroupMemberIdentityId: r.memberIdentityId } : {}),
                         senderName: pokeSender,
                     });
                     savedAnyPart = true;
@@ -3198,6 +3201,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     freshStateValues: attachHere ? freshStateValues : undefined,
                     senderCharacterId: r.characterId,
                     ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
+                    ...(r.memberIdentityId ? { senderGroupMemberIdentityId: r.memberIdentityId } : {}),
                     senderName: r.characterName,
                 }, guard);
                 throwIfGenerationStopped(guard);
@@ -3887,9 +3891,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     // QQ 式头衔徽标：群主/管理员，按当前群身份实时计算（被踢/卸任后旧消息不再显示）
-    const renderGroupRoleBadge = (senderCharacterId?: string, senderCharacterAccountId?: string) => {
-        if (!session.isGroup || !senderCharacterId) return null;
-        const memberKey = getCharacterGroupMemberKey(session, senderCharacterId, senderCharacterAccountId);
+    const renderGroupRoleBadge = (senderCharacterId?: string, senderCharacterAccountId?: string, senderGroupMemberIdentityId?: string) => {
+        if (!session.isGroup || (!senderCharacterId && !senderGroupMemberIdentityId)) return null;
+        const memberKey = senderGroupMemberIdentityId || getCharacterGroupMemberKey(session, senderCharacterId || "", senderCharacterAccountId);
         if (!memberKey || !isGroupMemberKey(session, memberKey)) return null;
         const role = getGroupRole(session, memberKey);
         if (role === "owner") return <span className="chat-role-badge chat-role-badge-owner">群主</span>;
@@ -7043,7 +7047,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 <div key={gMsg.id} className={`flex ${gMsg.role === "user" ? "justify-end" : "justify-start"}`}>
                                                     <div className="flex flex-col min-w-0 max-w-[75%]">
                                                         {session.isGroup && gMsg.role !== "user" && (
-                                                            <span className="chat-group-sender-name">{gMsg.senderName || ""}{renderGroupRoleBadge(gMsg.senderCharacterId, gMsg.senderCharacterAccountId)}</span>
+                                                            <span className="chat-group-sender-name">{gMsg.senderName || ""}{renderGroupRoleBadge(gMsg.senderCharacterId, gMsg.senderCharacterAccountId, gMsg.senderGroupMemberIdentityId)}</span>
                                                         )}
                                                         <div
                                                             onPointerDown={(e) => { e.stopPropagation(); handleMessagePointerDown(e, gMsg.id); }}
@@ -7411,7 +7415,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 )}
                                             </div>
                                             {session.isGroup && msg.role !== "user" && (
-                                                <span className="chat-group-sender-name">{msg.senderName || ""}{renderGroupRoleBadge(msg.senderCharacterId, msg.senderCharacterAccountId)}</span>
+                                                <span className="chat-group-sender-name">{msg.senderName || ""}{renderGroupRoleBadge(msg.senderCharacterId, msg.senderCharacterAccountId, msg.senderGroupMemberIdentityId)}</span>
                                             )}
                                             {isOtherSelf && (
                                                 <span className="chat-group-sender-name">{msgUserName}</span>
