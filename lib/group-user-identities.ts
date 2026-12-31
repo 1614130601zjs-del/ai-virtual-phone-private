@@ -7,7 +7,7 @@ import type { UserIdentity } from "@/components/settings/user-identity";
  * - 群上存 userIdentityIds（建群时选的顺序，第一个是主身份），activeUserIdentityId 是现在以谁发言。
  * - 聊天里现在发言的身份在右边，别的身份跟角色一样在左边。
  * - {{user}} 的消息存 senderIdentityId；老消息没有 = 主身份。
- * - 群主 / 管理员 / 禁言还是一个「我」（"self"），几个身份一起算。
+ * - 每个 User 身份在群里都是独立成员，群主 / 管理员 / 禁言权限也分别绑定到身份 ID。
  * 没选过身份的老群、围观群：这里全返回空，照旧用绑定的那一个人设。
  */
 
