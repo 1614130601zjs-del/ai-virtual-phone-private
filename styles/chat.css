@@ -8859,3 +8859,40 @@
   cursor: pointer;
 }
 .chat-decor-center:disabled { color: var(--c-icon); opacity: 0.5; }
+
+/* ── Float 全局头像形状：由「设置 → 聊天排版」统一控制 ── */
+:root {
+  --float-avatar-radius: 50%;
+}
+.minimal-avatar-wrapper,
+.chat-contact-avatar,
+.freq-avatar,
+.freq-detail-avatar,
+.chat-msg-avatar,
+.chat-speaker-avatar,
+.gcall-tile-avatar,
+.chat-message-notice-avatar,
+.chat-contact-card-avatar,
+.chat-offline-avatar,
+.contact-avatar,
+.ui-avatar,
+.ui-avatar-upload {
+  border-radius: var(--float-avatar-radius, 50%) !important;
+}
+.minimal-avatar-wrapper img,
+.chat-contact-avatar img,
+.freq-avatar img,
+.freq-detail-avatar img,
+.chat-msg-avatar img,
+.chat-msg-avatar .chat-avatar-clip,
+.chat-msg-avatar .chat-avatar-clip img,
+.chat-speaker-avatar img,
+.gcall-tile-avatar img,
+.chat-message-notice-avatar,
+.chat-contact-card-avatar img,
+.chat-offline-avatar img,
+.contact-avatar img,
+.ui-avatar img,
+.ui-avatar-upload img {
+  border-radius: var(--float-avatar-radius, 50%) !important;
+}
