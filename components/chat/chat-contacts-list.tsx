@@ -58,9 +58,11 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [isSendingAdd, setIsSendingAdd] = useState(false);
     const [greetingText, setGreetingText] = useState("");
     const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
+    const [greetingOnline, setGreetingOnline] = useState(false);
     const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
     useEffect(() => {
         setSelectedGreetingIndex(0);
+        setGreetingOnline(false);
     }, [addResult?.id]);
     // 添加页是否由名片打开：返回时应回到原聊天室而非联系人列表
     const addFromCardRef = useRef(false);
@@ -577,6 +579,10 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                             </option>
                                         ))}
                                     </select>
+                                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]">
+                                        <input type="checkbox" checked={greetingOnline} onChange={event => setGreetingOnline(event.target.checked)} className="mt-0.5" />
+                                        <span>线上注入开场白（默认关闭；关闭时只保存在本地聊天记录，不发送给线上模型）</span>
+                                    </label>
                                     {addResult.greetings?.[selectedGreetingIndex] && (
                                         <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setPreviewGreeting(addResult.greetings?.[selectedGreetingIndex] || "")}>
                                             查看完整开场白
@@ -625,7 +631,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                         if (!isReAdd && selectedGreetingIndex >= 0) {
                                             const opening = addResult.greetings?.[selectedGreetingIndex];
                                             if (opening?.trim()) {
-                                                pushChatMessage({ sessionId: newSession.id, role: "assistant", content: opening, status: "sent" });
+                                                pushChatMessage({ sessionId: newSession.id, role: "assistant", content: opening, status: "sent", localOnly: !greetingOnline });
                                             }
                                         }
                                         if (greetingText.trim()) {
