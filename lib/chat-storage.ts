@@ -181,6 +181,8 @@ export type ChatMessage = {
     responseRoundId?: string; // Group-chat whole-round id shared across all bubbles in one assistant turn
     toolExecutionId?: string; // Links visible tool attachments to their persisted tool result
     editableResponseText?: string; // Processed text shown in the reply editor
+    /** 仅保存在本地聊天记录；默认不进入线上模型上下文。 */
+    localOnly?: boolean;
     isRetracted?: boolean;
     /** {{user}} 给这条（角色的）消息贴的表情 */
     userReaction?: string;
