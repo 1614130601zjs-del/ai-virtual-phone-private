@@ -7,7 +7,7 @@ import { ChatSession, GroupMemberIdentity, getGroupMemberIdentities, getGroupOwn
 import { loadCharacterContacts } from "./character-contact-storage";
 import { loadCharacters } from "./character-storage";
 import { loadUserIdentities } from "./settings-storage";
-import { getGroupUserIdentities } from "./group-user-identities";
+import { getGroupUserIdentities, getGroupUserIdentityLabel } from "./group-user-identities";
 
 export const GROUP_SELF_KEY = "self";
 
@@ -244,7 +244,7 @@ export function resolveGroupMemberKeyByName(
         return activeId ? `user:${activeId}` : GROUP_SELF_KEY;
     }
     const userIdentities = getGroupUserIdentities(session);
-    const matchedUsers = userIdentities.filter(identity => identity.name === trimmed);
+    const matchedUsers = userIdentities.filter(identity => getGroupUserIdentityLabel(session, identity.id) === trimmed);
     if (matchedUsers.length === 1) return `user:${matchedUsers[0].id}`;
     if (matchedUsers.length > 1) return null;
 
@@ -296,7 +296,7 @@ export function getGroupMemberDisplayName(key: string, userName: string, session
     const members = session ? getGroupMemberIdentities(session) : [];
     const member = members.find(item => item.id === key);
     if (member?.type === "user") {
-        return getGroupUserIdentities(session).find(identity => identity.id === member.userIdentityId)?.name || userName;
+        return getGroupUserIdentityLabel(session, member.userIdentityId) || userName;
     }
     if (member?.type === "character") {
         const character = loadCharacters().find(item => item.id === member.characterId);
@@ -521,7 +521,7 @@ export function buildGroupRosterMacro(
         if (key === GROUP_SELF_KEY) return `${userName}（用户本人）`;
         const member = getGroupMemberIdentities(session).find(item => item.id === key);
         if (member?.type === "user") {
-            return getGroupUserIdentities(session).find(identity => identity.id === member.userIdentityId)?.name || userName;
+            return getGroupUserIdentityLabel(session, member.userIdentityId) || userName;
         }
         return memberNames.find(m => m.id === key)?.name || "未知";
     };
