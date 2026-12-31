@@ -66,7 +66,7 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
         .filter((identity): identity is NonNullable<typeof identity> => Boolean(identity));
     const withIdentities = selectedIdentities.length > 0;
     const charCount = selectedChoices.length;
-    const canNext = charCount >= 1 && charCount + Math.max(selectedIdentities.length, 1) - 1 >= 2;
+    const canNext = charCount >= 1 && (isSpectator ? charCount >= 2 : charCount + Math.max(selectedIdentities.length, 1) >= 2);
     const pickedAny = charCount + selectedIdentities.length > 0;
 
     const toggleMember = (key: string) => {
@@ -109,7 +109,7 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
                                                 {choice.avatar ? <img src={choice.avatar} alt="" /> : <ChatFallbackAvatar />}
                                             </div>
                                             <span className="chat-contact-name">
-                                                {choice.character.name}
+                                                {choice.displayName}
                                                 <span className="block text-[11px] opacity-65">{choice.lineName}</span>
                                             </span>
                                         </div>
