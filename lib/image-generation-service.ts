@@ -1072,17 +1072,24 @@ export async function generateImageFromConfiguredApi(params: {
   if (params.characterId) {
     const binding = resolveBinding(loadBindingConfig(), params.characterId, "chat");
     const next = { ...settings };
-    if (binding.imageApiConfigId && settings.imageApiConnections?.some(item => item.id === binding.imageApiConfigId)) {
-      next.activeImageApiConnectionId = binding.imageApiConfigId;
+    if (binding.imageApiConfigId) {
+      const selectedConnection = settings.imageApiConnections?.find(item => item.id === binding.imageApiConfigId);
+      if (selectedConnection) {
+        next.activeImageApiConnectionId = selectedConnection.id;
+        next.provider = selectedConnection.provider;
+      }
     }
     if (binding.imagePresetId) {
       if (settings.openaiPresets?.some(item => item.id === binding.imagePresetId)) {
         next.activeOpenAiPresetId = binding.imagePresetId;
+        next.provider = "openai";
       }
       if (settings.novelai?.stylePresets?.some(item => item.id === binding.imagePresetId)) {
         next.novelai = { ...settings.novelai, activeStylePresetId: binding.imagePresetId };
+        next.provider = "novelai";
       } else if (settings.novelai?.presets?.some(item => item.id === binding.imagePresetId)) {
         next.novelai = { ...settings.novelai, activePresetId: binding.imagePresetId };
+        next.provider = "novelai";
       }
     }
     settings = next;
