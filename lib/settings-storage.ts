@@ -1505,6 +1505,21 @@ export function resolveBinding(
             if (resolved.mcpApiConfigId !== slot.mcpApiConfigId) resolved.mcpModelId = slot.mcpModelId;
             resolved.mcpApiConfigId = slot.mcpApiConfigId;
         }
+        const auxiliaryPairs = [
+            ["memorySummaryApiConfigId", "memorySummaryModelId"],
+            ["embeddingApiConfigId", "embeddingModelId"],
+            ["mascotApiConfigId", "mascotModelId"],
+            ["reasoningTranslateApiConfigId", "reasoningTranslateModelId"],
+            ["qaApiConfigId", "qaModelId"],
+            ["mixologyApiConfigId", "mixologyModelId"],
+        ] as const;
+        for (const [apiField, modelField] of auxiliaryPairs) {
+            const nextApiId = slot[apiField];
+            if (nextApiId) {
+                if (resolved[apiField] !== nextApiId) resolved[modelField] = slot[modelField];
+                resolved[apiField] = nextApiId;
+            }
+        }
         if (slot.imageApiConfigId) resolved.imageApiConfigId = slot.imageApiConfigId;
         if (slot.imagePresetId) resolved.imagePresetId = slot.imagePresetId;
         if (slot.onlineModelId) resolved.onlineModelId = slot.onlineModelId;
