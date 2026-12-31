@@ -54,6 +54,10 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [addResult, setAddResult] = useState<Character | null | undefined>(undefined);
     const [isSendingAdd, setIsSendingAdd] = useState(false);
     const [greetingText, setGreetingText] = useState("");
+    const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
+    useEffect(() => {
+        setSelectedGreetingIndex(0);
+    }, [addResult?.id]);
     // 添加页是否由名片打开：返回时应回到原聊天室而非联系人列表
     const addFromCardRef = useRef(false);
     const mascotSettings = useSyncExternalStore(subscribeMascotSettings, getMascotSettingsSnapshot, getMascotSettingsSnapshot);
@@ -554,6 +558,26 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                     {isSendingAdd && addResult && (
                         <div className="page-menu">
                             <p className="menu-group-desc mx-0">发送添加朋友申请</p>
+                            {addResult.greetings && addResult.greetings.length > 0 && (
+                                <div className="menu-group">
+                                    <label className="menu-item !items-start flex-col gap-2">
+                                        <span className="menu-label">初始开场白</span>
+                                        <span className="menu-desc">选择一条酒馆开场作为当前主线的第一条角色前文；选择空白则不注入开场剧情。</span>
+                                        <select
+                                            value={selectedGreetingIndex}
+                                            onChange={event => setSelectedGreetingIndex(Number(event.target.value))}
+                                            className="ui-select w-full"
+                                        >
+                                            <option value={-1}>空白开场</option>
+                                            {addResult.greetings.map((greeting, index) => (
+                                                <option key={index} value={index}>
+                                                    {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                </div>
+                            )}
                             <div className="menu-group">
                                 <div className="menu-item !items-start">
                                     <textarea
@@ -587,6 +611,12 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                             kvSet(PENDING_REPLY_PREFIX + newSession.id, "1");
                                         } else {
                                             pushChatMessage({ sessionId: newSession.id, role: "system", content: `${userName}已添加了${addResult.name || "用户"}，现在可以开始聊天了。`, status: "sent" });
+                                        }
+                                        if (!isReAdd && selectedGreetingIndex >= 0) {
+                                            const opening = addResult.greetings?.[selectedGreetingIndex];
+                                            if (opening?.trim()) {
+                                                pushChatMessage({ sessionId: newSession.id, role: "assistant", content: opening, status: "sent" });
+                                            }
                                         }
                                         if (greetingText.trim()) {
                                             pushChatMessage({ sessionId: newSession.id, role: "user", content: greetingText.trim(), status: "sent" });
