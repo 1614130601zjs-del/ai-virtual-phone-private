@@ -661,8 +661,8 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
             {showGroupCreate && (
                 <GroupCreateModal
                     onClose={() => setShowGroupCreate(false)}
-                    onCreate={(groupName, participantIds, isSpectator, userIdentityIds) => {
-                        const newSession = createGroupSession(groupName, participantIds, { isSpectator, userIdentityIds });
+                    onCreate={(groupName, participantIds, isSpectator, userIdentityIds, participantLineSessionIds) => {
+                        const newSession = createGroupSession(groupName, participantIds, { isSpectator, userIdentityIds, participantLineSessionIds });
                         const allIdentities = loadUserIdentities();
                         // 双 user 群：第一个身份邀请其余的人（角色 + 别的身份）
                         const identityNames = userIdentityIds
@@ -670,8 +670,14 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             .filter((name): name is string => Boolean(name));
                         const userName = identityNames[0] ?? resolveUserIdentity()?.name ?? "用户";
                         const allChars = loadCharacters();
+                        const allSessions = loadChatSessions();
                         const memberNames = [
-                            ...participantIds.map(id => allChars.find(c => c.id === id)?.name ?? "未知"),
+                            ...participantIds.map((id, index) => {
+                                const characterName = allChars.find(c => c.id === id)?.name ?? "未知";
+                                const lineSessionId = participantLineSessionIds?.[index];
+                                const line = lineSessionId ? allSessions.find(item => item.id === lineSessionId) : undefined;
+                                return line && line.lineName && line.lineName !== "主线" ? `${characterName}（${line.lineName}）` : characterName;
+                            }),
                             ...identityNames.slice(1),
                         ].join("、");
                         pushChatMessage({
