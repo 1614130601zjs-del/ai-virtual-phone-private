@@ -1278,7 +1278,12 @@ export function setChatSessionHomeDisplay(sessionId: string, display: "shown" | 
     const sessions = loadChatSessions();
     const target = sessions.find(item => item.id === sessionId && !item.isGroup);
     if (!target) throw new Error("找不到要调整展示状态的存档");
-    const updated = { ...target, homeDisplay: display, updatedAt: new Date().toISOString() };
+    const updated = {
+        ...target,
+        homeDisplay: display,
+        ...(display === "shown" ? { isRemovedFromHome: false, isHiddenFromList: false } : {}),
+        updatedAt: new Date().toISOString(),
+    };
     saveChatSessions(sessions.map(item => item.id === sessionId ? updated : item));
     return updated;
 }
@@ -1290,7 +1295,7 @@ export function setDefaultChatLineSession(sessionId: string): ChatSession {
     if (!target) throw new Error("找不到要设为主线的存档");
     const updated = sessions.map(item => {
         if (item.isGroup || item.contactId !== target.contactId) return item;
-        if (item.id === sessionId) return { ...item, isDefaultLine: true, homeDisplay: "default" as const, lineName: item.lineName || "主线" };
+        if (item.id === sessionId) return { ...item, isDefaultLine: true, homeDisplay: "default" as const, isRemovedFromHome: false, isHiddenFromList: false, lineName: item.lineName || "主线" };
         if (item.isDefaultLine) return { ...item, isDefaultLine: false, homeDisplay: "hidden" as const };
         return item;
     });
