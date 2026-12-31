@@ -1077,9 +1077,14 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
             "direct");
     }
     const requestedConnectionId = typeof settings?.activeImageApiConnectionId === "string" ? settings.activeImageApiConnectionId : "";
+    const migratedActiveConnectionId = provider === "openai"
+        ? `image_api_openai_${activeOpenAiPresetId}`
+        : "image_api_novelai_default";
     const activeImageApiConnectionId = imageApiConnections.some(item => item.id === requestedConnectionId && item.provider === provider)
         ? requestedConnectionId
-        : (imageApiConnections.find(item => item.provider === provider)?.id || "");
+        : (imageApiConnections.some(item => item.id === migratedActiveConnectionId && item.provider === provider)
+            ? migratedActiveConnectionId
+            : (imageApiConnections.find(item => item.provider === provider)?.id || ""));
 
     const rawNai = settings?.novelai;
     let naiPresets = Array.isArray(rawNai?.presets) && rawNai.presets.length > 0
