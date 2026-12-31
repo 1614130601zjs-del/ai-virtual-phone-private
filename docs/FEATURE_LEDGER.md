@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | 语言模型库 | 管理多个 API 渠道及其可调用模型清单；拉取模型不自动设置默认模型 | 开发中 | `components/settings/api-settings.tsx`、`components/settings/api-config-editor.tsx`、`lib/settings-types.ts` | 新增渠道、拉取模型、刷新后保留；不出现自动默认模型 |
 | 模型配置 | 独立绑定线上、线下、MCP API 与具体模型 | 开发中 | `components/settings/binding-manager.tsx`、`lib/settings-storage.ts`、`lib/chat-engine.ts` | 各用途独立保存、刷新后生效、实际请求使用对应渠道和模型 |
-| 记忆 API | 全局及角色级独立绑定记忆总结 API；保留 Embedding 等辅助用途 | 开发中 | `components/settings/binding-manager.tsx`、`components/chat/role-api-settings-sheet.tsx`、`lib/settings-storage.ts` | 全局/角色覆盖分别生效，不串角色，旧辅助 API 配置兼容 |
+| 记忆 API | 全局及角色级独立绑定记忆总结 API，并可分别选择记忆总结与 Embedding 具体模型；保留其他辅助用途 | 开发中 | `components/settings/binding-manager.tsx`、`components/chat/role-api-settings-sheet.tsx`、`lib/settings-storage.ts`、`lib/memory-summarizer.ts` | 全局/角色覆盖分别生效，不串角色，切换 API 时清除不匹配的继承模型，旧辅助 API 配置兼容 |
 | 生图 API 接入库 | 多条 OpenAI/NovelAI API 接入（URL、Token、请求方式），与提示词/参数预设分离 | 开发中 | `components/settings/image-generation-settings.tsx`、`lib/settings-types.ts`、`lib/settings-storage.ts`、`lib/image-generation-service.ts` | 多条接入可增删改选；凭证迁移不丢；预设切换不改变 API 接入 |
 | 生图预设 | OpenAI 提示词预设、NovelAI 参数预设、画师串、Vibe 池/组保持独立且兼容旧数据 | 开发中 | `components/settings/image-generation-settings.tsx`、`lib/settings-storage.ts` | 旧预设、画师串、Vibe 编码和分组完整保留 |
 | 生图绑定 | 全局及角色级分别绑定生图 API 和生图预设 | 开发中 | `components/settings/binding-manager.tsx`、`components/chat/role-api-settings-sheet.tsx`、`lib/image-generation-service.ts` | 实际生成按角色解析独立绑定；未覆盖时逐项继承全局 |
@@ -24,5 +24,7 @@
 
 ## 当前验收记录
 
-- 代码已进入 `main`，但本轮 API/生图改造尚未完成完整构建、端到端验收和旧功能回归。
+- 代码已进入 `main`；线上/线下/MCP 及记忆/Embedding 模型均有独立模型槽位。切换 API 来源时会清除来自上层、可能与新 API 不匹配的模型继承值。
+- 生图 API 接入库已与 OpenAI/NovelAI 预设 UI 分离；旧 OpenAI 预设凭证和 NovelAI Token 会迁移到接入库，且迁移时优先保留旧激活预设对应的接入。
+- 本轮 API/生图改造尚未完成完整构建、端到端验收和旧功能回归；预览部署仍待 GitHub Actions 完成。
 - 在验证通过前，本账本中的本轮功能均保持「开发中」或「待回归」。
