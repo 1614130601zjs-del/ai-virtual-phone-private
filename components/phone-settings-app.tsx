@@ -132,6 +132,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const [floatingDockSheetOpen, setFloatingDockSheetOpen] = useState(false);
     const [keepAlive, setKeepAlive] = useState(false);
     const [fullscreenEnabled, setFullscreenEnabled] = useState(false);
+    const [avatarRadius, setAvatarRadius] = useState(50);
     // 角色电脑：施工中弹窗（返回 / 仍要看看）
     const pageBodyRef = useRef<HTMLDivElement | null>(null);
 
@@ -330,7 +331,11 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         switch (currentPage) {
             case "chatAppearance": {
                 const style = loadGlobalChatStyle();
-                return <ChatLayoutPage embedded value={style.layout} customCSS={style.css} onBack={() => {}} onSave={(layout, css) => {
+                return <ChatLayoutPage embedded value={style.layout} customCSS={style.css} avatarRadius={avatarRadius} onAvatarRadiusChange={(next) => {
+                    const value = Math.max(0, Math.min(50, Math.round(next)));
+                    setAvatarRadius(value);
+                    saveChatAppSettings({ ...loadChatAppSettings(), avatarRadius: value });
+                }} onBack={() => {}} onSave={(layout, css) => {
                     saveGlobalChatStyle({ layout, css });
                     onNotice("全局聊天排版已保存");
                 }} />;
@@ -413,6 +418,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         setPromptViewerEnabled(settings.promptViewerEnabled === true);
         setQuickActionEnabled(settings.quickActionEnabled === true);
         setFloatingDockEnabled(settings.floatingDockEnabled === true);
+        setAvatarRadius(typeof settings.avatarRadius === "number" ? Math.max(0, Math.min(50, Math.round(settings.avatarRadius))) : 50);
         setKeepAlive(loadKeepAlive());
         setFullscreenEnabled(readPwaDisplayPreference(document.cookie) === "fullscreen");
     }, []);
