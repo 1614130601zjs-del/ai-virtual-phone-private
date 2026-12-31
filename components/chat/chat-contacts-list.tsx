@@ -58,6 +58,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [isSendingAdd, setIsSendingAdd] = useState(false);
     const [greetingText, setGreetingText] = useState("");
     const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
+    const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
     useEffect(() => {
         setSelectedGreetingIndex(0);
     }, [addResult?.id]);
@@ -560,26 +561,32 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                     {isSendingAdd && addResult && (
                         <div className="page-menu">
                             <p className="menu-group-desc mx-0">发送添加朋友申请</p>
-                            {addResult.greetings && addResult.greetings.length > 0 && (
-                                <div className="menu-group">
-                                    <label className="menu-item !items-start flex-col gap-2">
-                                        <span className="menu-label">初始开场白</span>
-                                        <span className="menu-desc">选择一条酒馆开场作为当前主线的第一条角色前文；选择空白则不注入开场剧情。</span>
-                                        <select
-                                            value={selectedGreetingIndex}
-                                            onChange={event => setSelectedGreetingIndex(Number(event.target.value))}
-                                            className="ui-select w-full"
-                                        >
-                                            <option value={-1}>空白开场</option>
-                                            {addResult.greetings.map((greeting, index) => (
-                                                <option key={index} value={index}>
-                                                    {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\s+/g, " ").slice(0, 48)}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                </div>
-                            )}
+                            <div className="menu-group">
+                                <label className="menu-item !items-start flex-col gap-2">
+                                    <span className="menu-label">初始开场白</span>
+                                    <span className="menu-desc">选择一条酒馆开场作为当前主档的第一条角色前文；选择空白则不注入开场剧情。</span>
+                                    <select
+                                        value={selectedGreetingIndex}
+                                        onChange={event => setSelectedGreetingIndex(Number(event.target.value))}
+                                        className="ui-select w-full"
+                                    >
+                                        <option value={-1}>空白开场</option>
+                                        {(addResult.greetings || []).map((greeting, index) => (
+                                            <option key={index} value={index}>
+                                                {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\s+/g, " ").slice(0, 48)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {addResult.greetings?.[selectedGreetingIndex] && (
+                                        <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setPreviewGreeting(addResult.greetings?.[selectedGreetingIndex] || "")}>
+                                            查看完整开场白
+                                        </button>
+                                    )}
+                                    {(!addResult.greetings || addResult.greetings.length === 0) && (
+                                        <span className="menu-desc">这张角色卡没有已保存的酒馆开场白，可以选择空白开场并填写打招呼信息。</span>
+                                    )}
+                                </label>
+                            </div>
                             <div className="menu-group">
                                 <div className="menu-item !items-start">
                                     <textarea
@@ -632,6 +639,17 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                     className="ui-btn ui-btn-success w-full"
                                 >发送</button>
                                 <button onClick={() => setIsSendingAdd(false)} className="ui-btn ui-btn-ghost w-full">取消</button>
+                            </div>
+                        </div>
+                    )}
+                    {previewGreeting !== null && (
+                        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4" onClick={() => setPreviewGreeting(null)}>
+                            <div className="w-full max-w-lg max-h-[80vh] overflow-hidden rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] shadow-xl" onClick={event => event.stopPropagation()}>
+                                <div className="flex items-center justify-between border-b border-[var(--c-border)] px-4 py-3">
+                                    <span className="font-semibold text-[var(--c-text)]">完整开场白</span>
+                                    <button type="button" className="ui-bare-btn" onClick={() => setPreviewGreeting(null)} aria-label="关闭">×</button>
+                                </div>
+                                <div className="max-h-[65vh] overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 text-sm leading-6 text-[var(--c-text)]">{previewGreeting}</div>
                             </div>
                         </div>
                     )}
