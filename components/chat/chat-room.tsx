@@ -2970,7 +2970,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     // Helper: process group chat AI response parts with media filtering
     const processGroupParts = async (
-        results: { characterId: string; characterName: string; responseText: string }[],
+        results: { characterId: string; characterName: string; responseText: string; characterAccountId?: string }[],
         msgsSetter: typeof setMessages,
         guard?: GenerationRunGuard,
         roundReasoning?: string,
@@ -3088,6 +3088,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         editableResponseText,
                         // 系统小字样式不显示面板，不在这里挂载（见 canCarryFoldedPanel）
                         senderCharacterId: r.characterId,
+                        ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
                         senderName: applied.senderName,
                     });
                     savedAnyPart = true;
@@ -3111,6 +3112,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         responseRoundId,
                         editableResponseText,
                         senderCharacterId: r.characterId,
+                        ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
                         senderName: r.characterName,
                     });
                     savedAnyPart = true;
@@ -3158,6 +3160,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         editableResponseText,
                         // 系统小字样式不显示面板，不在这里挂载（见 canCarryFoldedPanel）
                         senderCharacterId: r.characterId,
+                        ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
                         senderName: pokeSender,
                     });
                     savedAnyPart = true;
@@ -3191,6 +3194,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     stateValues: attachHere && stateValues.length > 0 ? stateValues : undefined,
                     freshStateValues: attachHere ? freshStateValues : undefined,
                     senderCharacterId: r.characterId,
+                    ...(r.characterAccountId ? { senderCharacterAccountId: r.characterAccountId } : {}),
                     senderName: r.characterName,
                 }, guard);
                 throwIfGenerationStopped(guard);
