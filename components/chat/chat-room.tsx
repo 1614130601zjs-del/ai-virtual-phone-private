@@ -105,11 +105,9 @@ import { extractTextToolDirectiveText } from "@/lib/text-tool-protocol";
 import { emitChatPluginEvent, getChatPluginHookBus, runChatPluginTransform } from "@/lib/chat-plugin-hooks";
 import { CHAT_PLUGIN_TOAST_EVENT, getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
 import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
-import { AvatarCropDialog } from "@/components/chat/avatar-crop-dialog";
 import { useChatAvatarOverrides } from "@/components/chat/use-chat-avatar-overrides";
 import { bubbleSkinProps, ChatDecorStyles, PendantAvatar, pendantFrameProps, pendantHostProps, useSessionDecor } from "@/components/chat/chat-decor";
 import { AvatarFrameOverlay } from "@/components/chat/avatar-frame-workshop";
-import { saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 
 // ── Call system message detection ──────────────────────────
 // Call messages are stored with user/assistant role for correct prompt alternation,
@@ -1479,13 +1477,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         return overrides;
     }, [session.id, session.isGroup, session.participantIds, session.participantLineSessionIds]);
     const groupLineAvatarUrls = useChatAvatarOverrides(groupLineAvatarOverrides);
-    const [avatarEditKey, setAvatarEditKey] = useState<string | null>(null);
     // 叠在美化上面的气泡和头像挂件（聊天信息 → 气泡和挂件）
     const { decor, decorOf } = useSessionDecor(session.id);
-    const avatarTapTimerRef = useRef<number | null>(null);
     useEffect(() => {
         setAvatarOverrides(session.avatarOverrides);
-        setAvatarEditKey(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session.id]);
     // 角色自己换头像、删提示换回去、照片裁好存进图片库：存储那边改了这个聊天的头像，这里跟上
@@ -2126,35 +2121,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         return () => window.removeEventListener(CHAT_BG_COMPLETE, handler);
     }, [session.id, syncMessagesFromStorage]);
 
-
-    const saveAvatarOverride = (key: string, ref: string | undefined) => {
-        const next = { ...(session.avatarOverrides || {}) };
-        if (ref) next[key] = ref;
-        else delete next[key];
-        const value = Object.keys(next).length > 0 ? next : undefined;
-        const sessions = loadChatSessions();
-        const index = sessions.findIndex(s => s.id === session.id);
-        if (index !== -1) {
-            sessions[index] = { ...sessions[index], avatarOverrides: value };
-            saveChatSessions(sessions);
-        }
-        Object.assign(session, { avatarOverrides: value });
-        setAvatarOverrides(value);
-    };
-
-    /** 点一下角色头像换头像；双击还是拍一拍，所以先等一下看有没有第二下 */
-    const handleCharAvatarTap = (characterId: string) => {
-        if (isMultiSelectMode) return;
-        if (avatarTapTimerRef.current !== null) {
-            window.clearTimeout(avatarTapTimerRef.current);
-            avatarTapTimerRef.current = null;
-            return;
-        }
-        avatarTapTimerRef.current = window.setTimeout(() => {
-            avatarTapTimerRef.current = null;
-            setAvatarEditKey(characterId);
-        }, 300);
-    };
 
     // Group chat: map of characterId → Character for quick lookup
     const groupCharMap = useMemo(() => {
@@ -7469,16 +7435,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                         return (
                                                             <>
                                                     <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id} sessionId={session.id} personKey={session.isGroup ? (senderMemberKey || senderChar?.id || "") : session.contactId}>
-                                                    <div onClick={() => {
-                                                        if (senderChar) handleCharAvatarTap(senderChar.id);
-                                                    }} onDoubleClick={() => {
-                                                        if (avatarTapTimerRef.current !== null) {
-                                                            window.clearTimeout(avatarTapTimerRef.current);
-                                                            avatarTapTimerRef.current = null;
-                                                        }
+                                                    <div onDoubleClick={() => {
                                                         const targetChar = senderChar;
                                                         if (targetChar) sendRichMessage("poke", { pokeTarget: targetChar.name });
-                                                    }} className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden cursor-pointer" {...pendantFrameProps(personDecor.pendant)}>
+                                                    }} className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden" {...pendantFrameProps(personDecor.pendant)}>
                                                         <PendantAvatar pendant={personDecor.pendant}>
                                                         {charAvatarUrl(senderChar) ? (
                                                             <img src={charAvatarUrl(senderChar)!} className="w-full h-full object-cover" alt="" />
@@ -7634,8 +7594,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         {msg.role === "user" && !isEmptyBubble && (
                                             <AvatarFrameOverlay side="user" sessionId={session.id} personKey={msgUserIdentity ? groupUserAvatarKey(session, msgUserIdentity.id) : "self"}>
                                             <div
-                                                className="chat-msg-avatar w-[40px] h-[40px] rounded-[20px] bg-[var(--c-page-body-bg)] shrink-0 flex items-center justify-center overflow-hidden cursor-pointer"
-                                                onClick={() => { if (!isMultiSelectMode) setAvatarEditKey(msgUserIdentity ? groupUserAvatarKey(session, msgUserIdentity.id) : "self"); }}
+                                                className="chat-msg-avatar w-[40px] h-[40px] rounded-[20px] bg-[var(--c-page-body-bg)] shrink-0 flex items-center justify-center overflow-hidden"
                                                 {...pendantHostProps(personDecor.pendant)}
                                                 {...pendantFrameProps(personDecor.pendant)}
                                             >
@@ -8514,36 +8473,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     </div>
                 </div>
             )}
-
-            {avatarEditKey && (() => {
-                const isSelf = avatarEditKey === "self" || avatarEditKey.startsWith("self:");
-                const target = isSelf ? null : (character?.id === avatarEditKey ? character : groupCharMap.get(avatarEditKey) || null);
-                if (!isSelf && !target) return null;
-                // 双 user 群：self = 主身份，self:身份id = 其余身份
-                const selfIdentity = isSelf && groupUserIdentities.length > 0
-                    ? (avatarEditKey === "self" ? groupUserIdentities[0] : groupUserIdentities.find(item => `self:${item.id}` === avatarEditKey) || null)
-                    : null;
-                const name = isSelf
-                    ? (selfIdentity?.name || userIdentity?.name || "我")
-                    : (!session.isGroup && session.alias) || target!.name;
-                return (
-                    <AvatarCropDialog
-                        title={`${name}的头像`}
-                        currentUrl={isSelf ? (selfIdentity ? personaAvatarUrl(selfIdentity) : userAvatarUrl) : charAvatarUrl(target)}
-                        canReset={Boolean(avatarOverrides?.[avatarEditKey])}
-                        onSave={async (blob) => {
-                            const id = await saveChatImageToIndexedDB(blob);
-                            saveAvatarOverride(avatarEditKey, id);
-                            setAvatarEditKey(null);
-                        }}
-                        onReset={() => {
-                            saveAvatarOverride(avatarEditKey, undefined);
-                            setAvatarEditKey(null);
-                        }}
-                        onClose={() => setAvatarEditKey(null)}
-                    />
-                );
-            })()}
 
             {showChatLineManager && !session.isGroup && (
                 <ChatLineManagerSheet session={session} onClose={() => setShowChatLineManager(false)} />
