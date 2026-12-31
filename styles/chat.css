@@ -597,21 +597,49 @@
   color: var(--c-icon-active);
 }
 
-/* ── Typing indicator (below header title) ── */
-.chat-typing-indicator {
+/* ── Chat header secondary row: identity switch and typing status coexist ── */
+.chat-header-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+}
+.chat-header-main-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-header-subline {
   position: absolute;
-  bottom: -12px;
   left: 50%;
+  bottom: -14px;
   transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(100%, calc(100vw - 132px));
+  min-width: 0;
+  line-height: 1;
+}
+.chat-typing-indicator {
+  position: static;
+  transform: none;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 48%;
+  overflow: hidden;
   font-size: calc(10px*var(--app-text-scale,1));
   line-height: 1;
   color: var(--c-icon);
   white-space: nowrap;
-  display: flex;
-  align-items: center;
   gap: 2px;
-  max-width: min(100%, calc(100vw - 132px));
-  overflow: hidden;
   animation: typing-fade-in .25s ease-out;
 }
 .chat-typing-dots {
@@ -1624,14 +1652,14 @@
   background: var(--c-bubble-other);
   color: var(--c-text-title);
 }
-/* 标题下面「以 XX 发言 ▾」：和「对方正在输入」同一个位置，生成时让给输入提示 */
+/* 标题下方的身份切换入口与输入状态并排显示，互不覆盖 */
 .chat-speaker-switch {
-  position: absolute;
-  bottom: -14px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
+  transform: none;
   display: inline-flex;
   align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 3px;
   padding: 0;
   border: 0;
@@ -1641,7 +1669,7 @@
   color: var(--c-icon);
   white-space: nowrap;
   cursor: pointer;
-  max-width: min(100%, calc(100vw - 132px));
+  max-width: 48%;
 }
 .chat-speaker-switch img {
   width: 12px;
@@ -1651,6 +1679,8 @@
   flex-shrink: 0;
 }
 .chat-speaker-switch-text {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
