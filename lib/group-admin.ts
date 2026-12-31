@@ -421,8 +421,16 @@ export function applyGroupAdminAction(
         case "transfer_owner": {
             updates.groupOwnerId = targetKey;
             if (targetMember) updates.groupOwnerIdentity = targetMember;
-            const legacyOwnerKey = getLegacyMemberKey(session, targetMember);
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== legacyOwnerKey);
+            const legacyTargetKey = getLegacyMemberKey(session, targetMember);
+            const actorMember = currentMembers.find(member => member.id === actorKey);
+            const legacyActorKey = getLegacyMemberKey(session, actorMember);
+            // 新群主不再保留管理员标记；原群主也不继承历史遗留的管理员别名。
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id =>
+                id !== targetKey
+                && id !== legacyTargetKey
+                && id !== actorKey
+                && id !== legacyActorKey
+            );
             break;
         }
         case "set_admin": {
