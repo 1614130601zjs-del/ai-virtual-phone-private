@@ -244,11 +244,13 @@ function resolveGroupToolActor(
     if (!actorName) {
         return { actorName, error: "群聊动作必须标注执行角色，请使用当前群成员名。" };
     }
-    const characterId = nameToId.get(actorName);
-    if (!characterId) {
+    const memberIdentityId = nameToId.get(actorName);
+    if (!memberIdentityId) {
         return { actorName, error: `群聊成员「${actorName}」不存在，请从当前群成员中选择。` };
     }
-    return { actorName, characterId };
+    // 发言身份可以是支线 session id；执行角色动作、工具权限仍使用基础角色 ID。
+    const lineSession = loadChatSessions().find(item => item.id === memberIdentityId && !item.isGroup);
+    return { actorName, characterId: lineSession?.contactId || memberIdentityId };
 }
 
 function attachGroupToolActor<T extends Awaited<ReturnType<typeof executeToolCalls>>[number]>(
