@@ -23,8 +23,7 @@ export type GroupRole = "owner" | "admin" | "member";
 // ── Roles ──────────────────────────────────────────────
 
 export function getGroupOwnerKey(session: ChatSession): string {
-    const owner = getGroupOwnerIdentity(session);
-    if (owner) return owner.id;
+    if (session.groupOwnerIdentity) return session.groupOwnerIdentity.id;
     if (session.groupOwnerId) {
         const members = getGroupMemberIdentities(session);
         const exact = members.find(member => member.id === session.groupOwnerId);
@@ -36,6 +35,8 @@ export function getGroupOwnerKey(session: ChatSession): string {
         const character = members.find(member => member.type === "character" && member.characterId === session.groupOwnerId);
         return character?.id || session.groupOwnerId;
     }
+    const owner = getGroupOwnerIdentity(session);
+    if (owner) return owner.id;
     const members = getGroupMemberIdentities(session);
     if (session.isSpectator) return members.find(member => member.type === "character")?.id || session.participantIds?.[0] || GROUP_SELF_KEY;
     return members.find(member => member.type === "user")?.id || GROUP_SELF_KEY;
