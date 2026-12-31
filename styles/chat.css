@@ -8524,7 +8524,7 @@
 .chat-avatar-crop-stage {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 0;
   background: var(--c-input);
   touch-action: none;
   cursor: grab;
