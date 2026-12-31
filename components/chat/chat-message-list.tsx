@@ -132,6 +132,8 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                 ? loadUserIdentities().find(item => item.id === identityId) || resolveUserIdentity()
                 : resolveUserIdentity();
             setIdentity(next);
+            // 身份切换后同步刷新列表快照，确保「当前 User」立即显示新身份对应的会话。
+            setSessions(loadChatSessions());
         };
         window.addEventListener("user-identity-changed", handleIdentityChanged);
         return () => window.removeEventListener("user-identity-changed", handleIdentityChanged);
@@ -319,7 +321,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                 if (userScope === "current" && identity?.id) {
                                     const sessionUserIds = s.userIdentityIds?.length
                                         ? s.userIdentityIds
-                                        : [s.activeUserIdentityId || resolveUserIdentity(s.contactId, "chat")?.id].filter((id): id is string => Boolean(id));
+                                        : [s.activeUserIdentityId || identity.id].filter((id): id is string => Boolean(id));
                                     if (!sessionUserIds.includes(identity.id)) return false;
                                 }
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
