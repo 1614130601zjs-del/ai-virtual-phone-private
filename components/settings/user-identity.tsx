@@ -234,6 +234,10 @@ export function UserIdentitySettings() {
             const nextOwnerLegacyKey = nextOwner?.type === "user"
                 ? (nextOwner.userIdentityId === remainingUserIds[0] ? "self" : undefined)
                 : nextOwner?.type === "character" && !nextOwner.characterAccountId ? nextOwner.characterId : undefined;
+            if (ownerRemoved && nextOwner) {
+                delete groupMutes[nextOwner.id];
+                if (nextOwnerLegacyKey) delete groupMutes[nextOwnerLegacyKey];
+            }
             const groupAdminIds = (session.groupAdminIds || []).filter(key =>
                 key !== memberKey
                 && !(wasPrimary && key === "self")
