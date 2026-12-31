@@ -82,3 +82,5 @@
 - 2027-01-01 非聊天内容 APP 兼容性保护：严格移除普通聊天的旧共享 API 回退时，保留非聊天内容 APP 的历史 `apiConfigId` 专属入口，避免把聊天绑定规则误套到其他 APP。普通 `appId=chat` 仍只读线上/线下明确绑定；MCP 与辅助用途仍各自独立。相关提交：`babf1af8`、`02dfb8a1`。待各内容 APP 实际请求回归。
 
 - 2027-01-01 API 模型候选与运行时校验收紧（待验收）：全局、角色、辅助用途选择器只提供 API 的 `selectedModels`；连接测试只测试已启用模型；普通聊天和 MCP 在实际请求前校验模型确实属于当前绑定 API 的可调用清单，缺失或不匹配时明确报错，不发起跨 API 拼接请求。非聊天内容 APP 的历史 `apiConfigId` 专属入口保留，避免本轮聊天规则误伤其他 APP。相关提交：`a0d40de8`、`3a781886`、`41d2e051`、`d1dc13d3`、`ec9ede06`、`babf1af8`、`02dfb8a1`、`3735147d`。
+
+- 2027-01-01 全局气泡选择与独立聊天优先级修复（待验收）：全局「当前聊天外观」页在未传 sessionId 且 mode="session" 时，原先只读取/写入 session 配置，无法保存 shared 选择；现根据 sharedDecorKey 读取 shared 选择，并在非素材库的全局外观模式写入 setSharedDecor。具体聊天仍只写入 setSessionDecor；resolveDecor 保持当前聊天独立选择优先、缺省继承全局选择，DECOR_NONE 仍可明确恢复系统默认。涉及 components/chat/chat-decor-page.tsx。提交 6df12eda78d04f589206f9ad38092cbebd9167cf，待构建、全局/单聊天切换、不同角色/存档隔离和 CSS 覆盖实测。
