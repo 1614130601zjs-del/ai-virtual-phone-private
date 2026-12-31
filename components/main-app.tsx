@@ -17,6 +17,7 @@ import { loadSplashLibrary, splashBootImage, splashBootPlan, syncSplashMirror, t
 import { getThemeAssetMap, readThemeProfile } from "@/lib/theme-storage";
 import { resolveActiveIconSkins, type ThemeProfile } from "@/lib/theme-types";
 import { hasPendingMcpOAuthCallback } from "@/lib/tool-executor";
+import { loadChatAppSettings, CHAT_APP_SETTINGS_UPDATED_EVENT } from "@/lib/chat-storage";
 
 const TEXT = {
   loading: "\u52A0\u8F7D\u4E2D...",
@@ -260,6 +261,19 @@ export function MainApp() {
   const [splashDismissed, setSplashDismissed] = useState(false);
   const [kvHydrateFailed, setKvHydrateFailed] = useState(false);
   const [initAttempt, setInitAttempt] = useState(0);
+
+  // 全局头像方圆：等 KV 水合完成后读取，设置变更时同步到根节点 CSS 变量。
+  useEffect(() => {
+    if (!hydrated) return;
+    const applyAvatarRadius = () => {
+      const raw = loadChatAppSettings().avatarRadius;
+      const radius = typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.min(50, raw)) : 50;
+      document.documentElement.style.setProperty("--float-avatar-radius", `${radius}%`);
+    };
+    applyAvatarRadius();
+    window.addEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, applyAvatarRadius);
+    return () => window.removeEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, applyAvatarRadius);
+  }, [hydrated]);
 
   useEffect(() => {
     let cancelled = false;

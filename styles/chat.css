@@ -8859,3 +8859,39 @@
   cursor: pointer;
 }
 .chat-decor-center:disabled { color: var(--c-icon); opacity: 0.5; }
+
+
+/* ── 全局头像方圆 ──
+   由「设置 → 聊天排版」中的滑杆统一控制，0% 为方形、50% 为圆形。 */
+:root { --float-avatar-radius: 50%; }
+.minimal-avatar-wrapper,
+.chat-contact-avatar,
+.freq-avatar,
+.freq-detail-avatar,
+.contact-avatar,
+.chat-speaker-avatar,
+.chat-msg-avatar,
+.chat-offline-avatar,
+.ui-chip-avatar,
+.settings-account-avatar,
+.user-avatar,
+.character-avatar,
+.profile-avatar {
+  border-radius: var(--float-avatar-radius, 50%) !important;
+  overflow: hidden;
+}
+.minimal-avatar-wrapper img,
+.chat-contact-avatar img,
+.freq-avatar img,
+.freq-detail-avatar img,
+.contact-avatar img,
+.chat-speaker-avatar img,
+.chat-msg-avatar img,
+.chat-offline-avatar img,
+.ui-chip-avatar img,
+.settings-account-avatar img,
+.user-avatar img,
+.character-avatar img,
+.profile-avatar img {
+  border-radius: inherit !important;
+}
