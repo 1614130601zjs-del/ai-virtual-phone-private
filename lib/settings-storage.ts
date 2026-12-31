@@ -1410,6 +1410,11 @@ export function resolveBinding(
     // Start with global defaults
     const resolved: BindingSlot = {
         apiConfigId: global.apiConfigId,
+        onlineApiConfigId: global.onlineApiConfigId || global.apiConfigId,
+        offlineApiConfigId: global.offlineApiConfigId || global.apiConfigId,
+        mcpApiConfigId: global.mcpApiConfigId,
+        imageApiConfigId: global.imageApiConfigId,
+        imagePresetId: global.imagePresetId,
         voiceConfigId: global.voiceConfigId,
         memorySummaryApiConfigId: global.memorySummaryApiConfigId,
         embeddingApiConfigId: global.embeddingApiConfigId,
@@ -1421,7 +1426,17 @@ export function resolveBinding(
     };
 
     const applySlot = (slot: BindingSlot): void => {
-        if (slot.apiConfigId) resolved.apiConfigId = slot.apiConfigId;
+        if (slot.apiConfigId) {
+            resolved.apiConfigId = slot.apiConfigId;
+            // Old saved configurations continue to serve both online and offline until either is overridden.
+            if (!slot.onlineApiConfigId) resolved.onlineApiConfigId = slot.apiConfigId;
+            if (!slot.offlineApiConfigId) resolved.offlineApiConfigId = slot.apiConfigId;
+        }
+        if (slot.onlineApiConfigId) resolved.onlineApiConfigId = slot.onlineApiConfigId;
+        if (slot.offlineApiConfigId) resolved.offlineApiConfigId = slot.offlineApiConfigId;
+        if (slot.mcpApiConfigId) resolved.mcpApiConfigId = slot.mcpApiConfigId;
+        if (slot.imageApiConfigId) resolved.imageApiConfigId = slot.imageApiConfigId;
+        if (slot.imagePresetId) resolved.imagePresetId = slot.imagePresetId;
         if (slot.voiceConfigId) resolved.voiceConfigId = slot.voiceConfigId;
         if (slot.memorySummaryApiConfigId) resolved.memorySummaryApiConfigId = slot.memorySummaryApiConfigId;
         if (slot.embeddingApiConfigId) resolved.embeddingApiConfigId = slot.embeddingApiConfigId;
