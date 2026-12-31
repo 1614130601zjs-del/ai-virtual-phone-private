@@ -295,14 +295,6 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                 return { ...b, defaults, appOverrides: newOverrides };
             });
             const next: BindingConfig = { ...prev, globalDefaults: gd, appDefaults: newAppDefaults, characterBindings: newBindings };
-            if (prev.memorySummaryApiConfigId && !validSets.api.has(prev.memorySummaryApiConfigId)) {
-                next.memorySummaryApiConfigId = undefined;
-                dirty = true;
-            }
-            if (prev.embeddingApiConfigId && !validSets.api.has(prev.embeddingApiConfigId)) {
-                next.embeddingApiConfigId = undefined;
-                dirty = true;
-            }
             for (const [apiField, modelField] of [
                 ["memorySummaryApiConfigId", "memorySummaryModelId"],
                 ["embeddingApiConfigId", "embeddingModelId"],
