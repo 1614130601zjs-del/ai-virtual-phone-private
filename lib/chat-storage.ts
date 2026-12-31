@@ -145,9 +145,9 @@ export type ChatSession = {
     participantLineSessionIds?: (string | null)[]; // 同索引支线身份 ID
     groupVideoBackgrounds?: Record<string, string>; // characterId|"self" → image ID
     // Group admin fields ("self" = the user)
-    groupOwnerId?: string; // "self" | characterId; legacy groups default to "self", spectator groups to first member
-    groupAdminIds?: string[]; // characterId | "self"
-    groupMutes?: Record<string, string>; // (characterId | "self") → mute expiry ISO
+    groupOwnerId?: string; // 兼容旧群；新群与群主转让后保存 GroupMemberIdentity.id
+    groupAdminIds?: string[]; // GroupMemberIdentity.id（旧群可能是 characterId / "self"）
+    groupMutes?: Record<string, string>; // GroupMemberIdentity.id → mute expiry ISO
     allowAdminActionsOnUser?: boolean; // characters may kick/mute the user (default off)
     isSpectator?: boolean; // 围观群：用户不在群内，只能生成/线下
     /** 主身份以外每个身份在群里的昵称（只改显示）；主身份的昵称还是 userNickname */
@@ -1474,9 +1474,7 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         ...(groupOwnerIdentity ? { groupOwnerIdentity } : {}),
         ...(options?.participantLineSessionIds ? { participantLineSessionIds: options.participantLineSessionIds } : {}),
         // 围观群用户不在群内，群主落在第一位成员头上
-        groupOwnerId: groupOwnerIdentity?.type === "character"
-            ? groupOwnerIdentity.characterId
-            : isSpectator ? participantIds[0] : "self",
+        groupOwnerId: groupOwnerIdentity?.id || (isSpectator ? participantIds[0] : "self"),
         ...(isSpectator ? { isSpectator: true } : {}),
         ...(userIdentityIds.length > 0 ? { userIdentityIds, activeUserIdentityId: userIdentityIds[0] } : {}),
     };
