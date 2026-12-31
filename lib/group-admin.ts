@@ -436,9 +436,12 @@ export function buildGroupRosterMacro(
     const ownerKey = getGroupOwnerKey(session);
     const adminKeys = (session.groupAdminIds || []).filter(key => key !== ownerKey && isGroupMemberKey(session, key));
     const identityMembers = getGroupMemberIdentities(session);
-    const allKeys: string[] = identityMembers.length
-        ? identityMembers.map(member => member.id)
-        : [...(session.isSpectator ? [] : [GROUP_SELF_KEY]), ...memberNames.map(m => m.id)];
+    const hasUserIdentities = identityMembers.some(member => member.type === "user");
+    const allKeys: string[] = [
+        ...(!session.isSpectator && !hasUserIdentities ? [GROUP_SELF_KEY] : []),
+        ...identityMembers.map(member => member.id),
+        ...(identityMembers.length ? [] : memberNames.map(member => member.id)),
+    ];
     const plainKeys = allKeys.filter(key => key !== ownerKey && !adminKeys.includes(key));
 
     const lines: string[] = ["<group_roster>"];
