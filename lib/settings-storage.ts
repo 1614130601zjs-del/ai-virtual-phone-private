@@ -1318,11 +1318,8 @@ export function ensureGlobalBindingDefaults(): void {
     const global = config.globalDefaults;
     let changed = false;
 
-    const apiConfigs = loadApiConfigs();
-    if (apiConfigs.length > 0 && !apiConfigs.some(c => c.id === global.apiConfigId)) {
-        global.apiConfigId = apiConfigs[0].id;
-        changed = true;
-    }
+    // API 接入库只是可调用资源池，不再自动指定旧版共享聊天 API。
+    // 线上、线下、MCP 必须分别通过完整的 API + 模型绑定选择。
     const presets = loadPresets();
     if (presets.length > 0 && !presets.some(p => p.id === global.presetId)) {
         global.presetId = (presets.find(p => p.builtIn) ?? presets[0]).id;
@@ -1449,9 +1446,10 @@ export function resolveBinding(
 
     // Start with global defaults
     const resolved: BindingSlot = {
-        apiConfigId: global.apiConfigId,
-        onlineApiConfigId: global.onlineApiConfigId || global.apiConfigId,
-        offlineApiConfigId: global.offlineApiConfigId || global.apiConfigId,
+        // 旧 apiConfigId 仅保留在存储中兼容读取，不再参与任何聊天用途解析。
+        apiConfigId: undefined,
+        onlineApiConfigId: global.onlineApiConfigId,
+        offlineApiConfigId: global.offlineApiConfigId,
         mcpApiConfigId: global.mcpApiConfigId,
         imageApiConfigId: global.imageApiConfigId,
         imagePresetId: global.imagePresetId,
@@ -1480,19 +1478,8 @@ export function resolveBinding(
     };
 
     const applySlot = (slot: BindingSlot): void => {
-        if (slot.apiConfigId) {
-            const legacyApiChanged = resolved.apiConfigId !== slot.apiConfigId;
-            resolved.apiConfigId = slot.apiConfigId;
-            // Old saved configurations continue to serve both online and offline until either is overridden.
-            if (!slot.onlineApiConfigId) {
-                if (legacyApiChanged) resolved.onlineModelId = slot.onlineModelId;
-                resolved.onlineApiConfigId = slot.apiConfigId;
-            }
-            if (!slot.offlineApiConfigId) {
-                if (legacyApiChanged) resolved.offlineModelId = slot.offlineModelId;
-                resolved.offlineApiConfigId = slot.apiConfigId;
-            }
-        }
+        // 旧版共享 apiConfigId 不再作为线上/线下的隐式回退。
+        // 只有显式绑定的 onlineApiConfigId / offlineApiConfigId 才能进入请求链路。
         if (slot.onlineApiConfigId) {
             if (resolved.onlineApiConfigId !== slot.onlineApiConfigId) resolved.onlineModelId = slot.onlineModelId;
             resolved.onlineApiConfigId = slot.onlineApiConfigId;
