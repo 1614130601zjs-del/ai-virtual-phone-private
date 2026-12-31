@@ -73,7 +73,7 @@ type SubPage =
 
 const SETTINGS_MENU = [
     { id: "chatAppearance", icon: Image, label: "聊天排版", desc: "全局实时预览、布局与 CSS 皮肤", iconColor: CONTENT_APP_ACCENTS.chat, glass: "chat" },
-    { id: "models", icon: SlidersHorizontal, label: "模型与服务", desc: "语言模型、生图模型与语音模型", iconColor: BINDING_ACCENTS.api, glass: "api" },
+    { id: "models", icon: SlidersHorizontal, label: "模型与服务", desc: "模型资源、API 接入与用途绑定", iconColor: BINDING_ACCENTS.api, glass: "api" },
     { id: "voice", icon: Mic, label: "语音模型", desc: "语音合成与语音识别", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
     { id: "imageGeneration", icon: Image, label: "生图模型", desc: "GPT 与 NovelAI 生图配置", iconColor: CONTENT_APP_ACCENTS.moments , glass: "image-generation" },
     { id: "presets", icon: Fingerprint, label: "预设", desc: "角色预设", iconColor: BINDING_ACCENTS.preset , glass: "presets" },
@@ -342,8 +342,9 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             label="模型类型"
                             className="card-grid-model-types"
                             items={[
-                                { id: "languageModels", icon: HardDrive, label: "语言模型", desc: "聊天、MCP、记忆与辅助任务", iconColor: BINDING_ACCENTS.api, onClick: () => setCurrentPage("languageModels") },
-                                { id: "imageGeneration", icon: Image, label: "生图模型", desc: "GPT 生图与 NovelAI 独立配置", iconColor: CONTENT_APP_ACCENTS.moments, onClick: () => setCurrentPage("imageGeneration") },
+                                { id: "languageModels", icon: HardDrive, label: "语言模型", desc: "API 渠道与可调用模型清单，不设置默认模型", iconColor: BINDING_ACCENTS.api, onClick: () => setCurrentPage("languageModels") },
+                                { id: "imageGeneration", icon: Image, label: "生图模型", desc: "独立保存多套生图 API 接入信息", iconColor: CONTENT_APP_ACCENTS.moments, onClick: () => setCurrentPage("imageGeneration") },
+                                { id: "binding", icon: Link2, label: "模型配置", desc: "分配线上、线下、MCP、记忆与生图用途", iconColor: BINDING_ACCENTS.identity, onClick: () => setCurrentPage("binding") },
                                 { id: "voice", icon: Mic, label: "语音模型", desc: "语音合成 TTS 与语音识别 STT", iconColor: BINDING_ACCENTS.voice, onClick: () => setCurrentPage("voice") },
                             ]}
                         />
