@@ -189,7 +189,12 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                         <button className="page-back-btn shrink-0 mr-2" type="button" onClick={onCloseApp} aria-label="返回">
                             <ChevronLeft size={24} strokeWidth={1.5} />
                         </button>
-                        <div className="flex items-center gap-[10px]">
+                        <button
+                            type="button"
+                            className="flex items-center gap-[10px] text-left rounded-full min-w-0"
+                            onClick={() => setShowUserProfile(true)}
+                            aria-label="打开 User 账号管理"
+                        >
                             <div className="w-[36px] h-[36px] rounded-full overflow-hidden bg-[var(--c-input)] flex items-center justify-center shrink-0">
                                 {identity?.avatarUrl ? (
                                     <img src={identity.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
@@ -201,10 +206,10 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                 <span className="ts-16 font-bold text-[var(--c-text-title)] leading-tight">{identity?.name || "用户"}</span>
                                 <div className="flex items-center gap-1 mt-1">
                                     <span className="w-[8px] h-[8px] rounded-full bg-[#2dd36f]"></span>
-                                    <span className="ts-10 text-[var(--c-icon)] font-medium">在线</span>
+                                    <span className="ts-10 text-[var(--c-icon)] font-medium">在线 · 管理 User</span>
                                 </div>
                             </div>
-                        </div>
+                        </button>
                     </div>
                 }
                 rightAction={
@@ -255,8 +260,20 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                 }
             >
                 <div className="px-5 pt-5 pb-3">
-                    <div className="flex items-center justify-between mb-4 mt-2">
+                    <div className="flex items-center justify-between gap-3 mb-4 mt-2">
                         <span className="ts-28 font-bold text-[var(--c-text-title)]">Chats</span>
+                        <label className="flex items-center gap-1.5 text-[var(--c-icon)] ts-12 shrink-0">
+                            <span>User</span>
+                            <select
+                                aria-label="聊天列表 User 范围"
+                                value={userScope}
+                                onChange={(event) => setUserScope(event.target.value as "current" | "all")}
+                                className="bg-transparent border-0 outline-none font-semibold text-[var(--c-text-title)]"
+                            >
+                                <option value="current">当前</option>
+                                <option value="all">所有</option>
+                            </select>
+                        </label>
                     </div>
                     <div className="chat-search-bar">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--c-icon)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -279,22 +296,6 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             {{ all: "All", private: "Private", group: "Groups" }[tab]}
                         </button>
                     ))}
-                </div>
-                <div className="flex items-center gap-2 px-5 pt-3 pb-1">
-                    <button
-                        type="button"
-                        className={`chat-list-tab${userScope === "current" ? " active" : ""}`}
-                        onClick={() => setUserScope("current")}
-                    >
-                        当前 User
-                    </button>
-                    <button
-                        type="button"
-                        className={`chat-list-tab${userScope === "all" ? " active" : ""}`}
-                        onClick={() => setUserScope("all")}
-                    >
-                        所有 User
-                    </button>
                 </div>
                 <div className="px-5 pt-2 flex flex-col">
                     {(() => {
