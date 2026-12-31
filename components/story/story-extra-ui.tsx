@@ -697,7 +697,7 @@ export function StoryBindingPicker({
 
 // ── 剧情正篇的绑定：就是设置 → 绑定 → 这个角色 → 剧情 那一格（API、预设、世界书、正则），两边改的是同一份 ──
 
-const MAIN_SLOT_FIELD: Record<StoryBindingKind, CharacterAppSlotField> = {
+const MAIN_SLOT_FIELD: Record<StoryBindingKind, "apiConfigId" | "presetId" | "worldBookIds" | "regexIds"> = {
   api: "apiConfigId",
   preset: "presetId",
   worldBooks: "worldBookIds",
