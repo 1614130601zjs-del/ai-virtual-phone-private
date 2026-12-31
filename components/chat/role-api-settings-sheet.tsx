@@ -38,7 +38,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         [bindings, characterId],
     );
 
-    const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId", value: string) => {
+    const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId", value: string) => {
         if (!bindings) return;
         const current = getCharacterBinding(bindings, characterId);
         const chatOverride: BindingSlot = { ...(current.appOverrides.chat ?? {}) };
@@ -103,6 +103,12 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <p className="menu-desc !mt-0">
                             当前生效：{apiConfigs.find(item => item.id === (resolved?.onlineApiConfigId || resolved?.apiConfigId))?.name || "尚未配置线上 API"}
                         </p>
+                        <label className="menu-desc">线上具体模型</label>
+                        <select className="ui-select w-full" value={chatOverride?.onlineModelId || INHERIT}
+                            onChange={(event) => saveField("onlineModelId", event.target.value)}>
+                            <option value={INHERIT}>继承通用（{resolved?.onlineModelId || "未指定"}）</option>
+                            {(apiConfigs.find(item => item.id === (resolved?.onlineApiConfigId || resolved?.apiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                        </select>
                     </section>
 
                     <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
@@ -117,6 +123,12 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             ))}
                         </select>
                         <p className="menu-desc !mt-0">当前生效：{apiConfigs.find(item => item.id === (resolved?.offlineApiConfigId || resolved?.apiConfigId))?.name || "尚未配置线下 API"}</p>
+                        <label className="menu-desc">线下具体模型</label>
+                        <select className="ui-select w-full" value={chatOverride?.offlineModelId || INHERIT}
+                            onChange={(event) => saveField("offlineModelId", event.target.value)}>
+                            <option value={INHERIT}>继承通用（{resolved?.offlineModelId || "未指定"}）</option>
+                            {(apiConfigs.find(item => item.id === (resolved?.offlineApiConfigId || resolved?.apiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                        </select>
                     </section>
 
                     <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
@@ -131,6 +143,12 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             ))}
                         </select>
                         <p className="menu-desc !mt-0">当前生效：{apiConfigs.find(item => item.id === resolved?.mcpApiConfigId)?.name || "尚未配置独立 MCP API"}</p>
+                        <label className="menu-desc">MCP 具体模型</label>
+                        <select className="ui-select w-full" value={chatOverride?.mcpModelId || INHERIT}
+                            onChange={(event) => saveField("mcpModelId", event.target.value)}>
+                            <option value={INHERIT}>继承通用（{resolved?.mcpModelId || "未指定"}）</option>
+                            {(apiConfigs.find(item => item.id === resolved?.mcpApiConfigId)?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                        </select>
                     </section>
 
                     <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
