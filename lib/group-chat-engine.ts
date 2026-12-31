@@ -215,6 +215,7 @@ export function parseGroupChatResponse(
         if (
             next &&
             current.characterId === next.characterId &&
+            current.characterAccountId === next.characterAccountId &&
             stripGroupFinancialActionsForMetadataRepair(current.responseText) === ""
         ) {
             rawResults[i + 1] = {
@@ -449,7 +450,8 @@ async function buildGroupChatPromptMessages(
     const memberNames: string[] = [];
     for (let index = 0; index < members.length; index++) {
         const member = members[index];
-        const lineSessionId = memberDescriptors[index]?.lineSessionId || participantLineSessionIds[index];
+        const descriptor = memberDescriptors.find(item => item.id === member.memberIdentityId);
+        const lineSessionId = descriptor?.lineSessionId || participantLineSessionIds[index];
         const lineSession = lineSessionId ? allSessions.find(item => item.id === lineSessionId && !item.isGroup) : undefined;
         const memberIdentityId = lineSession && !lineSession.isDefaultLine ? lineSession.id : member.character.id;
         nameToId.set(member.character.name, memberIdentityId);
