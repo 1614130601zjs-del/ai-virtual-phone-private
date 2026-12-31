@@ -374,7 +374,7 @@ async function buildGroupChatPromptMessages(
         // 同一角色的不同支线在群聊中作为独立成员显示；提示词仍使用同一份角色基础资料。
         const lineLabel = lineSession?.lineName && lineSession.lineName !== "主线" ? lineSession.lineName : "";
         const character = lineSession
-            ? { ...baseCharacter, id: lineSession.id, name: lineLabel ? `${baseCharacter.name}（${lineLabel}）` : baseCharacter.name }
+            ? { ...baseCharacter, name: lineLabel ? `${baseCharacter.name}（${lineLabel}）` : baseCharacter.name }
             : baseCharacter;
         const memberTimeContext = buildCharacterTimeContext(baseCharacter.timeZone, now);
         memberTimeContexts[charId] = memberTimeContext;
@@ -421,7 +421,12 @@ async function buildGroupChatPromptMessages(
 
     const nameToId = new Map<string, string>();
     const memberNames: string[] = [];
-    for (const m of members) { nameToId.set(m.character.name, m.character.id); memberNames.push(m.character.name); }
+    for (let index = 0; index < members.length; index++) {
+        const member = members[index];
+        const memberIdentityId = participantLineSessionIds[index] || member.character.id;
+        nameToId.set(member.character.name, memberIdentityId);
+        memberNames.push(member.character.name);
+    }
     const groupTimeContext = buildGroupTimeContext(
         members.map(m => ({ name: m.character.name, timeZone: m.character.timeZone })),
         now,
