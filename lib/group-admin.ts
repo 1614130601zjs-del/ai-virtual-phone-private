@@ -205,10 +205,12 @@ export function resolveGroupMemberKeyByName(
 
     const chars = loadCharacters();
     const characterMembers = members.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const lineSessions = loadChatSessions();
     const display = characterMembers.map(member => {
         const base = chars.find(character => character.id === member.characterId);
         const account = member.characterAccountId ? base?.alternateAccounts?.find(item => item.id === member.characterAccountId) : undefined;
-        return { member, name: account?.name || base?.name || "" };
+        const line = member.lineSessionId ? lineSessions.find(item => item.id === member.lineSessionId && !item.isGroup) : undefined;
+        return { member, name: account?.name || base?.name || "", isBranch: Boolean(line && !line.isDefaultLine), lineName: line?.lineName };
     });
     const counts = new Map<string, number>();
     display.forEach(item => counts.set(item.name, (counts.get(item.name) || 0) + 1));
@@ -217,7 +219,8 @@ export function resolveGroupMemberKeyByName(
         const count = counts.get(item.name) || 0;
         const index = (seen.get(item.name) || 0) + 1;
         seen.set(item.name, index);
-        const label = count > 1 ? `${item.name}（${item.member.characterAccountId ? `小号${index}` : "主号"}）` : item.name;
+        const identityLabel = item.member.characterAccountId ? `小号${index}` : item.isBranch ? `支线${index}` : "主号";
+        const label = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
         if (trimmed === label || trimmed === item.name) return item.member.id;
     }
 
@@ -237,9 +240,11 @@ export function getGroupMemberDisplayName(key: string, userName: string, session
     }
     if (member?.type === "character") {
         const character = loadCharacters().find(item => item.id === member.characterId);
-        return (member.characterAccountId
+        const name = (member.characterAccountId
             ? character?.alternateAccounts?.find(account => account.id === member.characterAccountId)?.name
             : character?.name) || character?.name || "未知";
+        const line = member.lineSessionId ? loadChatSessions().find(item => item.id === member.lineSessionId && !item.isGroup) : undefined;
+        return line && !line.isDefaultLine ? `${name}（${line.lineName || "支线"}）` : name;
     }
     const legacyCharacterId = key.startsWith("character:") ? key.split(":")[1] : key;
     const char = loadCharacters().find(c => c.id === legacyCharacterId);
