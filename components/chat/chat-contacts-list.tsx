@@ -61,9 +61,10 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [greetingOnline, setGreetingOnline] = useState(false);
     const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
     useEffect(() => {
-        setSelectedGreetingIndex(0);
+        setSelectedGreetingIndex(addResult?.greetings?.length ? 0 : -1);
         setGreetingOnline(false);
-    }, [addResult?.id]);
+        setPreviewGreeting(null);
+    }, [addResult?.id, addResult?.greetings?.length]);
     // 添加页是否由名片打开：返回时应回到原聊天室而非联系人列表
     const addFromCardRef = useRef(false);
     const mascotSettings = useSyncExternalStore(subscribeMascotSettings, getMascotSettingsSnapshot, getMascotSettingsSnapshot);
@@ -557,7 +558,37 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                     </div>
                                 </div>
                             </div>
-                            <button onClick={() => setIsSendingAdd(true)} className="ui-btn ui-btn-success w-full">添加到通讯录</button>
+                            <div className="menu-group mt-3">
+                                <div className="menu-item !items-start flex-col gap-2">
+                                    <span className="menu-label">主档初始开场白</span>
+                                    <span className="menu-desc">在添加好友前选择角色第一条消息。默认只写入本地聊天记录，不发送给线上模型。</span>
+                                    <select
+                                        value={selectedGreetingIndex}
+                                        onChange={event => setSelectedGreetingIndex(Number(event.target.value))}
+                                        className="ui-select w-full"
+                                    >
+                                        <option value={-1}>不使用开场白</option>
+                                        {(addResult.greetings || []).map((greeting, index) => (
+                                            <option key={index} value={index}>
+                                                {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]">
+                                        <input type="checkbox" checked={greetingOnline} onChange={event => setGreetingOnline(event.target.checked)} className="mt-0.5" />
+                                        <span>线上注入开场白（默认关闭；勾选后才发送给线上模型）</span>
+                                    </label>
+                                    {selectedGreetingIndex >= 0 && addResult.greetings?.[selectedGreetingIndex] && (
+                                        <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setPreviewGreeting(addResult.greetings?.[selectedGreetingIndex] || "")}>
+                                            查看完整开场白
+                                        </button>
+                                    )}
+                                    {(!addResult.greetings || addResult.greetings.length === 0) && (
+                                        <span className="menu-desc">当前角色没有已保存的酒馆开场白。若刚导入过角色卡，请确认导入的是包含 first_mes / alternate_greetings 的版本。</span>
+                                    )}
+                                </div>
+                            </div>
+                            <button onClick={() => setIsSendingAdd(true)} className="ui-btn ui-btn-success w-full">下一步：确认添加</button>
                         </div>
                     )}
                     {isSendingAdd && addResult && (
