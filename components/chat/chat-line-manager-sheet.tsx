@@ -70,7 +70,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         onClose();
     };
 
-    const createLine = () => {
+    const createArchive = () => {
         try {
             if (lines.some(item => item.lineName?.trim() === newName.trim())) {
                 throw new Error("这个角色已经有同名存档了");
@@ -121,7 +121,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         }
     };
 
-    const saveRename = () => {
+    const saveArchiveName = () => {
         if (!renamingId) return;
         try {
             renameChatLineSession(renamingId, renameValue);
@@ -148,13 +148,13 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         refresh();
     };
 
-    const promoteToMain = (item: ChatSession) => {
+    const setAsDefaultDisplay = (item: ChatSession) => {
         if (item.isDefaultLine) return;
         setDefaultChatLineSession(item.id);
         refresh();
     };
 
-    const deleteLine = (item: ChatSession) => {
+    const deleteArchive = (item: ChatSession) => {
         const siblings = lines.filter(line => line.id !== item.id);
         const fallback = item.isDefaultLine
             ? siblings.find(line => !line.isGroup)
@@ -182,7 +182,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         }
     };
 
-    const exportLine = (item: ChatSession) => {
+    const exportArchive = (item: ChatSession) => {
         try {
             const payload = { ...exportChatLine(item.id), offlineTurns: loadChatOfflineTurns(item.id) };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
@@ -255,7 +255,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             </button>
                             <div className="flex flex-wrap items-center justify-end gap-1 w-full">
                                 {!item.isDefaultLine && (
-                                    <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => promoteToMain(item)} aria-label="设为默认展示" title="设为默认展示"><Star size={14} />设为主展示</button>
+                                    <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => setAsDefaultDisplay(item)} aria-label="设为默认展示" title="设为默认展示"><Star size={14} />设为默认展示</button>
                                 )}
                                 <button type="button" className="ui-bare-btn" onClick={() => toggleHomeDisplay(item)} aria-label={isChatSessionShownOnHome(item) ? "从聊天主页收纳" : "展开到聊天主页"} title={isChatSessionShownOnHome(item) ? "从主页收纳" : "展开到主页"}>
                                     {isChatSessionShownOnHome(item) ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -273,14 +273,14 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             {renamingId === item.id ? (
                                 <div className="flex items-center gap-1">
                                     <input value={renameValue} onChange={event => setRenameValue(event.target.value)} className="w-24 rounded-lg bg-[var(--c-input)] px-2 py-1 text-sm" aria-label="存档名称" />
-                                    <button type="button" className="ui-bare-btn" onClick={saveRename} aria-label="保存名称"><Check size={17} /></button>
+                                    <button type="button" className="ui-bare-btn" onClick={saveArchiveName} aria-label="保存名称"><Check size={17} /></button>
                                     <button type="button" className="ui-bare-btn" onClick={() => setRenamingId(null)} aria-label="取消修改"><X size={17} /></button>
                                 </div>
                             ) : (
                                 <button type="button" className="ui-bare-btn" onClick={() => { setRenamingId(item.id); setRenameValue(item.lineName || "存档"); }} aria-label="重命名"><Pencil size={17} /></button>
                             )}
-                            <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这个存档"><Download size={17} /></button>
-                            <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这个存档" title="删除这个存档"><Trash2 size={17} /></button>
+                            <button type="button" className="ui-bare-btn" onClick={() => exportArchive(item)} aria-label="导出这个存档"><Download size={17} /></button>
+                            <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteArchive(item)} aria-label="删除这个存档" title="删除这个存档"><Trash2 size={17} /></button>
                         </div>
                     ))}
                 </div>
@@ -316,7 +316,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     <div className="text-sm font-medium text-[var(--c-text)]">新建存档</div>
                     <div className="flex gap-2">
                         <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：古代、学生时期" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
-                        <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
+                        <button type="button" className="ui-btn ui-btn-primary" onClick={createArchive} disabled={!newName.trim()}><Plus size={16} />创建</button>
                     </div>
                     <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>独立世界书：复制一份专属世界书（关闭则沿用角色原世界书）</span></label>
                     <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={useGreeting} onChange={event => setUseGreeting(event.target.checked)} className="mt-0.5" /><span>使用开场白（关闭则创建空白开场）</span></label>
