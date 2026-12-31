@@ -6677,6 +6677,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
             <style>{`
                 .session-${session.id} .chat-msg-wrapper { gap: ${activeChatStyle.layout.avatarGap}px; margin-bottom: ${activeChatStyle.layout.messageSpacing}px; }
+                .session-${session.id} .chat-msg-avatar,
+                .session-${session.id} .chat-msg-avatar > div,
+                .session-${session.id} .chat-msg-avatar img { border-radius: ${activeChatStyle.layout.avatarRadius ?? 50}% !important; }
                 .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar,
                 .session-${session.id} .chat-msg-wrapper[data-role="assistant"] .chat-msg-avatar > div { width: ${activeChatStyle.layout.charAvatarSize}px; height: ${activeChatStyle.layout.charAvatarSize}px; }
                 .session-${session.id} .chat-msg-wrapper[data-role="user"] .chat-msg-avatar,
