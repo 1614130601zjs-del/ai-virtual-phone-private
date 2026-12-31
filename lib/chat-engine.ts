@@ -1934,10 +1934,18 @@ export async function buildChatPromptMessages(
     }
 
     const apiConfigs = loadApiConfigs();
-    const config = apiConfigs.find(c => c.id === selectedChatApiConfigId);
-    if (!config) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
-    const mcpConfig = activeSlot.mcpApiConfigId
+    const baseConfig = apiConfigs.find(c => c.id === selectedChatApiConfigId);
+    if (!baseConfig) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
+    const selectedChatModelId = isMainlineOffline ? activeSlot.offlineModelId : activeSlot.onlineModelId;
+    const config = { ...baseConfig, defaultModel: selectedChatModelId || baseConfig.defaultModel };
+    if (!config.defaultModel) {
+        throw new ChatEngineError(`Please select a ${isMainlineOffline ? "offline" : "online"} model in Settings -> Model Configuration.`);
+    }
+    const mcpBaseConfig = activeSlot.mcpApiConfigId
         ? (apiConfigs.find(c => c.id === activeSlot.mcpApiConfigId) || null)
+        : null;
+    const mcpConfig = mcpBaseConfig
+        ? { ...mcpBaseConfig, defaultModel: activeSlot.mcpModelId || mcpBaseConfig.defaultModel }
         : null;
 
 
@@ -2390,6 +2398,9 @@ async function generateNativeChatCompletion(
 ): Promise<ChatCompletionResult> {
     const { session, llmMessages, character, config, mcpConfig, preset, regexes, userIdentity, options, callbacks, bailoutRef } = params;
     const toolRequestConfig = mcpConfig || config;
+    if (mcpConfig && !mcpConfig.defaultModel) {
+        throw new ChatEngineError("Please select an MCP model in Settings -> Model Configuration.");
+    }
     const enabledTools = getEnabledTools(options?.appId ?? "chat");
     const requestAppTags = mergeAppTags(options?.appTags, options?.promptProfile?.appTags, options?.appId ?? "chat");
     const persistedSession = loadChatSessions().find(item => item.id === session.id);
