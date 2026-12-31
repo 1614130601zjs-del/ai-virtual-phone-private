@@ -58,3 +58,5 @@
 - 2027-01-01 聊天标题输入状态与小号切换冲突修正：原身份切换入口和输入提示都使用标题下方同一绝对定位区域，且生成期间会隐藏发言身份切换入口。现将标题下方状态统一为并排子行，身份切换在生成期间仍可见，输入提示与切换入口不再重叠。覆盖角色账号切换、用户发言身份切换及线上/线下/番外生成状态展示。相关文件：`components/chat/chat-room.tsx`、`styles/chat.css`。提交：`265661a640a137e05938af080a00b1fea9f13149`、`68d242638006c45f2b0c16d031ba0a797af4f2f6`。待构建、预览及窄屏实际交互验收。
 
 - 2027-01-01 聊天预设可见性与角色覆盖补充：聊天设置中增加线上/线下当前实际生效预设名称及来源提示，并允许为当前角色分别选择线上预设和线下预设；清空单独选择时继承上级。线上继续读取角色/全局 `presetId`，线下新增可选的角色级 `offlinePresetId`，未设置时保持原先线下预设库首项兜底。涉及 `components/chat/chat-settings-panel.tsx`、`lib/chat-engine.ts`、`lib/settings-types.ts`、`lib/settings-storage.ts`、`lib/app-api-binding.ts`。代码已提交，待构建、预览及线上/线下实际生成验收；预设条目独立开关尚未实现。
+
+- 2027-01-01 辅助用途 API/模型选择统一：此前记忆总结、Embedding、小卷助手、思维链翻译、工坊、独家特调只选择 API 渠道，无法指定渠道内的具体模型。现改为统一显示「[API 配置名] 模型」，选项来自每条 API 已配置的模型列表，保存时同时写入 API ID 与模型 ID；旧顶层 API 字段继续兼容，并将具体模型写入全局绑定槽位。绑定解析支持六类辅助用途的 API/模型成对读取，角色/应用层覆盖切换 API 时清除不匹配的继承模型。涉及 `components/settings/binding-manager.tsx`、`lib/settings-types.ts`、`lib/settings-storage.ts`。待构建、部署及各辅助用途实际调用验收。
