@@ -1444,8 +1444,8 @@ export function resolveBinding(
 
     // Start with global defaults
     const resolved: BindingSlot = {
-        // 旧 apiConfigId 仅保留在存储中兼容读取，不再参与任何聊天用途解析。
-        apiConfigId: undefined,
+        // 旧 apiConfigId 仅保留给非聊天内容 APP 的历史专属接口；普通聊天请求会显式忽略它。
+        apiConfigId: global.apiConfigId,
         onlineApiConfigId: global.onlineApiConfigId,
         offlineApiConfigId: global.offlineApiConfigId,
         mcpApiConfigId: global.mcpApiConfigId,
@@ -1476,8 +1476,9 @@ export function resolveBinding(
     };
 
     const applySlot = (slot: BindingSlot): void => {
-        // 旧版共享 apiConfigId 不再作为线上/线下的隐式回退。
-        // 只有显式绑定的 onlineApiConfigId / offlineApiConfigId 才能进入请求链路。
+        // 保留非聊天内容 APP 的旧专属接口字段；chat 引擎对 appId=chat 会显式忽略它。
+        if (slot.apiConfigId) resolved.apiConfigId = slot.apiConfigId;
+        // 普通线上/线下聊天只读取显式的用途 API 绑定。
         if (slot.onlineApiConfigId) {
             if (resolved.onlineApiConfigId !== slot.onlineApiConfigId) resolved.onlineModelId = slot.onlineModelId;
             resolved.onlineApiConfigId = slot.onlineApiConfigId;
