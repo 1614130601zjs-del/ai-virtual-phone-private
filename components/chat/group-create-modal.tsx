@@ -175,7 +175,7 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
                                     const userIds = spectating ? [] : [...new Set([...(ownerId ? [ownerId] : []), ...selectedUserIds])];
                                     const groupMembers: GroupMemberIdentity[] = [
                                         ...selectedChoices.map(choice => ({
-                                            id: `character:${choice.characterId}:${choice.characterAccountId || "main"}:${choice.sessionId || "main"}`,
+                                            id: `character:${choice.characterId}:${choice.characterAccountId || "main"}`,
                                             type: "character" as const,
                                             characterId: choice.characterId,
                                             ...(choice.characterAccountId ? { characterAccountId: choice.characterAccountId } : {}),
