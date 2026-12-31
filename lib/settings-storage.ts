@@ -1215,10 +1215,10 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
 }
 
 export function loadImageGenerationSettings(): ImageGenerationSettings {
-    if (typeof window === "undefined") return { ...DEFAULT_IMAGE_GENERATION_SETTINGS };
+    if (typeof window === "undefined") return normalizeImageGenerationSettings(DEFAULT_IMAGE_GENERATION_SETTINGS);
     try {
         const raw = kvGet(IMAGE_GENERATION_SETTINGS_KEY);
-        if (!raw) return { ...DEFAULT_IMAGE_GENERATION_SETTINGS };
+        if (!raw) return normalizeImageGenerationSettings(DEFAULT_IMAGE_GENERATION_SETTINGS);
         return normalizeImageGenerationSettings(JSON.parse(raw) as Partial<ImageGenerationSettings>);
     } catch {
         return { ...DEFAULT_IMAGE_GENERATION_SETTINGS };
