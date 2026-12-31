@@ -49,11 +49,17 @@ export function getGroupRole(session: ChatSession, key: string): GroupRole {
     if ((session.groupAdminIds || []).includes(key)) return "admin";
     // Backward compatibility: old role keys were base character IDs or "self".
     const members = getGroupMemberIdentities(session);
+    const primaryUserId = session.userIdentityIds?.[0];
     const legacyMatch = key === GROUP_SELF_KEY
-        ? members.find(member => member.type === "user")
-        : members.find(member => member.type === "character" && member.characterId === key);
+        ? members.find(member => member.type === "user" && member.userIdentityId === primaryUserId)
+        : members.find(member => member.type === "character" && member.characterId === key && !member.characterAccountId);
     const exactMember = members.find(member => member.id === key);
-    const legacyKey = exactMember?.type === "user" ? GROUP_SELF_KEY : exactMember?.type === "character" ? exactMember.characterId : null;
+    const isLegacyPrimaryIdentity = exactMember?.type === "user"
+        ? exactMember.userIdentityId === primaryUserId
+        : exactMember?.type === "character" ? !exactMember.characterAccountId : false;
+    const legacyKey = exactMember?.type === "user" && isLegacyPrimaryIdentity
+        ? GROUP_SELF_KEY
+        : exactMember?.type === "character" && isLegacyPrimaryIdentity ? exactMember.characterId : null;
     if (legacyKey && (session.groupAdminIds || []).includes(legacyKey)) return "admin";
     if (legacyMatch && legacyMatch.id !== key) {
         if (getGroupOwnerKey(session) === legacyMatch.id) return "owner";
@@ -96,7 +102,9 @@ export function getActiveGroupUserMemberKey(session: ChatSession): string {
 export function getGroupMuteRemainingMs(session: ChatSession, key: string, now?: number): number {
     const members = getGroupMemberIdentities(session);
     const member = members.find(item => item.id === key);
-    const legacyKey = member?.type === "user" ? GROUP_SELF_KEY : member?.type === "character" ? member.characterId : undefined;
+    const isPrimaryUser = member?.type === "user" && member.userIdentityId === session.userIdentityIds?.[0];
+    const isMainCharacter = member?.type === "character" && !member.characterAccountId;
+    const legacyKey = isPrimaryUser ? GROUP_SELF_KEY : isMainCharacter ? member.characterId : undefined;
     const until = session.groupMutes?.[key] || (legacyKey ? session.groupMutes?.[legacyKey] : undefined);
     if (!until) return 0;
     const ms = new Date(until).getTime() - (now ?? Date.now());
