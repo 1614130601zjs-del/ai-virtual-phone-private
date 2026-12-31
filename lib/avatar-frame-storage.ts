@@ -28,8 +28,9 @@ export type AvatarFrameStore = {
 };
 
 export const AVATAR_FRAME_STORAGE_KEY = "ai_phone_avatar_frame_workshop_v1";
+/** 默认不装饰头像；用户主动选择的图片/CSS/内置头像框配置仍按原样保留。 */
 export const DEFAULT_AVATAR_FRAME: AvatarFrameConfig = {
-  mode: "preset", preset: "cute", imageId: "", imageUrl: "",
+  mode: "preset", preset: "none", imageId: "", imageUrl: "",
   sizePct: 132, offsetX: 0, offsetY: 0, rotate: 0, flipX: false, opacity: 100,
   layer: "front", css: "",
 };
@@ -37,6 +38,18 @@ export const DEFAULT_NPC_AVATAR_FRAME: AvatarFrameConfig = {
   ...DEFAULT_AVATAR_FRAME,
   preset: "none",
 };
+
+const LEGACY_AUTO_DEFAULT_AVATAR_FRAME: AvatarFrameConfig = {
+  ...DEFAULT_AVATAR_FRAME,
+  preset: "cute",
+};
+
+function isLegacyAutoDefaultFrame(frame: AvatarFrameConfig): boolean {
+  return frame.mode === "preset" && frame.preset === "cute" &&
+    !frame.imageId && !frame.imageUrl && frame.sizePct === 132 &&
+    frame.offsetX === 0 && frame.offsetY === 0 && frame.rotate === 0 &&
+    frame.flipX === false && frame.opacity === 100 && frame.layer === "front" && !frame.css;
+}
 
 function normalizeFrame(value: unknown, fallback: AvatarFrameConfig = DEFAULT_AVATAR_FRAME): AvatarFrameConfig {
   const raw = value && typeof value === "object" ? value as Partial<AvatarFrameConfig> : {};
@@ -77,7 +90,11 @@ export function readAvatarFrameStore(): AvatarFrameStore {
     });
     return {
       version: 1,
-      user: normalizeFrame(value.user),
+      // 旧版本曾把 cute 作为自动默认值写入 user；仅迁移这份未改动的默认配置，保留用户自定义头像框。
+      user: (() => {
+        const userFrame = normalizeFrame(value.user, LEGACY_AUTO_DEFAULT_AVATAR_FRAME);
+        return isLegacyAutoDefaultFrame(userFrame) ? { ...DEFAULT_AVATAR_FRAME } : userFrame;
+      })(),
       charById,
       npcDefault: normalizeFrame(value.npcDefault, DEFAULT_NPC_AVATAR_FRAME),
       npcById,
