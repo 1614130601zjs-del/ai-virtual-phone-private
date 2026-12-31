@@ -27,10 +27,10 @@ export function CharacterGroupCreateModal({
     const [groupName, setGroupName] = useState("");
     const contacts = loadCharacterContacts(characterId, characterAccountId);
     const identities = loadUserIdentities();
-    const choices = contacts.map(contact => ({
-        contact,
-        identity: identities.find(identity => identity.id === contact.userIdentityId),
-    })).filter((item): item is typeof item & { identity: NonNullable<typeof item.identity> } => Boolean(item.identity));
+    const choices = contacts.flatMap(contact => {
+        const identity = identities.find(item => item.id === contact.userIdentityId);
+        return identity ? [{ contact, identity }] : [];
+    });
     const toggle = (id: string) => setSelectedIds(current => current.includes(id)
         ? current.filter(item => item !== id)
         : [...current, id]);
