@@ -359,14 +359,14 @@ function classifySillyTavernPromptGroup(name: string, content: string, existingG
     const title = name.toLowerCase();
     const body = content.slice(0, 1200).toLowerCase();
     const titleRules: Array<{ label: string; pattern: RegExp }> = [
-        { label: "核心规则", pattern: /核心规则|总则|基础规则|优先级|系统指令|必须遵守|禁止事项|顶层协议|顶层破甲|初始化|权限|边界|法则|规则|守恒|安全|免责|隔离|防爆|防代操|主权|准则|指令|protocol|directive|architecture|system|core|override/i },
-        { label: "叙事逻辑", pattern: /剧情|情节|叙事|连续性|因果|时间线|反套路|故事|命运|波澜|际遇|冲突|长线|时间|记忆|伏笔|经纬|推进|节奏|结尾|开头|人生|悲剧|暗流|plot|narrative|continuity/i },
-        { label: "人物塑造", pattern: /人物|角色|性格|心理|情绪|关系|人设|对话|人格|主体|情感|恋爱|爱恨|人情|群像|心事|台词|对白|亲密|虐恋|拉扯|示爱|赞美|调情|求爱|分享欲|独占|醋意|暧昧|欲望|心智|博弈|character|persona|personality/i },
-        { label: "文风与修辞", pattern: /文风|风格|修辞|语言|措辞|句式|写作|文学|闲笔|意识流|抒情|浪漫主义|质感|表达|陌生化|现代汉语|八股|欧化|比喻|标点|用词|语气|prose|literary|style|cadence/i },
-        { label: "描写增强", pattern: /描写|感官|环境|动作|细节|氛围|场景|画面|五感|身体|体温|物理|视线|视觉|气味|声音|触感|体型|骨相|声腔|声学|服装|肌理|sensory|description/i },
+        { label: "核心规则", pattern: /核心规则|总则|基础规则|优先级|系统指令|必须遵守|禁止事项|顶层协议|顶层破甲|初始化|权限|边界|法则|规则|守恒|安全|免责|隔离|防爆|防代操|主权|准则|指令|认知屏障|越狱|屏障|思考开始|思考结束|开始思考|思维链|自检|不复述|去复述|不抢话|抢话|protocol|directive|architecture|system|core|override/i },
+        { label: "叙事逻辑", pattern: /剧情|情节|叙事|连续性|因果|时间线|反套路|故事|命运|波澜|际遇|冲突|长线|时间|记忆|伏笔|经纬|推进|节奏|结尾|开头|人生|悲剧|暗流|奇思妙想|世事|创新|主动挑事|不包饺子|落点|覆水难收|plot|narrative|continuity/i },
+        { label: "人物塑造", pattern: /人物|角色|性格|心理|情绪|关系|人设|对话|人格|主体|情感|恋爱|爱恨|人情|群像|心事|台词|对白|亲密|虐恋|拉扯|示爱|赞美|调情|求爱|分享欲|独占|醋意|暧昧|欲望|心智|博弈|爱意|相处|眼中的你|主动性|性欲|嬷|阴暗面|去性别化|女性向|特化|character|persona|personality/i },
+        { label: "文风与修辞", pattern: /文风|风格|修辞|语言|措辞|句式|写作|文学|闲笔|意识流|抒情|浪漫主义|质感|表达|陌生化|现代汉语|八股|欧化|比喻|标点|用词|语气|走心|创作|修剪|去重复|去解剖词|去昵称|去特殊性|数字模糊|遣词|行文|意趣|主题|喜剧精神|prose|literary|style|cadence/i },
+        { label: "描写增强", pattern: /描写|感官|环境|动作|细节|氛围|场景|画面|五感|身体|体温|物理|视线|视觉|气味|声音|触感|体型|骨相|声腔|声学|服装|肌理|玩法|情趣|引诱|nsfw|sensory|description/i },
         { label: "视角与结构", pattern: /视角|人称|叙事者|结构|章节|段落|镜头|主导|双线|pov|perspective|structure/i },
-        { label: "世界与设定", pattern: /世界观|世界|社会|文化|历史|地理|背景|时代|生态|制度|货币|生活|人间|造物|设定|空间|world.?building|setting/i },
-        { label: "格式与输出", pattern: /格式|输出|排版|字数|长度|标签|标记|思维链|cot|截断|状态栏|挂件|界面|footer|watermark|markdown|format|output|template|layout/i },
+        { label: "世界与设定", pattern: /世界观|世界|社会|文化|历史|地理|背景|时代|生态|制度|货币|生活|人间|造物|设定|空间|宠物友好|浮游乡|饮食|world.?building|setting/i },
+        { label: "格式与输出", pattern: /格式|输出|排版|字数|长度|标签|标记|思维链|cot|截断|状态栏|挂件|界面|摘要|顶部|底部|footer|watermark|markdown|format|output|template|layout/i },
     ];
     const titleMatch = titleRules.find(rule => rule.pattern.test(title));
     if (titleMatch) return titleMatch.label;
