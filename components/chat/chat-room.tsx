@@ -5624,6 +5624,46 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             const stateCutoff = storedMessages[firstRoundIndex];
 
             const { nameToId, nameToAccountId, nameToMemberIdentityId } = buildGroupSpeakerMaps(session);
+            // 被踢/退出的角色不再出现在当前成员表，但旧回复仍须按当时的精确身份编辑。
+            // 用这轮已保存的 sender 元数据补回映射；同名却指向多个身份时拒绝猜测。
+            const historicalSpeakers = new Map<string, {
+                characterId: string;
+                accountId?: string;
+                memberIdentityId?: string;
+            }>();
+            const ambiguousHistoricalNames = new Set<string>();
+            for (const message of roundMessages) {
+                const speakerName = message.senderName?.trim();
+                if (message.role !== "assistant" || !speakerName || !message.senderCharacterId) continue;
+                const identity = {
+                    characterId: message.senderCharacterId,
+                    ...(message.senderCharacterAccountId ? { accountId: message.senderCharacterAccountId } : {}),
+                    ...(message.senderGroupMemberIdentityId ? { memberIdentityId: message.senderGroupMemberIdentityId } : {}),
+                };
+                const previous = historicalSpeakers.get(speakerName);
+                if (previous && (
+                    previous.characterId !== identity.characterId
+                    || previous.accountId !== identity.accountId
+                    || previous.memberIdentityId !== identity.memberIdentityId
+                )) {
+                    ambiguousHistoricalNames.add(speakerName);
+                } else {
+                    historicalSpeakers.set(speakerName, identity);
+                }
+            }
+            for (const [speakerName, identity] of historicalSpeakers) {
+                if (ambiguousHistoricalNames.has(speakerName)) {
+                    nameToId.delete(speakerName);
+                    nameToAccountId.delete(speakerName);
+                    nameToMemberIdentityId.delete(speakerName);
+                    continue;
+                }
+                nameToId.set(speakerName, identity.characterId);
+                if (identity.accountId) nameToAccountId.set(speakerName, identity.accountId);
+                else nameToAccountId.delete(speakerName);
+                if (identity.memberIdentityId) nameToMemberIdentityId.set(speakerName, identity.memberIdentityId);
+                else nameToMemberIdentityId.delete(speakerName);
+            }
             if (!hasKnownGroupSenderPrefix(editedResponseContent)) {
                 showChatToast("群聊编辑内容需要保留 [角色名]: 前缀");
                 return;
