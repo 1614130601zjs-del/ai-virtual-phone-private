@@ -45,15 +45,19 @@ export function getGroupMessageUserIdentity(
     msg: Pick<ChatMessage, "senderIdentityId">,
     all?: UserIdentity[],
 ): UserIdentity | null {
-    const list = getGroupUserIdentities(session, all);
-    if (list.length === 0) return null;
-    return list.find(identity => identity.id === msg.senderIdentityId) || list[0];
+    const identities = all || loadUserIdentities();
+    const list = getGroupUserIdentities(session, identities);
+    // 已退出群聊的身份仍保留在全局身份簿中；历史消息继续显示原身份，不回退成当前主身份。
+    if (msg.senderIdentityId) {
+        return identities.find(identity => identity.id === msg.senderIdentityId) || list[0] || null;
+    }
+    return list[0] || null;
 }
 
-/** 聊天里换头像用的 key：主身份沿用 "self"，其余身份 self:身份id */
+/** 聊天里换头像用的 key：当前主身份沿用 "self"，其他身份始终使用 self:身份id。 */
 export function groupUserAvatarKey(session: GroupUserSession | null | undefined, identityId: string): string {
     const first = session?.userIdentityIds?.[0];
-    return !first || first === identityId ? "self" : `self:${identityId}`;
+    return first === identityId ? "self" : `self:${identityId}`;
 }
 
 /** 这个身份在群里的昵称（只改显示）。主身份就用原来的「我在群里的昵称」（userNickname），其余身份各存一份 */
@@ -62,7 +66,7 @@ export function getGroupUserNickname(
     identityId: string,
 ): string {
     const first = session?.userIdentityIds?.[0];
-    if (!first || first === identityId) return session?.userNickname?.trim() || "";
+    if (first === identityId) return session?.userNickname?.trim() || "";
     return session?.userIdentityNicknames?.[identityId]?.trim() || "";
 }
 
