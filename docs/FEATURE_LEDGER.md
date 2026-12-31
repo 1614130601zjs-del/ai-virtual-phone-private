@@ -6,7 +6,7 @@
 
 | 功能 | 需求与行为 | 状态 | 关键实现位置 | 验收要求 |
 |---|---|---|---|---|
-| 语言模型库 | 管理多个 API 渠道及其可调用模型清单；拉取模型不自动设置默认模型 | 开发中 | `components/settings/api-settings.tsx`、`components/settings/api-config-editor.tsx`、`lib/settings-types.ts` | 新增渠道、拉取模型、刷新后保留；不出现自动默认模型 |
+| 语言模型库 | 管理多个 API 渠道及其可调用模型清单；拉取模型不自动设置默认模型；同一 API 接入可供线上/线下/MCP/记忆/Embedding/其他辅助用途分别绑定，不按旧 usageTypes 隐藏 | 开发中 | `components/settings/api-settings.tsx`、`components/settings/api-config-editor.tsx`、`lib/settings-types.ts` | 新增渠道、拉取模型、刷新后保留；不出现自动默认模型 |
 | 模型配置 | 每种用途以单行「[API 配置名] 模型」选择具体模型；选择项同时写入对应 API ID 与模型 ID，线上/线下/MCP/记忆总结/Embedding 分用途独立绑定 | 开发中 | `components/settings/binding-manager.tsx`、`lib/settings-storage.ts`、`lib/chat-engine.ts` | 各用途独立保存、刷新后生效、实际请求使用对应渠道和模型；验证旧绑定显示及全局/角色覆盖 |
 | 记忆 API | 全局及角色级独立绑定记忆总结 API，并可分别选择记忆总结与 Embedding 具体模型；保留其他辅助用途 | 开发中 | `components/settings/binding-manager.tsx`、`components/chat/role-api-settings-sheet.tsx`、`lib/settings-storage.ts`、`lib/memory-summarizer.ts` | 全局/角色覆盖分别生效，不串角色，切换 API 时清除不匹配的继承模型，旧辅助 API 配置兼容 |
 | 生图 API 接入库 | 多条 OpenAI/NovelAI API 接入（URL、Token、请求方式），与提示词/参数预设分离 | 开发中 | `components/settings/image-generation-settings.tsx`、`lib/settings-types.ts`、`lib/settings-storage.ts`、`lib/image-generation-service.ts` | 多条接入可增删改选；凭证迁移不丢；预设切换不改变 API 接入 |
@@ -48,3 +48,4 @@
 - 最新代码 `251e9ce9582c7183dbba17536b2d834c3b115ed9` 的 Cloudflare Preview workflow 已触发；部署状态待最终检查。代码级审阅不替代 TypeScript/构建与真实接口验收。
 
 - 2027-01-01 本轮修正：模型用途选择项改为「[API 配置名] 模型」，选择时成对保存 API ID 和模型 ID；生图设置页将 `persist` 定义移至引用它的回调之前，修复已定位的初始化时序崩溃。对应提交：`a17f65cd86f41e555c1f544520287d0b4729f39a`、`632f97633f17d2fa12edc95f26ed45d60639dfab`、`ce6d39782f1059b7314d455b4a04c2bb473e1316`。以上仅为代码修正，待构建、预览和页面交互验收。
+- 2027-01-01 本轮修正：移除模型配置与辅助 API 选择器对旧 `usageTypes` 的筛选。此前新建 API 默认 `usageTypes: ["chat"]`，而记忆总结/Embedding/辅助用途严格按用途筛选，且 API 编辑页没有用途编辑入口，导致新建 API 无法被这些用途选中。现保留旧字段及存储数据，但不再用它限制 API/模型可见性；用途由独立绑定槽位决定。提交：`4420420fb507ddc75224cd57fbb7ebc94561daf7`、`c32322ad5644c98f349e2e7533ee1be393bc92b3`。待构建及实际页面交互验收。
