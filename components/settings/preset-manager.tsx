@@ -147,7 +147,7 @@ const GENERATION_PARAMETER_OPTIONS: Array<{ key: GenerationParameterKey; label: 
 type PromptRenderItem =
     | { type: "item"; prompt: Prompt }
     | { type: "collapsed"; prompts: Prompt[]; groupKey: string; label: string }
-    | { type: "collapse-header"; groupKey: string; label: string; count: number };
+    | { type: "collapse-header"; prompts: Prompt[]; groupKey: string; label: string; count: number };
 
 /**
  * 拖拽落点是「折叠行」或「展开组标题」时，换算成完整顺序里的目标下标。
@@ -217,7 +217,7 @@ function buildPromptRenderItems(
     const makeCollapsedOrExpanded = (prompts: Prompt[], key: string, label: string): PromptRenderItem[] => {
         if (expandedGroups.has(key)) {
             return [
-                { type: "collapse-header", groupKey: key, label, count: prompts.length },
+                { type: "collapse-header", prompts, groupKey: key, label, count: prompts.length },
                 ...prompts.map(prompt => ({ type: "item" as const, prompt })),
             ];
         }
@@ -245,7 +245,7 @@ function buildPromptRenderItems(
                 result.push({ type: "item", prompt });
                 continue;
             }
-            const groupKey = prompt.group?.trim() || "其他";
+            const groupKey = prompt.smartGroup?.trim() || "其他";
             if (seenGroups.has(groupKey)) continue;
             seenGroups.add(groupKey);
             const group = byGroup.get(groupKey) || [];
@@ -1656,31 +1656,46 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                 });
                                             };
 
-                                            if (renderItem.type === "collapse-header") {
+                                            if (renderItem.type === "collapse-header" || renderItem.type === "collapsed") {
+                                                const groupPrompts = renderItem.type === "collapsed" ? renderItem.prompts : renderItem.prompts;
+                                                const enabledCount = groupPrompts.filter(item => {
+                                                    const orderEntry = preset.prompt_order?.find(entry => entry.identifier === item.identifier);
+                                                    return orderEntry?.enabled ?? item.enabled;
+                                                }).length;
+                                                const groupLabel = renderItem.label;
+                                                const renameGroup = (event: React.MouseEvent<HTMLButtonElement>) => {
+                                                    event.stopPropagation();
+                                                    const nextName = window.prompt("重命名分组", groupLabel)?.trim();
+                                                    if (!nextName || nextName === groupLabel) return;
+                                                    updatePreset(preset.id, {
+                                                        prompts: preset.prompts.map(item => item.smartGroup === groupLabel ? { ...item, smartGroup: nextName } : item),
+                                                    });
+                                                    setExpandedCollapseGroups(previous => {
+                                                        const next = new Set(previous);
+                                                        next.delete("smart-" + groupLabel);
+                                                        next.add("smart-" + nextName);
+                                                        return next;
+                                                    });
+                                                };
                                                 return [
-                                                    <div key={`collapse-header-${renderItem.groupKey}`} className="ui-entry-card ui-entry-collapsed-group" data-app-match="1" onClick={() => toggleExpand(renderItem.groupKey)}>
-                                                        <div className="flex items-center justify-between cursor-pointer">
-                                                            <div className="flex items-center gap-2">
-                                                                <ChevronDown size={16} />
-                                                                <span className="text-xs font-bold text-gray-800">{renderItem.label}</span>
-                                                                <span className="menu-desc ts-11">· {renderItem.count} 个条目</span>
+                                                    <div
+                                                        key={`${renderItem.type}-${renderItem.groupKey}`}
+                                                        className="ui-entry-card ui-entry-collapsed-group"
+                                                        data-app-match="1"
+                                                        onClick={() => toggleExpand(renderItem.groupKey)}
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2 cursor-pointer">
+                                                            <div className="flex items-center gap-2 min-w-0">
+                                                                {renderItem.type === "collapsed"
+                                                                    ? <ChevronDown size={16} style={{ transform: "rotate(-90deg)" }} />
+                                                                    : <ChevronDown size={16} />}
+                                                                <span className="text-xs font-bold text-gray-800 truncate">{groupLabel}</span>
+                                                                <span className="menu-desc ts-11 whitespace-nowrap">· {enabledCount}/{groupPrompts.length} 启用</span>
                                                             </div>
-                                                            <span className="menu-desc ts-11">点击收起</span>
-                                                        </div>
-                                                    </div>,
-                                                ];
-                                            }
-
-                                            if (renderItem.type === "collapsed") {
-                                                return [
-                                                    <div key={`collapsed-${renderItem.groupKey}`} className="ui-entry-card ui-entry-collapsed-group" data-app-match="1" onClick={() => toggleExpand(renderItem.groupKey)}>
-                                                        <div className="flex items-center justify-between cursor-pointer">
-                                                            <div className="flex items-center gap-2">
-                                                                <ChevronDown size={16} style={{ transform: "rotate(-90deg)" }} />
-                                                                <span className="text-xs font-bold text-gray-800">{renderItem.label}</span>
-                                                                <span className="menu-desc ts-11">· {renderItem.prompts.length} 个条目已折叠</span>
+                                                            <div className="flex items-center gap-1 shrink-0">
+                                                                <button type="button" className="ui-btn ui-btn-ghost px-2 py-1 text-xs" onClick={renameGroup}>重命名</button>
+                                                                <span className="menu-desc ts-11">{renderItem.type === "collapsed" ? "展开" : "收起"}</span>
                                                             </div>
-                                                            <span className="menu-desc ts-11">点击展开</span>
                                                         </div>
                                                     </div>,
                                                 ];
@@ -1851,6 +1866,21 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                     {/* Detail Expanded Content */}
                                                     {isEditing && (
                                                         <div className="ui-entry-separator flex flex-col gap-3">
+                                                            {prompt.smartGroup && (
+                                                                <label className="flex items-center justify-between gap-3">
+                                                                    <span className="menu-label ts-12 shrink-0">智能分组</span>
+                                                                    <select
+                                                                        className="ui-select min-w-0 flex-1"
+                                                                        value={prompt.smartGroup}
+                                                                        onChange={(event) => updatePrompt(preset, prompt.identifier, current => ({ ...current, smartGroup: event.target.value }))}
+                                                                    >
+                                                                        {[...new Set(preset.prompts.map(item => item.smartGroup).filter((value): value is string => Boolean(value)))].sort().map(groupName => (
+                                                                            <option key={groupName} value={groupName}>{groupName}</option>
+                                                                        ))}
+                                                                        <option value="其他">其他</option>
+                                                                    </select>
+                                                                </label>
+                                                            )}
                                                             <div className="flex justify-between items-start gap-2">
                                                                 <AutoResizeTextarea
                                                                     value={prompt.name}
