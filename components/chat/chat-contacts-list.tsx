@@ -61,6 +61,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [greetingOnline, setGreetingOnline] = useState(false);
     const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
     const [firstChatCharacter, setFirstChatCharacter] = useState<Character | null>(null);
+    const [firstChatRequest, setFirstChatRequest] = useState<FriendRequest | null>(null);
     const [firstChatAccountId, setFirstChatAccountId] = useState<string | undefined>(undefined);
     const [firstChatUserIdentityId, setFirstChatUserIdentityId] = useState<string | undefined>(undefined);
     const [firstChatGreetingIndex, setFirstChatGreetingIndex] = useState(0);
@@ -178,11 +179,20 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [contacts, deferredContactFilter]);
 
-    const openFirstChat = () => {
+    const openFirstChat = async () => {
         if (!firstChatCharacter) return;
+        setIsProcessing(true);
         try {
             const hasExistingArchive = getChatLineSessions(firstChatCharacter.id).length > 0;
-            const newSession = createOrGetSession(firstChatCharacter.id);
+            const newSession = firstChatRequest
+                ? await handleAcceptFriendRequest(
+                    firstChatCharacter.id,
+                    firstChatRequest.message,
+                    firstChatRequest.userIdentityId,
+                    firstChatRequest.characterAccountId,
+                )
+                : createOrGetSession(firstChatCharacter.id);
+
             newSession.activeUserIdentityId = firstChatUserIdentityId || identity?.id;
             newSession.activeCharacterAccountId = firstChatAccountId;
             newSession.isRemovedFromHome = false;
@@ -203,15 +213,31 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                 }
             }
             setFirstChatCharacter(null);
+            setFirstChatRequest(null);
             setFirstChatAccountId(undefined);
             setFirstChatUserIdentityId(undefined);
+            setSelectedRequest(null);
+            setShowRequestList(false);
+            refresh();
             onSelectSession(newSession);
         } catch (error) {
             window.alert(error instanceof Error ? error.message : "创建聊天窗口失败");
+        } finally {
+            setIsProcessing(false);
         }
     };
 
     const handleAccept = async (req: FriendRequest) => {
+        const character = chars.find(item => item.id === req.characterId);
+        if (character && getChatLineSessions(req.characterId).length === 0) {
+            setFirstChatCharacter(character);
+            setFirstChatRequest(req);
+            setFirstChatAccountId(req.characterAccountId);
+            setFirstChatUserIdentityId(req.userIdentityId);
+            setFirstChatGreetingIndex(character.greetings?.length ? 0 : -1);
+            setFirstChatGreetingOnline(false);
+            return;
+        }
         setIsProcessing(true);
         try {
             const session = await handleAcceptFriendRequest(req.characterId, req.message, req.userIdentityId, req.characterAccountId);
@@ -731,7 +757,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                             <div className="w-full max-w-lg rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-4 shadow-xl flex flex-col gap-3" onClick={event => event.stopPropagation()}>
                                 <div className="flex items-center justify-between gap-3">
                                     <span className="font-semibold text-[var(--c-text)]">首次聊天设置 · {firstChatCharacter.name || "角色"}</span>
-                                    <button type="button" className="ui-bare-btn" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); setFirstChatUserIdentityId(undefined); }} aria-label="取消">×</button>
+                                    <button type="button" className="ui-bare-btn" onClick={() => { setFirstChatCharacter(null); setFirstChatRequest(null); setFirstChatAccountId(undefined); setFirstChatUserIdentityId(undefined); }} aria-label="取消">×</button>
                                 </div>
                                 <div className="flex flex-col gap-2">
                                     <label className="text-sm font-medium text-[var(--c-text)]">选择开场白</label>
@@ -766,7 +792,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                 </div>
                                 <div className="flex gap-2">
                                     <button type="button" className="ui-btn ui-btn-ghost flex-1" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); setFirstChatUserIdentityId(undefined); }}>取消</button>
-                                    <button type="button" className="ui-btn ui-btn-success flex-1" onClick={openFirstChat}>创建聊天窗口</button>
+                                    <button type="button" className="ui-btn ui-btn-success flex-1" onClick={() => void openFirstChat()} disabled={isProcessing}>{isProcessing ? "正在创建…" : "创建聊天窗口"}</button>
                                 </div>
                             </div>
                         </div>
