@@ -1683,7 +1683,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                             };
 
                                             if (renderItem.type === "collapse-header" || renderItem.type === "collapsed") {
-                                                const groupPrompts = renderItem.type === "collapsed" ? renderItem.prompts : renderItem.prompts;
+                                                const groupPrompts = preset.prompts.filter(item => (item.smartGroup?.trim() || "其他") === renderItem.label);
                                                 const enabledCount = groupPrompts.filter(item => {
                                                     const orderEntry = preset.prompt_order?.find(entry => entry.identifier === item.identifier);
                                                     return orderEntry?.enabled ?? item.enabled;
