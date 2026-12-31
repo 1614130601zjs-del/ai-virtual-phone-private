@@ -314,6 +314,8 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                     if (!sessionUserIds.includes(identity.id)) return false;
                                 }
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
+                                // 支线收纳在角色名下；会话列表只显示原始主线，其他支线从聊天内「+」管理。
+                                if (!s.isGroup && s.isDefaultLine === false) return false;
                                 if (s.isHiddenFromList) return false;
                                 if (!hasSessionListContent(s.id)) return false;
                                 if (listTab === "private" && s.isGroup) return false;
