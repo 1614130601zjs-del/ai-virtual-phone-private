@@ -6,6 +6,7 @@
 import { ChatSession, GroupMemberIdentity, getGroupMemberIdentities, getGroupOwnerIdentity, loadChatContacts, loadChatSessions, saveChatSessions } from "./chat-storage";
 import { loadCharacterContacts } from "./character-contact-storage";
 import { loadCharacters } from "./character-storage";
+import { loadUserIdentities } from "./settings-storage";
 import { getGroupUserIdentities } from "./group-user-identities";
 
 export const GROUP_SELF_KEY = "self";
@@ -249,6 +250,8 @@ export function resolveGroupMemberKeyByName(
     }
 
     if (options?.includeOutsiders) {
+        const outsiderUser = loadUserIdentities().find(identity => identity.name === trimmed);
+        if (outsiderUser) return `user:${outsiderUser.id}`;
         const outsider = chars.find(character => character.name === trimmed);
         if (outsider) return `character:${outsider.id}:main`;
         for (const character of chars) {
