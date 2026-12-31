@@ -232,6 +232,16 @@ export type OpenAiImagePreset = {
     extraPrompt: string;
 };
 
+/** 生图 API 接入信息；与提示词/参数预设完全独立，可被多个预设复用。 */
+export type ImageApiConnection = {
+    id: string;
+    name: string;
+    provider: ImageGenerationProvider;
+    requestMode: ImageGenerationRequestMode;
+    apiKey: string;
+    baseUrl: string;
+};
+
 export type ImageHostingProvider = "none" | "imgbb";
 
 export type ImageHostingSettings = {
@@ -332,6 +342,9 @@ export type ImageGenerationSettings = {
     extraPrompt: string;
     openaiPresets?: OpenAiImagePreset[];
     activeOpenAiPresetId?: string;
+    /** API credentials are stored here, not inside image presets. */
+    imageApiConnections?: ImageApiConnection[];
+    activeImageApiConnectionId?: string;
     // NovelAI 模式配置
     novelai?: NovelAiSettings;
     characterReferences: Record<string, {
