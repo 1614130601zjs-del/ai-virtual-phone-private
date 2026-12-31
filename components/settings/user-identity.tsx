@@ -224,7 +224,7 @@ export function UserIdentitySettings() {
                         || (members.find(member => member.type === "character" && member.characterId === session.groupOwnerId)?.id))
                 || inferredOwner?.id;
             const ownerRemoved = explicitOwnerId === memberKey
-                || session.groupOwnerIdentity?.userIdentityId === id
+                || (session.groupOwnerIdentity?.type === "user" && session.groupOwnerIdentity.userIdentityId === id)
                 || session.groupOwnerId === memberKey
                 || (wasPrimary && session.groupOwnerId === "self");
             const nextOwner = ownerRemoved
