@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Pencil, UserRound, X } from "lucide-react";
+import { Check, Camera, Pencil, UserRound, X } from "lucide-react";
+import { AvatarCropDialog } from "./avatar-crop-dialog";
 import type { UserIdentity } from "@/components/settings/user-identity";
 import { loadUserIdentities, saveUserIdentities, loadBindingConfig, saveBindingConfig } from "@/lib/settings-storage";
 
@@ -17,6 +18,7 @@ export function UserIdentitySwitcherSheet({ currentIdentityId, onClose, onChange
     const [editing, setEditing] = useState(false);
     const selected = useMemo(() => identities.find(item => item.id === selectedId) || identities[0] || null, [identities, selectedId]);
     const [draft, setDraft] = useState<Partial<UserIdentity>>({});
+    const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
     const switchTo = (identity: UserIdentity) => {
         const config = loadBindingConfig();
@@ -97,6 +99,17 @@ export function UserIdentitySwitcherSheet({ currentIdentityId, onClose, onChange
                 ) : (
                     <div className="flex flex-col gap-3">
                         <div className="text-sm font-medium text-[var(--c-text-title)]">编辑 {selected?.name || "User"}</div>
+                        <label className="flex items-center gap-3 rounded-xl border border-[var(--c-card-border)] p-3">
+                            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--c-input)]">
+                                {selected?.avatarUrl ? <img src={selected.avatarUrl} alt="" className="h-full w-full object-cover" /> : <UserRound size={22} className="text-[var(--c-icon)]" />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-medium text-[var(--c-text-title)]">头像</span>
+                                <span className="block text-[11px] text-[var(--c-icon)]">更换当前身份头像</span>
+                            </span>
+                            <span className="flex items-center gap-1 text-xs text-[var(--c-text)]"><Camera size={15} />选择</span>
+                            <input type="file" accept="image/*" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) setAvatarFile(file); event.currentTarget.value = ""; }} />
+                        </label>
                         <label><span className={labelClass}>名称</span><input className={fieldClass} value={String(draft.name ?? "")} onChange={event => setDraft(value => ({ ...value, name: event.target.value }))} /></label>
                         <label><span className={labelClass}>简介</span><textarea className={fieldClass} rows={2} value={String(draft.bio ?? "")} onChange={event => setDraft(value => ({ ...value, bio: event.target.value }))} /></label>
                         <div className="grid grid-cols-2 gap-2">
@@ -112,6 +125,34 @@ export function UserIdentitySwitcherSheet({ currentIdentityId, onClose, onChange
                     </div>
                 )}
             </div>
-        </div>
+            {avatarFile && selected && (
+                <AvatarCropDialog
+                    title={`编辑 ${selected.name} 的头像`}
+                    currentUrl={selected.avatarUrl || null}
+                    canReset={false}
+                    initialFile={avatarFile}
+                    onClose={() => setAvatarFile(null)}
+                    onSave={async blob => {
+                        const avatarUrl = await new Promise<string>((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(String(reader.result || ""));
+                            reader.onerror = () => reject(new Error("头像读取失败"));
+                            reader.readAsDataURL(blob);
+                        });
+                        const updated = { ...selected, avatarUrl };
+                        const next = identities.map(item => item.id === selected.id ? updated : item);
+                        saveUserIdentities(next);
+                        setIdentities(next);
+                        if (updated.id === currentIdentityId) {
+                            window.dispatchEvent(new CustomEvent("user-identity-changed", { detail: { identityId: updated.id } }));
+                            onChanged(updated);
+                        } else {
+                            window.dispatchEvent(new CustomEvent("user-identities-updated"));
+                        }
+                        setAvatarFile(null);
+                    }}
+                />
+            )}
+        </>
     );
 }
