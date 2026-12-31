@@ -156,9 +156,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
 
     const deleteArchive = (item: ChatSession) => {
         const siblings = lines.filter(line => line.id !== item.id);
-        const fallback = item.isDefaultLine
-            ? siblings.find(line => !line.isGroup)
-            : undefined;
+        const fallback = item.isDefaultLine ? siblings[0] : undefined;
         const message = [
             `确定永久删除「${item.lineName || "这个存档"}」及其独立聊天记录吗？`,
             item.lineWorldBookId ? "它专属的世界书也会一并删除。" : "",
@@ -246,7 +244,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                         <div key={item.id} className="rounded-xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-wrap items-center gap-2">
                             <button type="button" className="min-w-0 flex-[1_1_100%] text-left" onClick={() => switchTo(item.id)}>
                                 <div className="flex items-center gap-2">
-                                    <span className="font-medium text-[var(--c-text)] truncate">{item.lineName || "存档"}</span>
+                                    <span className="font-medium text-[var(--c-text)] truncate">{["主线", "支线"].includes(item.lineName || "") ? "存档" : (item.lineName || "存档")}</span>
                                     {item.id === session.id && <span className="text-[11px] text-[var(--c-accent)]">当前</span>}
                                     {item.isDefaultLine && <span className="text-[11px] text-[var(--c-icon)]">默认展示中</span>}
                                     {!item.isDefaultLine && isChatSessionShownOnHome(item) && <span className="text-[11px] text-[var(--c-icon)]">已展开</span>}
