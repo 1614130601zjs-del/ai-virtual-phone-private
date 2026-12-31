@@ -1946,7 +1946,10 @@ export async function buildChatPromptMessages(
 
     const allWorldBooks = loadWorldBooks();
     const extraWorldBookIds = options?.extraWorldBookIds ?? [];
-    const worldBookIds = [...new Set([...(activeSlot.worldBookIds || []), ...extraWorldBookIds])];
+    // 支线专属世界书是独立覆盖：配置后不再混入角色原世界书；未配置时继承角色绑定。
+    const worldBookIds = session.lineWorldBookId
+        ? [session.lineWorldBookId]
+        : [...new Set([...(activeSlot.worldBookIds || []), ...extraWorldBookIds])];
     const worldBooks = promptProfile?.enableWorldBooks === false
         ? []
         : worldBookIds.map(id => allWorldBooks.find(w => w.id === id)).filter(Boolean) as typeof allWorldBooks;
