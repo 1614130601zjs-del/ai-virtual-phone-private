@@ -78,6 +78,12 @@ export function getCharacterGroupMemberKey(
     return found?.id || (members.length ? null : characterId);
 }
 
+export function getActiveGroupUserMemberKey(session: ChatSession): string {
+    const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
+    if (!activeId) return GROUP_SELF_KEY;
+    return getGroupMemberIdentities(session).find(member => member.type === "user" && member.userIdentityId === activeId)?.id || GROUP_SELF_KEY;
+}
+
 // ── Mute state ─────────────────────────────────────────
 
 export function getGroupMuteRemainingMs(session: ChatSession, key: string, now?: number): number {
@@ -124,10 +130,13 @@ export function canGroupAdminAct(
     if (actorRole === "member") return false;
     if (actorKey === targetKey && action !== "unmute") return false;
 
-    // Characters targeting the user: kicking is never allowed (the session
-    // can't lose its user), muting requires the opt-in switch; handing the
-    // user ownership/admin is harmless and follows the normal matrix.
-    if (targetKey === GROUP_SELF_KEY && actorKey !== GROUP_SELF_KEY) {
+    // Character identities cannot remove or mute any User identity unless the
+    // explicit mute opt-in is enabled. User aliases remain separately addressable.
+    const members = getGroupMemberIdentities(session);
+    const actorMember = members.find(member => member.id === actorKey);
+    const targetMember = members.find(member => member.id === targetKey);
+    const targetIsUser = targetKey === GROUP_SELF_KEY || targetMember?.type === "user";
+    if (targetIsUser && actorMember?.type === "character") {
         if (action === "kick") return false;
         if (action === "mute" && session.allowAdminActionsOnUser !== true) return false;
     }
