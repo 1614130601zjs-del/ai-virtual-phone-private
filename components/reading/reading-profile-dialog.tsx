@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { ContentDialog } from "@/components/ui/modal";
+import { AvatarCropDialog } from "@/components/chat/avatar-crop-dialog";
 import { Input } from "@/components/ui/form";
 import { READING_AVATAR_MAX_SIZE, compressReadingImage } from "@/lib/reading-image";
 import {
@@ -24,6 +25,7 @@ export function ReadingProfileDialog({ onClose, onSaved }: Props) {
     const [name, setName] = useState("");
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
+    const [cropFile, setCropFile] = useState<File | null>(null);
     const [clearAvatar, setClearAvatar] = useState(false);
     const [saving, setSaving] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -120,15 +122,29 @@ export function ReadingProfileDialog({ onClose, onSaved }: Props) {
                         const file = e.target.files?.[0] || null;
                         e.target.value = "";
                         if (!file) return;
-                        setAvatarFile(file);
-                        setClearAvatar(false);
-                        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-                        const url = URL.createObjectURL(file);
-                        previewUrlRef.current = url;
-                        setAvatarUrl(url);
+                        setCropFile(file);
                     }}
                 />
             </div>
         </ContentDialog>
+        {cropFile && (
+            <AvatarCropDialog
+                title="裁剪阅读头像"
+                currentUrl={showAvatar ? avatarUrl : null}
+                canReset={false}
+                initialFile={cropFile}
+                onClose={() => setCropFile(null)}
+                onSave={async blob => {
+                    const file = new File([blob], "reading-avatar.webp", { type: blob.type || "image/webp" });
+                    setAvatarFile(file);
+                    setClearAvatar(false);
+                    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+                    const url = URL.createObjectURL(blob);
+                    previewUrlRef.current = url;
+                    setAvatarUrl(url);
+                    setCropFile(null);
+                }}
+            />
+        )}
     );
 }
