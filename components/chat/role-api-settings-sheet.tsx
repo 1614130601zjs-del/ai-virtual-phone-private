@@ -52,6 +52,47 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                 : [];
     };
 
+    type ModelBindingField = "onlineModelId" | "offlineModelId" | "mcpModelId" | "memorySummaryModelId" | "embeddingModelId";
+    type ModelApiField = "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId";
+    const modelApiField = (field: ModelBindingField): ModelApiField =>
+        field === "onlineModelId" ? "onlineApiConfigId"
+            : field === "offlineModelId" ? "offlineApiConfigId"
+                : field === "mcpModelId" ? "mcpApiConfigId"
+                    : field === "memorySummaryModelId" ? "memorySummaryApiConfigId" : "embeddingApiConfigId";
+    const modelOptions = () => apiConfigs.flatMap(api => getModelsForApi(api.id).map(model => ({
+        id: api.id + "::" + model,
+        name: "[" + (api.name || api.provider) + "] " + model,
+    })));
+    const currentModelChoice = (field: ModelBindingField): string => {
+        const apiField = modelApiField(field);
+        const apiId = (chatOverride?.[apiField] as string | undefined) || (resolved?.[apiField] as string | undefined);
+        const modelId = (chatOverride?.[field] as string | undefined) || (resolved?.[field] as string | undefined);
+        return apiId && modelId ? apiId + "::" + modelId : INHERIT;
+    };
+    const saveModelChoice = (field: ModelBindingField, value: string) => {
+        if (!bindings) return;
+        const current = getCharacterBinding(bindings, characterId);
+        const chat = { ...(current.appOverrides.chat ?? {}) };
+        const apiField = modelApiField(field);
+        if (value === INHERIT) {
+            delete chat[apiField];
+            delete chat[field];
+        } else {
+            const separator = value.indexOf("::");
+            if (separator < 1) return;
+            chat[apiField] = value.slice(0, separator);
+            chat[field] = value.slice(separator + 2);
+        }
+        const nextOverrides = { ...current.appOverrides };
+        if (Object.keys(chat).length) nextOverrides.chat = chat;
+        else delete nextOverrides.chat;
+        const next = setCharacterBinding(bindings, { ...current, appOverrides: nextOverrides });
+        saveBindingConfig(next);
+        setBindings(next);
+        setSaved(true);
+        window.setTimeout(() => setSaved(false), 1400);
+    };
+
     const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId" | "memorySummaryModelId" | "embeddingModelId", value: string) => {
         if (!bindings) return;
         const current = getCharacterBinding(bindings, characterId);
@@ -112,24 +153,9 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
                             <Bot size={17} /> 线上聊天模型
                         </div>
-                        <select
-                            className="ui-select w-full"
-                            value={chatOverride?.onlineApiConfigId || chatOverride?.apiConfigId || INHERIT}
-                            onChange={(event) => saveField("onlineApiConfigId", event.target.value)}
-                        >
-                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === (bindings?.globalDefaults.onlineApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "全局线上 API"}）</option>
-                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("chat")).map(config => (
-                                <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
-                            ))}
-                        </select>
-                        <p className="menu-desc !mt-0">
-                            当前生效：{apiConfigs.find(item => item.id === (resolved?.onlineApiConfigId || resolved?.apiConfigId))?.name || "尚未配置线上 API"}
-                        </p>
-                        <label className="menu-desc">线上具体模型</label>
-                        <select className="ui-select w-full" value={chatOverride?.onlineModelId || INHERIT}
-                            onChange={(event) => saveField("onlineModelId", event.target.value)}>
+                        <select className="ui-select w-full" value={currentModelChoice("onlineModelId")} onChange={(event) => saveModelChoice("onlineModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.onlineModelId || "未指定"}）</option>
-                            {getModelsForApi(resolved?.onlineApiConfigId || resolved?.apiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
+                            {modelOptions().map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
@@ -137,19 +163,9 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
                             <Bot size={17} /> 线下聊天模型
                         </div>
-                        <select className="ui-select w-full" value={chatOverride?.offlineApiConfigId || INHERIT}
-                            onChange={(event) => saveField("offlineApiConfigId", event.target.value)}>
-                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === (bindings?.globalDefaults.offlineApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "全局线下 API"}）</option>
-                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("chat")).map(config => (
-                                <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
-                            ))}
-                        </select>
-                        <p className="menu-desc !mt-0">当前生效：{apiConfigs.find(item => item.id === (resolved?.offlineApiConfigId || resolved?.apiConfigId))?.name || "尚未配置线下 API"}</p>
-                        <label className="menu-desc">线下具体模型</label>
-                        <select className="ui-select w-full" value={chatOverride?.offlineModelId || INHERIT}
-                            onChange={(event) => saveField("offlineModelId", event.target.value)}>
+                        <select className="ui-select w-full" value={currentModelChoice("offlineModelId")} onChange={(event) => saveModelChoice("offlineModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.offlineModelId || "未指定"}）</option>
-                            {getModelsForApi(resolved?.offlineApiConfigId || resolved?.apiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
+                            {modelOptions().map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
@@ -157,19 +173,9 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
                             <Bot size={17} /> MCP 工具调用模型
                         </div>
-                        <select className="ui-select w-full" value={chatOverride?.mcpApiConfigId || INHERIT}
-                            onChange={(event) => saveField("mcpApiConfigId", event.target.value)}>
-                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.globalDefaults.mcpApiConfigId)?.name || "全局 MCP API"}）</option>
-                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("chat")).map(config => (
-                                <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
-                            ))}
-                        </select>
-                        <p className="menu-desc !mt-0">当前生效：{apiConfigs.find(item => item.id === resolved?.mcpApiConfigId)?.name || "尚未配置独立 MCP API"}</p>
-                        <label className="menu-desc">MCP 具体模型</label>
-                        <select className="ui-select w-full" value={chatOverride?.mcpModelId || INHERIT}
-                            onChange={(event) => saveField("mcpModelId", event.target.value)}>
+                        <select className="ui-select w-full" value={currentModelChoice("mcpModelId")} onChange={(event) => saveModelChoice("mcpModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.mcpModelId || "未指定"}）</option>
-                            {getModelsForApi(resolved?.mcpApiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
+                            {modelOptions().map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
@@ -196,24 +202,9 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
                             <Brain size={17} /> 记忆总结
                         </div>
-                        <select
-                            className="ui-select w-full"
-                            value={chatOverride?.memorySummaryApiConfigId || INHERIT}
-                            onChange={(event) => saveField("memorySummaryApiConfigId", event.target.value)}
-                        >
-                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === (bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId))?.name || "全局辅助 API"}）</option>
-                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("memorySummary")).map(config => (
-                                <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
-                            ))}
-                        </select>
-                        <p className="menu-desc !mt-0">
-                            当前生效：{apiConfigs.find(item => item.id === (resolved?.memorySummaryApiConfigId || bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
-                        </p>
-                        <label className="menu-desc">记忆总结具体模型</label>
-                        <select className="ui-select w-full" value={chatOverride?.memorySummaryModelId || INHERIT}
-                            onChange={(event) => saveField("memorySummaryModelId", event.target.value)}>
+                        <select className="ui-select w-full" value={currentModelChoice("memorySummaryModelId")} onChange={(event) => saveModelChoice("memorySummaryModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.memorySummaryModelId || "按接口默认/旧配置"}）</option>
-                            {getModelsForApi(resolved?.memorySummaryApiConfigId || bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
+                            {modelOptions().map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
@@ -221,24 +212,9 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <div className="flex items-center gap-2 text-sm font-semibold text-[var(--c-text)]">
                             <Database size={17} /> 向量检索 / Embedding
                         </div>
-                        <select
-                            className="ui-select w-full"
-                            value={chatOverride?.embeddingApiConfigId || INHERIT}
-                            onChange={(event) => saveField("embeddingApiConfigId", event.target.value)}
-                        >
-                            <option value={INHERIT}>继承通用（{apiConfigs.find(item => item.id === bindings?.embeddingApiConfigId)?.name || "全局辅助 API"}）</option>
-                            {apiConfigs.filter(config => !config.usageTypes || config.usageTypes.includes("embedding")).map(config => (
-                                <option key={config.id} value={config.id}>{config.name || config.defaultModel || config.provider}</option>
-                            ))}
-                        </select>
-                        <p className="menu-desc !mt-0">
-                            当前生效：{apiConfigs.find(item => item.id === (resolved?.embeddingApiConfigId || bindings?.embeddingApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
-                        </p>
-                        <label className="menu-desc">Embedding 具体模型</label>
-                        <select className="ui-select w-full" value={chatOverride?.embeddingModelId || INHERIT}
-                            onChange={(event) => saveField("embeddingModelId", event.target.value)}>
+                        <select className="ui-select w-full" value={currentModelChoice("embeddingModelId")} onChange={(event) => saveModelChoice("embeddingModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.embeddingModelId || "按接口默认/旧配置"}）</option>
-                            {getModelsForApi(resolved?.embeddingApiConfigId || bindings?.globalDefaults.embeddingApiConfigId || bindings?.embeddingApiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
+                            {modelOptions().map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
