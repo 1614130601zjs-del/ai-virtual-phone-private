@@ -1928,8 +1928,8 @@ export async function buildChatPromptMessages(
 
     const isMainlineOffline = resolvedAppId === "chat" && options?.appTags?.includes("offline") === true;
     const selectedChatApiConfigId = isMainlineOffline
-        ? (activeSlot.offlineApiConfigId || activeSlot.apiConfigId)
-        : (activeSlot.onlineApiConfigId || activeSlot.apiConfigId);
+        ? activeSlot.offlineApiConfigId
+        : activeSlot.onlineApiConfigId;
     if (!selectedChatApiConfigId) {
         throw new ChatEngineError(`No ${isMainlineOffline ? "offline" : "online"} API Configuration bound for ${character.name}. Please configure it in Settings -> Model Services.`);
     }
@@ -1938,15 +1938,17 @@ export async function buildChatPromptMessages(
     const baseConfig = apiConfigs.find(c => c.id === selectedChatApiConfigId);
     if (!baseConfig) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
     const selectedChatModelId = isMainlineOffline ? activeSlot.offlineModelId : activeSlot.onlineModelId;
-    const config = { ...baseConfig, defaultModel: selectedChatModelId || baseConfig.defaultModel };
+    // 当前用途绑定的模型是唯一模型来源；禁止回退到 API 接入配置里的历史 defaultModel。
+    const config = { ...baseConfig, defaultModel: selectedChatModelId || "" };
     if (!config.defaultModel) {
         throw new ChatEngineError(`Please select a ${isMainlineOffline ? "offline" : "online"} model in Settings -> Model Configuration.`);
     }
     const mcpBaseConfig = activeSlot.mcpApiConfigId
         ? (apiConfigs.find(c => c.id === activeSlot.mcpApiConfigId) || null)
         : null;
-    const mcpConfig = mcpBaseConfig
-        ? { ...mcpBaseConfig, defaultModel: activeSlot.mcpModelId || mcpBaseConfig.defaultModel }
+    // MCP 只使用 MCP 自己的 API + 模型绑定，不回退到该 API 的历史默认模型。
+    const mcpConfig = mcpBaseConfig && activeSlot.mcpModelId
+        ? { ...mcpBaseConfig, defaultModel: activeSlot.mcpModelId }
         : null;
 
 
