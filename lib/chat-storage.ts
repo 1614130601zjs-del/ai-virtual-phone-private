@@ -2727,6 +2727,8 @@ export function replaceMessageWithParts(
             followUpIndex: original.followUpIndex,
             senderCharacterId: original.senderCharacterId,
             senderName: original.senderName,
+            senderCharacterAccountId: original.senderCharacterAccountId,
+            senderGroupMemberIdentityId: original.senderGroupMemberIdentityId,
             senderIdentityId: original.senderIdentityId,
         };
         _messagesCache.splice(idx + i, 0, newMsg);
@@ -2867,6 +2869,9 @@ export function replaceResponseBatchWithParts(
         followUpIndex: firstMessage.followUpIndex,
         senderCharacterId: firstMessage.senderCharacterId,
         senderName: firstMessage.senderName,
+        senderCharacterAccountId: firstMessage.senderCharacterAccountId,
+        senderGroupMemberIdentityId: firstMessage.senderGroupMemberIdentityId,
+        senderIdentityId: firstMessage.senderIdentityId,
     }));
     // 通知按原位置插回去，整批重新排一遍先后
     const ordered: ChatMessage[] = [...visibleMessages];
@@ -2955,6 +2960,8 @@ export function replaceGroupResponseRound(
         stateValues?: StateValue[];
         freshStateValues?: StateValue[];
         senderCharacterId?: string;
+        senderCharacterAccountId?: string;
+        senderGroupMemberIdentityId?: string;
         senderName?: string;
     }>,
 ): ChatMessage[] {
@@ -3000,6 +3007,8 @@ export function replaceGroupResponseRound(
         freshStateValues: msg.freshStateValues,
         followUpIndex: firstMessage.followUpIndex,
         senderCharacterId: msg.senderCharacterId,
+        senderCharacterAccountId: msg.senderCharacterAccountId,
+        senderGroupMemberIdentityId: msg.senderGroupMemberIdentityId,
         senderName: msg.senderName,
     }));
     carryUserReactions(roundMessages, newMessages);
