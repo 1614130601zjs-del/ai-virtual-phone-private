@@ -131,6 +131,8 @@ export type PresetConfig = SettingItemMeta & {
      *  生成时即删除，不进入消息、不进入发给模型的记录。 */
     strip_texts?: string[];
     prompt_order?: PromptOrderEntry[];
+    /** Per-smart-group snapshot of enabled prompt identifiers, used to restore individual switches after disabling a whole group. */
+    smartGroupEnableSnapshots?: Record<string, string[]>;
     prompts: Prompt[];
 };
 
