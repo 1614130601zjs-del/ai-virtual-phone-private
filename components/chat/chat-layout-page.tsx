@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChatLayoutConfig } from "@/lib/chat-storage";
 
 type Props = {
@@ -48,6 +48,9 @@ function RangeControl({ label, value, min, max, unit, onChange }: {
 export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLabel = "保存全局样式", userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
     const [layout, setLayout] = useState<ChatLayoutConfig>({ ...DEFAULT_LAYOUT, ...value, manualFields: value?.manualFields || [] });
     const [css, setCss] = useState(customCSS);
+    useEffect(() => {
+        document.documentElement.style.setProperty("--float-avatar-radius", `${layout.avatarRadius ?? 50}%`);
+    }, [layout.avatarRadius]);
     const patch = (updates: Partial<ChatLayoutConfig>) => setLayout(current => ({
         ...current, ...updates,
         manualFields: [...new Set([...(current.manualFields || []), ...Object.keys(updates)])],
