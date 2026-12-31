@@ -180,23 +180,53 @@ export function resolveGroupMemberKeyByName(
 ): string | null {
     const trimmed = name.trim();
     if (!trimmed) return null;
-    if (trimmed === userName || trimmed === "你") return GROUP_SELF_KEY;
-    // 双 user 群：哪个身份都是「我」
-    if (getGroupUserIdentities(session).some(identity => identity.name === trimmed)) return GROUP_SELF_KEY;
+    const members = getGroupMemberIdentities(session);
+    const userIdentities = getGroupUserIdentities(session);
+    const matchedUser = userIdentities.find(identity => identity.name === trimmed);
+    if (matchedUser) return `user:${matchedUser.id}`;
+    if (trimmed === userName || trimmed === "你") {
+        const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
+        return activeId ? `user:${activeId}` : GROUP_SELF_KEY;
+    }
+
     const chars = loadCharacters();
-    const inGroup = (session.participantIds || [])
-        .map(id => chars.find(c => c.id === id))
-        .find(c => c && c.name === trimmed);
-    if (inGroup) return inGroup.id;
+    const characterMembers = members.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const display = characterMembers.map(member => {
+        const base = chars.find(character => character.id === member.characterId);
+        const account = member.characterAccountId ? base?.alternateAccounts?.find(item => item.id === member.characterAccountId) : undefined;
+        return { member, name: account?.name || base?.name || "" };
+    });
+    const counts = new Map<string, number>();
+    display.forEach(item => counts.set(item.name, (counts.get(item.name) || 0) + 1));
+    const seen = new Map<string, number>();
+    for (const item of display) {
+        const count = counts.get(item.name) || 0;
+        const index = (seen.get(item.name) || 0) + 1;
+        seen.set(item.name, index);
+        const label = count > 1 ? `${item.name}（${item.member.characterAccountId ? `小号${index}` : "主号"}）` : item.name;
+        if (trimmed === label || trimmed === item.name) return item.member.id;
+    }
+
     if (options?.includeOutsiders) {
-        const outsider = chars.find(c => c.name === trimmed);
-        if (outsider) return outsider.id;
+        const outsider = chars.find(character => character.name === trimmed);
+        if (outsider) return `character:${outsider.id}:main`;
     }
     return null;
 }
 
-export function getGroupMemberDisplayName(key: string, userName: string): string {
+export function getGroupMemberDisplayName(key: string, userName: string, session?: ChatSession): string {
     if (key === GROUP_SELF_KEY) return userName;
+    const members = session ? getGroupMemberIdentities(session) : [];
+    const member = members.find(item => item.id === key);
+    if (member?.type === "user") {
+        return getGroupUserIdentities(session).find(identity => identity.id === member.userIdentityId)?.name || userName;
+    }
+    if (member?.type === "character") {
+        const character = loadCharacters().find(item => item.id === member.characterId);
+        return (member.characterAccountId
+            ? character?.alternateAccounts?.find(account => account.id === member.characterAccountId)?.name
+            : character?.name) || character?.name || "未知";
+    }
     const char = loadCharacters().find(c => c.id === key);
     return char?.name || "未知";
 }
@@ -262,10 +292,12 @@ export function applyGroupAdminAction(
     muteMinutes?: number,
 ): Partial<ChatSession> {
     const updates: Partial<ChatSession> = {};
+    const exactMembers = session.groupMembers?.length ? [...session.groupMembers] : null;
+    const targetMember = exactMembers?.find(member => member.id === targetKey);
     switch (action) {
         case "transfer_owner": {
             updates.groupOwnerId = targetKey;
-            // New owner leaves the admin list; ex-owner becomes a plain member
+            if (targetMember) updates.groupOwnerIdentity = targetMember;
             updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
             break;
         }
@@ -280,7 +312,14 @@ export function applyGroupAdminAction(
             break;
         }
         case "kick": {
-            if (targetKey !== GROUP_SELF_KEY) {
+            if (exactMembers && targetMember) {
+                const remaining = exactMembers.filter(member => member.id !== targetKey);
+                updates.groupMembers = remaining;
+                const characterMembers = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+                updates.participantIds = characterMembers.map(member => member.characterId);
+                updates.participantLineSessionIds = characterMembers.map(member => member.lineSessionId || null);
+                updates.userIdentityIds = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user").map(member => member.userIdentityId);
+            } else if (targetKey !== GROUP_SELF_KEY) {
                 updates.participantIds = (session.participantIds || []).filter(id => id !== targetKey);
             }
             updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
@@ -292,8 +331,17 @@ export function applyGroupAdminAction(
             break;
         }
         case "invite": {
-            const ids = session.participantIds || [];
-            if (!ids.includes(targetKey)) updates.participantIds = [...ids, targetKey];
+            if (exactMembers) {
+                const characterId = targetKey.startsWith("character:") ? targetKey.split(":")[1] : targetKey;
+                if (!exactMembers.some(member => member.id === targetKey)) {
+                    updates.groupMembers = [...exactMembers, { id: targetKey, type: "character", characterId }];
+                    updates.participantIds = [...(session.participantIds || []), characterId];
+                    updates.participantLineSessionIds = [...(session.participantLineSessionIds || []), null];
+                }
+            } else {
+                const ids = session.participantIds || [];
+                if (!ids.includes(targetKey)) updates.participantIds = [...ids, targetKey];
+            }
             break;
         }
         case "mute": {
