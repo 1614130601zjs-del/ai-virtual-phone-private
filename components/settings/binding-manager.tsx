@@ -70,13 +70,16 @@ import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 
 type Level = "global" | "character" | "app";
-type SingleBindingField = "apiConfigId" | "voiceConfigId" | "presetId" | "userIdentityId";
+type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "voiceConfigId" | "presetId" | "userIdentityId";
 type MultiBindingField = "worldBookIds" | "regexIds";
 type BindingField = SingleBindingField | MultiBindingField;
 type AuxBindingField = "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId" | "mixologyApiConfigId";
 
 const BINDING_FIELD_VISUALS: Record<BindingField, { icon: LucideIcon; color: string }> = {
     apiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
+    onlineApiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
+    offlineApiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
+    mcpApiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
     voiceConfigId: { icon: Mic, color: BINDING_ACCENTS.voice },
     presetId: { icon: Layers, color: BINDING_ACCENTS.preset },
     worldBookIds: { icon: BookOpen, color: BINDING_ACCENTS.worldBook },
@@ -200,6 +203,9 @@ export function BindingManager() {
             const s = { ...slot };
             let changed = false;
             if (s.apiConfigId && !validSets.api.has(s.apiConfigId)) { s.apiConfigId = undefined; changed = true; }
+            for (const field of ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId"] as const) {
+                if (s[field] && !validSets.api.has(s[field]!)) { s[field] = undefined; changed = true; }
+            }
             if (s.voiceConfigId && !validSets.voice.has(s.voiceConfigId)) { s.voiceConfigId = undefined; changed = true; }
             if (s.presetId && !validSets.preset.has(s.presetId)) { s.presetId = undefined; changed = true; }
             if (s.userIdentityIds) {
@@ -365,6 +371,9 @@ export function BindingManager() {
     const mergeSlotInto = (target: BindingSlot, slot?: BindingSlot): BindingSlot => {
         if (!slot) return target;
         if (slot.apiConfigId) target.apiConfigId = slot.apiConfigId;
+        if (slot.onlineApiConfigId) target.onlineApiConfigId = slot.onlineApiConfigId;
+        if (slot.offlineApiConfigId) target.offlineApiConfigId = slot.offlineApiConfigId;
+        if (slot.mcpApiConfigId) target.mcpApiConfigId = slot.mcpApiConfigId;
         if (slot.voiceConfigId) target.voiceConfigId = slot.voiceConfigId;
         if (slot.presetId) target.presetId = slot.presetId;
         if (slot.userIdentityId) {
@@ -411,6 +420,9 @@ export function BindingManager() {
         if (!slot) return 0;
         let count = 0;
         if (slot.apiConfigId) count++;
+        if (slot.onlineApiConfigId) count++;
+        if (slot.offlineApiConfigId) count++;
+        if (slot.mcpApiConfigId) count++;
         if (slot.voiceConfigId) count++;
         if (slot.presetId) count++;
         if (slot.userIdentityId) count++;
@@ -424,6 +436,9 @@ export function BindingManager() {
         if (!binding) return false;
         return Boolean(
             binding.defaults.apiConfigId ||
+            binding.defaults.onlineApiConfigId ||
+            binding.defaults.offlineApiConfigId ||
+            binding.defaults.mcpApiConfigId ||
             binding.defaults.voiceConfigId ||
             binding.defaults.presetId ||
             binding.defaults.userIdentityId ||
@@ -471,7 +486,10 @@ export function BindingManager() {
 
     const getBindingFieldLabel = (field: BindingField): string => {
         switch (field) {
-            case "apiConfigId": return "API 配置";
+            case "apiConfigId": return "API 配置（旧）";
+            case "onlineApiConfigId": return "线上 API";
+            case "offlineApiConfigId": return "线下 API";
+            case "mcpApiConfigId": return "MCP API";
             case "voiceConfigId": return "语音 API";
             case "presetId": return "预设";
             case "userIdentityId": return "用户身份";
@@ -482,7 +500,10 @@ export function BindingManager() {
 
     const getBindingFieldDescription = (field: BindingField): string => {
         switch (field) {
-            case "apiConfigId": return "全局文本生成接口";
+            case "apiConfigId": return "旧版通用文本接口（兼容）";
+            case "onlineApiConfigId": return "线上聊天专用接口";
+            case "offlineApiConfigId": return "线下聊天专用接口";
+            case "mcpApiConfigId": return "MCP 工具调用专用模型接口";
             case "voiceConfigId": return "全局语音合成接口";
             case "presetId": return "全局提示词预设";
             case "userIdentityId": return "全局用户身份";
@@ -517,6 +538,9 @@ export function BindingManager() {
     const getBindingFieldOptions = (field: BindingField): { id: string; name: string; hint?: string | null }[] => {
         switch (field) {
             case "apiConfigId":
+            case "onlineApiConfigId":
+            case "offlineApiConfigId":
+            case "mcpApiConfigId":
                 return apiConfigs.filter(c => !c.usageTypes || c.usageTypes.includes("chat")).map(c => ({ id: c.id, name: c.name || c.provider }));
             case "voiceConfigId":
                 return voiceConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
@@ -643,7 +667,7 @@ export function BindingManager() {
         onOpenField: (field: BindingField) => void,
         options?: { includeRegex?: boolean },
     ) => {
-        const primaryFields: BindingField[] = ["apiConfigId", "voiceConfigId"];
+        const primaryFields: BindingField[] = ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "voiceConfigId"];
         const compactFields: BindingField[] = options?.includeRegex === false
             ? ["presetId", "worldBookIds"]
             : ["presetId", "worldBookIds", "regexIds"];
@@ -703,7 +727,7 @@ export function BindingManager() {
     // 全局层不允许"未设置"的三项（API/预设/身份）：留空只会触发静默兜底，
     // 直接把兜底值落进存储并去掉未设置选项，所见即所得
     const isRequiredGlobalField = (field: BindingField): boolean =>
-        field === "apiConfigId" || field === "presetId" || field === "userIdentityId";
+        field === "onlineApiConfigId" || field === "presetId" || field === "userIdentityId";
 
     /** API 和世界书有文件夹时分层显示：最外层是置顶的、文件夹和没进文件夹的，点文件夹进去选里面的。
      *  多选（世界书）勾选是整体的一份，不同文件夹里的可以同时勾。别的字段照旧平铺。 */
@@ -715,10 +739,10 @@ export function BindingManager() {
                 rootOrder: loadWorldBookRootOrder(),
             };
         }
-        if (field === "apiConfigId" || field === "aux") {
+        if (field === "apiConfigId" || field === "onlineApiConfigId" || field === "offlineApiConfigId" || field === "mcpApiConfigId" || field === "aux") {
             return {
                 items: apiConfigs.filter(c => {
-                    if (field === "apiConfigId") return !c.usageTypes || c.usageTypes.includes("chat");
+                    if (field === "apiConfigId" || field === "onlineApiConfigId" || field === "offlineApiConfigId" || field === "mcpApiConfigId") return !c.usageTypes || c.usageTypes.includes("chat");
                     if (field === "aux" && activeAuxSheetField) {
                         const usageByField: Record<AuxBindingField, NonNullable<ApiConfig["usageTypes"]>[number]> = { memorySummaryApiConfigId: "memorySummary", embeddingApiConfigId: "embedding", mascotApiConfigId: "mascot", reasoningTranslateApiConfigId: "reasoningTranslate", qaApiConfigId: "qa", mixologyApiConfigId: "mixology" };
                         return !c.usageTypes || c.usageTypes.includes(usageByField[activeAuxSheetField]);
