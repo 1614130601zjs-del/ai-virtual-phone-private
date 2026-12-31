@@ -407,8 +407,24 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
             return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled === true, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0, group: classifySillyTavernPromptGroup(typeof p.name === "string" ? p.name : identifier, typeof p.content === "string" ? p.content : "", typeof p.group === "string" ? p.group : undefined) });
         });
         const rawOrder = Array.isArray(source.prompt_order) ? source.prompt_order : [];
-        const scopedOrder = rawOrder.find((entry) => Boolean(entry && typeof entry === "object" && Array.isArray((entry as Record<string, unknown>).order))) as Record<string, unknown> | undefined;
-        const orderSource = scopedOrder && Array.isArray(scopedOrder.order) ? scopedOrder.order : rawOrder;
+        // ST may export several character-scoped order lists. Choose the one that covers
+        // the most source prompt identifiers; the first list can be only a short marker/runtime list.
+        const sourcePromptIds = new Set(sourcePrompts
+            .map(prompt => typeof prompt.identifier === "string" && prompt.identifier ? prompt.identifier : null)
+            .filter((identifier): identifier is string => identifier !== null));
+        let orderSource: unknown[] = rawOrder;
+        let bestOrderOverlap = 0;
+        for (const entry of rawOrder) {
+            if (!entry || typeof entry !== "object" || !Array.isArray((entry as Record<string, unknown>).order)) continue;
+            const candidateOrder = (entry as Record<string, unknown>).order as unknown[];
+            const overlap = candidateOrder.filter(candidate => Boolean(candidate && typeof candidate === "object"
+                && typeof (candidate as Record<string, unknown>).identifier === "string"
+                && sourcePromptIds.has(String((candidate as Record<string, unknown>).identifier)))).length;
+            if (overlap > bestOrderOverlap) {
+                bestOrderOverlap = overlap;
+                orderSource = candidateOrder;
+            }
+        }
         const validIds = new Set(preset.prompts.map(prompt => prompt.identifier));
         const seen = new Set<string>();
         preset.prompt_order = (orderSource as unknown[]).filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).identifier === "string")).flatMap(entry => {
