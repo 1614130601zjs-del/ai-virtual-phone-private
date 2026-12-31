@@ -1472,14 +1472,30 @@ export function resolveBinding(
 
     const applySlot = (slot: BindingSlot): void => {
         if (slot.apiConfigId) {
+            const legacyApiChanged = resolved.apiConfigId !== slot.apiConfigId;
             resolved.apiConfigId = slot.apiConfigId;
             // Old saved configurations continue to serve both online and offline until either is overridden.
-            if (!slot.onlineApiConfigId) resolved.onlineApiConfigId = slot.apiConfigId;
-            if (!slot.offlineApiConfigId) resolved.offlineApiConfigId = slot.apiConfigId;
+            if (!slot.onlineApiConfigId) {
+                if (legacyApiChanged) resolved.onlineModelId = slot.onlineModelId;
+                resolved.onlineApiConfigId = slot.apiConfigId;
+            }
+            if (!slot.offlineApiConfigId) {
+                if (legacyApiChanged) resolved.offlineModelId = slot.offlineModelId;
+                resolved.offlineApiConfigId = slot.apiConfigId;
+            }
         }
-        if (slot.onlineApiConfigId) resolved.onlineApiConfigId = slot.onlineApiConfigId;
-        if (slot.offlineApiConfigId) resolved.offlineApiConfigId = slot.offlineApiConfigId;
-        if (slot.mcpApiConfigId) resolved.mcpApiConfigId = slot.mcpApiConfigId;
+        if (slot.onlineApiConfigId) {
+            if (resolved.onlineApiConfigId !== slot.onlineApiConfigId) resolved.onlineModelId = slot.onlineModelId;
+            resolved.onlineApiConfigId = slot.onlineApiConfigId;
+        }
+        if (slot.offlineApiConfigId) {
+            if (resolved.offlineApiConfigId !== slot.offlineApiConfigId) resolved.offlineModelId = slot.offlineModelId;
+            resolved.offlineApiConfigId = slot.offlineApiConfigId;
+        }
+        if (slot.mcpApiConfigId) {
+            if (resolved.mcpApiConfigId !== slot.mcpApiConfigId) resolved.mcpModelId = slot.mcpModelId;
+            resolved.mcpApiConfigId = slot.mcpApiConfigId;
+        }
         if (slot.imageApiConfigId) resolved.imageApiConfigId = slot.imageApiConfigId;
         if (slot.imagePresetId) resolved.imagePresetId = slot.imagePresetId;
         if (slot.onlineModelId) resolved.onlineModelId = slot.onlineModelId;
