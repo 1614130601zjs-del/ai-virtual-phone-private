@@ -52,8 +52,12 @@ export function UserIdentitySwitcherSheet({ currentIdentityId, onClose, onChange
         setIdentities(next);
         setEditing(false);
         setDraft({});
-        window.dispatchEvent(new CustomEvent("user-identity-changed", { detail: { identityId: updated.id } }));
-        onChanged(updated);
+        if (updated.id === currentIdentityId) {
+            window.dispatchEvent(new CustomEvent("user-identity-changed", { detail: { identityId: updated.id } }));
+            onChanged(updated);
+        } else {
+            window.dispatchEvent(new CustomEvent("user-identities-updated"));
+        }
     };
 
     const fieldClass = "w-full rounded-xl border border-[var(--c-card-border)] bg-[var(--c-input)] px-3 py-2.5 text-sm text-[var(--c-text-title)] outline-none";
