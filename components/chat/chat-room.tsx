@@ -1436,6 +1436,20 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // 只在这个聊天里用的头像（点消息旁边的头像换）："self" 是用户，其余是角色 id
     const [avatarOverrides, setAvatarOverrides] = useState<Record<string, string> | undefined>(session.avatarOverrides);
     const avatarUrls = useChatAvatarOverrides(avatarOverrides);
+    const groupLineAvatarOverrides = useMemo(() => {
+        if (!session.isGroup) return undefined;
+        const sessions = loadChatSessions();
+        const overrides: Record<string, string> = {};
+        (session.participantIds || []).forEach((characterId, index) => {
+            const lineSessionId = session.participantLineSessionIds?.[index];
+            if (!lineSessionId) return;
+            const lineSession = sessions.find(item => item.id === lineSessionId && item.contactId === characterId);
+            const avatarId = lineSession?.avatarOverrides?.[characterId];
+            if (avatarId) overrides[lineSessionId] = avatarId;
+        });
+        return overrides;
+    }, [session.id, session.isGroup, session.participantIds, session.participantLineSessionIds]);
+    const groupLineAvatarUrls = useChatAvatarOverrides(groupLineAvatarOverrides);
     const [avatarEditKey, setAvatarEditKey] = useState<string | null>(null);
     // 叠在美化上面的气泡和头像挂件（聊天信息 → 气泡和挂件）
     const { decor, decorOf } = useSessionDecor(session.id);
@@ -2118,12 +2132,25 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         if (!session.isGroup) return new Map<string, Character>();
         const chars = loadCharacters();
         const map = new Map<string, Character>();
-        for (const id of session.participantIds || []) {
-            const c = chars.find(ch => ch.id === id);
-            if (c) map.set(id, c);
-        }
+        (session.participantIds || []).forEach((id, index) => {
+            const base = chars.find(ch => ch.id === id);
+            if (!base) return;
+            const lineSessionId = session.participantLineSessionIds?.[index];
+            if (lineSessionId) {
+                const lineSession = loadChatSessions().find(item => item.id === lineSessionId && item.contactId === id);
+                const lineName = lineSession?.lineName && lineSession.lineName !== "主线" ? lineSession.lineName : "";
+                map.set(lineSessionId, {
+                    ...base,
+                    id: lineSessionId,
+                    name: lineName ? `${base.name}（${lineName}）` : base.name,
+                    avatar: groupLineAvatarUrls[lineSessionId] || base.avatar,
+                });
+            } else {
+                map.set(id, base);
+            }
+        });
         return map;
-    }, [session.isGroup, session.participantIds]);
+    }, [session.isGroup, session.participantIds, session.participantLineSessionIds, groupLineAvatarUrls]);
 
     // Flat array of group characters for components that need it
     const groupCharacters = useMemo(() => [...groupCharMap.values()], [groupCharMap]);
