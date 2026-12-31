@@ -139,7 +139,8 @@ export function canGroupAdminAct(
     const actorMember = members.find(member => member.id === actorKey);
     const targetMember = members.find(member => member.id === targetKey);
     const targetIsUser = targetKey === GROUP_SELF_KEY || targetMember?.type === "user";
-    if (targetIsUser && actorMember?.type === "character") {
+    const actorIsCharacter = actorMember?.type === "character" || (!actorMember && actorKey !== GROUP_SELF_KEY && !actorKey.startsWith("user:"));
+    if (targetIsUser && actorIsCharacter) {
         if (action === "kick") return false;
         if (action === "mute" && session.allowAdminActionsOnUser !== true) return false;
     }
