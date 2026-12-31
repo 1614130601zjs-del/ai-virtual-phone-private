@@ -615,9 +615,12 @@ export function BindingManager() {
                 return (loadImageGenerationSettings().imageApiConnections || []).map(connection => ({ id: connection.id, name: connection.name }));
             case "imagePresetId": {
                 const image = loadImageGenerationSettings();
+                const inherited = level === "global" ? {} : getInheritedSlot();
+                const connectionId = slot.imageApiConfigId || inherited.imageApiConfigId;
+                const provider = image.imageApiConnections?.find(item => item.id === connectionId)?.provider;
                 return [
-                    ...(image.openaiPresets || []).map(preset => ({ id: preset.id, name: `OpenAI · ${preset.name}` })),
-                    ...(image.novelai?.stylePresets || []).map(preset => ({ id: preset.id, name: `NovelAI · ${preset.name}` })),
+                    ...((!provider || provider === "openai") ? (image.openaiPresets || []).map(preset => ({ id: preset.id, name: `OpenAI · ${preset.name}` })) : []),
+                    ...((!provider || provider === "novelai") ? (image.novelai?.stylePresets || []).map(preset => ({ id: preset.id, name: `NovelAI · ${preset.name}` })) : []),
                 ];
             }
             case "voiceConfigId":
