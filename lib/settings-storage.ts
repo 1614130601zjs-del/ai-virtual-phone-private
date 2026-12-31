@@ -1607,44 +1607,6 @@ export function resolveAuxiliaryApiConfig(
     return null;
 }
 
-/**
- * Resolve auxiliary API config for system features.
- * Falls back to global default apiConfigId if not explicitly set.
- */
-export function resolveAuxiliaryApiConfig(
-    field: "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId",
-    characterId?: string,
-    appId: string = "chat",
-): ApiConfig | null {
-    const config = loadBindingConfig();
-    const apiConfigs = loadApiConfigs();
-    const resolvedSlot = characterId ? resolveBinding(config, characterId, appId) : config.globalDefaults;
-    const modelField = field === "memorySummaryApiConfigId"
-        ? "memorySummaryModelId"
-        : field === "embeddingApiConfigId"
-            ? "embeddingModelId"
-            : null;
-
-    // 角色/场景覆盖优先；其次使用模型配置中的全局用途绑定；
-    // 兼容旧版顶层辅助 API 字段，最后才回退到旧的全局聊天 API。
-    const candidates = [
-        { id: resolvedSlot[field as "memorySummaryApiConfigId" | "embeddingApiConfigId"], useSelectedModel: true },
-        { id: config[field], useSelectedModel: false },
-        { id: config.globalDefaults.apiConfigId, useSelectedModel: false },
-    ];
-
-    for (const candidate of candidates) {
-        if (!candidate.id) continue;
-        const found = apiConfigs.find(item => item.id === candidate.id);
-        if (!found) continue;
-        const selectedModel = candidate.useSelectedModel && modelField
-            ? resolvedSlot[modelField]
-            : undefined;
-        return selectedModel ? { ...found, defaultModel: selectedModel } : found;
-    }
-    return null;
-}
-
 // --- Migration from legacy CharacterSettingsOverride ---
 
 type LegacyOverride = {
