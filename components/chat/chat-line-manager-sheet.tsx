@@ -15,12 +15,14 @@ import {
     setChatSessionHomeDisplay,
     setDefaultChatLineSession,
     isChatSessionShownOnHome,
+    pushChatMessage,
 } from "@/lib/chat-storage";
 import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
 import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { createWorldBook, loadBindingConfig, loadWorldBooks, resolveBinding, saveWorldBooks } from "@/lib/settings-storage";
 import { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
+import { loadCharacters } from "@/lib/character-storage";
 
 type Props = {
     session: ChatSession;
@@ -34,11 +36,18 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [renameValue, setRenameValue] = useState("");
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
     const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);
+    const [useGreeting, setUseGreeting] = useState(true);
+    const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
+    const [customGreeting, setCustomGreeting] = useState("");
     const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
     const [avatarCropSessionId, setAvatarCropSessionId] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
     const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
+    const characterGreetings = useMemo(
+        () => loadCharacters().find(item => item.id === session.contactId)?.greetings || [],
+        [session.contactId],
+    );
 
     useEffect(() => {
         let cancelled = false;
@@ -82,7 +91,13 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                 lineWorldBookId = cloned.id;
             }
             const created = createChatLineSession(session.contactId, newName, { lineWorldBookId });
+            const opening = customGreeting.trim()
+                || (useGreeting && selectedGreetingIndex >= 0 ? characterGreetings[selectedGreetingIndex] || "" : "");
+            if (opening.trim()) {
+                pushChatMessage({ sessionId: created.id, role: "assistant", content: opening.trim(), status: "sent" });
+            }
             setNewName("");
+            setCustomGreeting("");
             refresh();
             switchTo(created.id);
         } catch (error) {
@@ -275,7 +290,21 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                         <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：古代、学生时期" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
                         <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
                     </div>
-                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>为这个存档复制一份专属世界书（从角色当前绑定的第一本世界书复制；关闭则沿用角色原世界书）</span></label>
+                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>独立世界书：复制一份专属世界书（关闭则沿用角色原世界书）</span></label>
+                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={useGreeting} onChange={event => setUseGreeting(event.target.checked)} className="mt-0.5" /><span>使用开场白（关闭则创建空白开场）</span></label>
+                    {useGreeting && (
+                        <div className="flex flex-col gap-2">
+                            {characterGreetings.length > 0 && (
+                                <select value={selectedGreetingIndex} onChange={event => setSelectedGreetingIndex(Number(event.target.value))} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
+                                    <option value={-1}>不使用酒馆开场白</option>
+                                    {characterGreetings.map((greeting, index) => (
+                                        <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}</option>
+                                    ))}
+                                </select>
+                            )}
+                            <textarea value={customGreeting} onChange={event => setCustomGreeting(event.target.value)} placeholder="也可以在这里编写本存档专属开场白（留空则使用上方选择）" rows={2} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm resize-y" />
+                        </div>
+                    )}
                 </div>
 
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
