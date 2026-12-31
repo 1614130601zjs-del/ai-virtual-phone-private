@@ -644,6 +644,20 @@
   gap: 6px;
 }
 
+/* 辅助模型显示「[API 名称] 模型」时允许换行，避免省略号把模型名截掉。 */
+.binding-aux-trigger .binding-choice-row {
+  flex-basis: 54%;
+  min-width: 0;
+}
+
+.binding-aux-trigger .binding-choice-value {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
 .binding-choice-value {
   min-width: 0;
   flex: 0 1 auto;
@@ -812,10 +826,10 @@
 .binding-sheet-option-text {
   min-width: 0;
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-size: calc(12.6px*var(--app-text-scale,1));
+  line-height: 1.4;
 }
 
 .binding-sheet-empty {
