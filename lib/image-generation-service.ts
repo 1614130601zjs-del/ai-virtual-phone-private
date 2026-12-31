@@ -1085,10 +1085,14 @@ export async function generateImageFromConfiguredApi(params: {
         next.provider = "openai";
       }
       if (settings.novelai?.stylePresets?.some(item => item.id === binding.imagePresetId)) {
-        next.novelai = { ...settings.novelai, activeStylePresetId: binding.imagePresetId };
-        next.provider = "novelai";
-      } else if (settings.novelai?.presets?.some(item => item.id === binding.imagePresetId)) {
-        next.novelai = { ...settings.novelai, activePresetId: binding.imagePresetId };
+        next.novelai = {
+          ...settings.novelai,
+          activeStylePresetId: binding.imagePresetId,
+          characterStylePresetBindings: {
+            ...(settings.novelai.characterStylePresetBindings || {}),
+            [params.characterId]: binding.imagePresetId,
+          },
+        };
         next.provider = "novelai";
       }
     }
