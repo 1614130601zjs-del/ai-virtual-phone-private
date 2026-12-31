@@ -358,7 +358,12 @@ export function ImageGenerationSettings() {
         }
         setIsFetchingModels(true);
         try {
-            const fetched = await fetchImageGenerationModels(activeOpenAiPreset);
+            const fetched = await fetchImageGenerationModels({
+                ...activeOpenAiPreset,
+                apiKey: activeImageApiConnection?.apiKey || "",
+                baseUrl: activeImageApiConnection?.baseUrl || "",
+                requestMode: activeImageApiConnection?.requestMode || activeOpenAiPreset.requestMode,
+            });
             setModels(fetched);
             setStatus({
                 success: true,
@@ -374,19 +379,17 @@ export function ImageGenerationSettings() {
 
     const fetchNaiModels = async () => {
         setNaiTokenStatus(null);
-        if (!naiSettings.apiKey.trim()) {
-            setNaiTokenStatus({ success: false, message: naiSettings.connectionMode === "official" ? "请先填写 NovelAI 官方 API Key。" : "请先填写第三方 Token。" });
-            return;
-        }
-        if (naiSettings.connectionMode === "thirdParty" && !settings.novelai?.baseUrl?.trim()) {
-            setNaiTokenStatus({ success: false, message: "请先填写第三方 API URL。" });
+        const naiApiKey = activeImageApiConnection?.apiKey || "";
+        const naiBaseUrl = activeImageApiConnection?.baseUrl || "";
+        if (!naiApiKey.trim()) {
+            setNaiTokenStatus({ success: false, message: "请先填写当前 NovelAI 接入的 Token。" });
             return;
         }
         setIsFetchingNaiModels(true);
         try {
             const fetched = await fetchNovelAiModels(
-                naiSettings.apiKey,
-                naiSettings.connectionMode === "thirdParty" ? settings.novelai?.baseUrl : undefined,
+                naiApiKey,
+                naiBaseUrl || undefined,
             );
             setNaiModels(fetched);
             setNaiTokenStatus({
