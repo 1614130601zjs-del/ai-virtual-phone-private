@@ -7319,16 +7319,19 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             ) : (
                                                 <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0" {...pendantHostProps(personDecor.pendant)}>
                                                     {(() => {
-                                                        const savedCharacterAccount = !session.isGroup && msg.senderCharacterAccountId
-                                                            ? character?.alternateAccounts?.find(account => account.id === msg.senderCharacterAccountId)
+                                                        const senderBaseCharacter = session.isGroup && msg.senderCharacterId
+                                                            ? groupCharMap.get(msg.senderCharacterId) || loadCharacters().find(item => item.id === msg.senderCharacterId) || character
+                                                            : character;
+                                                        const savedCharacterAccount = msg.senderCharacterAccountId
+                                                            ? senderBaseCharacter?.alternateAccounts?.find(account => account.id === msg.senderCharacterAccountId)
                                                             : undefined;
-                                                        const senderChar = session.isGroup && msg.senderCharacterId
-                                                            ? groupCharMap.get(msg.senderCharacterId) || character
-                                                            : savedCharacterAccount && character ? {
-                                                                ...character,
-                                                                name: savedCharacterAccount.name,
-                                                                avatar: savedCharacterAccount.avatar,
-                                                            } : character;
+                                                        const senderChar = savedCharacterAccount && senderBaseCharacter ? {
+                                                            ...senderBaseCharacter,
+                                                            name: savedCharacterAccount.name,
+                                                            avatar: savedCharacterAccount.avatar ?? senderBaseCharacter.avatar,
+                                                            persona: savedCharacterAccount.persona,
+                                                            personality: savedCharacterAccount.personality ?? senderBaseCharacter.personality,
+                                                        } : senderBaseCharacter;
                                                         return (
                                                             <>
                                                     <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id} sessionId={session.id} personKey={session.isGroup ? (senderChar?.id || "") : session.contactId}>
