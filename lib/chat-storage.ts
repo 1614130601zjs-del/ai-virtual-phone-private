@@ -1472,7 +1472,9 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         ...(groupOwnerIdentity ? { groupOwnerIdentity } : {}),
         ...(options?.participantLineSessionIds ? { participantLineSessionIds: options.participantLineSessionIds } : {}),
         // 围观群用户不在群内，群主落在第一位成员头上
-        groupOwnerId: isSpectator ? participantIds[0] : "self",
+        groupOwnerId: groupOwnerIdentity?.type === "character"
+            ? groupOwnerIdentity.characterId
+            : isSpectator ? participantIds[0] : "self",
         ...(isSpectator ? { isSpectator: true } : {}),
         ...(userIdentityIds.length > 0 ? { userIdentityIds, activeUserIdentityId: userIdentityIds[0] } : {}),
     };
