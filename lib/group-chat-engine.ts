@@ -442,8 +442,19 @@ async function buildGroupChatPromptMessages(
     });
 
     const memberResults = await Promise.all(memberDataPromises);
-    const members = memberResults.filter(Boolean) as GroupMemberData[];
-    if (members.length === 0) throw new ChatEngineError("No valid group members found.");
+    const loadedMembers = memberResults.filter(Boolean) as GroupMemberData[];
+    if (loadedMembers.length === 0) throw new ChatEngineError("No valid group members found.");
+    // 同一角色的主号/小号可能使用相同昵称；给提示词 speaker label 加身份后缀，确保解析唯一。
+    const displayNameCounts = new Map<string, number>();
+    for (const member of loadedMembers) displayNameCounts.set(member.character.name, (displayNameCounts.get(member.character.name) || 0) + 1);
+    const duplicateNameIndexes = new Map<string, number>();
+    const members = loadedMembers.map(member => {
+        if ((displayNameCounts.get(member.character.name) || 0) < 2) return member;
+        const nextIndex = (duplicateNameIndexes.get(member.character.name) || 0) + 1;
+        duplicateNameIndexes.set(member.character.name, nextIndex);
+        const identityLabel = member.characterAccountId ? `小号${nextIndex}` : "主号";
+        return { ...member, character: { ...member.character, name: `${member.character.name}（${identityLabel}）` } };
+    });
 
     const nameToId = new Map<string, string>();
     const nameToAccountId = new Map<string, string>();
