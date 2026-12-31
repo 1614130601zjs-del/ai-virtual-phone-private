@@ -3,12 +3,12 @@ import { useState } from "react";
 import { BottomSheet } from "@/components/ui/modal";
 import type { UserIdentity, UserIdentityAccount } from "@/components/settings/user-identity";
 
-type Props = { identity: UserIdentity; activeAccountId?: string; onSelect: (id?: string) => void; onSave: (accounts: UserIdentityAccount[]) => void; onSavePrimary: (identity: Partial<UserIdentity>) => void; onClose: () => void };
+type Props = { identity: UserIdentity; activeAccountId?: string; onSelect: (id?: string) => void; onSave: (accounts: UserIdentityAccount[]) => void; onSavePrimary?: (identity: Partial<UserIdentity>) => void; identityOptions?: UserIdentity[]; onSelectIdentity?: (id: string) => void; onClose: () => void };
 const field: React.CSSProperties = { width:"100%", minHeight:42, boxSizing:"border-box", border:"1px solid var(--c-border, rgba(30,41,59,.12))", borderRadius:12, padding:"10px 12px", background:"var(--c-input-bg, rgba(255,255,255,.72))", color:"var(--c-text-title, #293241)", fontSize:14, outline:"none" };
 const btn: React.CSSProperties = { border:"1px solid var(--c-border, rgba(30,41,59,.12))", borderRadius:10, minHeight:36, padding:"0 10px", background:"var(--c-card-bg, rgba(255,255,255,.72))", color:"var(--c-text-secondary, #64748b)", fontSize:12, fontWeight:600 };
 const makeId = () => "user_account_" + Date.now() + "_" + Math.random().toString(36).slice(2,7);
 
-export function UserAccountSheet({ identity, activeAccountId, onSelect, onSave, onSavePrimary, onClose }: Props) {
+export function UserAccountSheet({ identity, activeAccountId, onSelect, onSave, onSavePrimary, identityOptions = [], onSelectIdentity, onClose }: Props) {
  const accounts=identity.alternateAccounts||[];
  const [draft,setDraft]=useState<UserIdentityAccount|null>(null);
  const [editingId,setEditingId]=useState<string|null>(null);
@@ -21,7 +21,7 @@ export function UserAccountSheet({ identity, activeAccountId, onSelect, onSave, 
  const patch=(v:Partial<UserIdentityAccount>)=>setDraft(d=>d?{...d,...v}:d);
  const save=()=>{
   if(!draft?.name.trim()||!editingId)return;
-  if(editingPrimary) onSavePrimary({name:draft.name.trim(),avatarUrl:draft.avatarUrl,bio:draft.bio,gender:draft.gender,age:draft.age,occupation:draft.occupation,customSettings:draft.customSettings});
+  if(editingPrimary) onSavePrimary?.({name:draft.name.trim(),avatarUrl:draft.avatarUrl,bio:draft.bio,gender:draft.gender,age:draft.age,occupation:draft.occupation,customSettings:draft.customSettings});
   else {const item={...draft,id:editingId,name:draft.name.trim()};onSave(accounts.some(a=>a.id===editingId)?accounts.map(a=>a.id===editingId?item:a):[...accounts,item]);}
   setDraft(null);setEditingId(null);setEditingPrimary(false);
  };
@@ -41,6 +41,7 @@ export function UserAccountSheet({ identity, activeAccountId, onSelect, onSave, 
  return <BottomSheet title={(identity.name||"用户")+" · User"} onClose={onClose}>
   <div style={{display:"grid",gap:12,padding:"2px 2px 22px"}}>
    <div><strong style={{fontSize:15,color:"var(--c-text-title, #293241)"}}>当前 User</strong><p style={{fontSize:12,lineHeight:1.6,color:"var(--c-text-secondary, #89919d)"}}>切换身份后，聊天首页的「当前 User」联系人列表会同步更新。</p></div>
+   {identityOptions.length > 1 && <div style={{display:"grid",gap:7}}><strong style={{fontSize:13,color:"var(--c-text-title, #293241)"}}>切换 User</strong>{identityOptions.map(item=><button key={item.id} type="button" onClick={()=>onSelectIdentity?.(item.id)} style={{display:"flex",alignItems:"center",gap:10,padding:10,borderRadius:13,border:item.id===identity.id?"1px solid var(--c-accent, #8492a6)":"1px solid var(--c-border, rgba(30,41,59,.10))",background:"var(--c-card-bg, rgba(255,255,255,.62))",textAlign:"left",color:"inherit"}}><span style={{width:34,height:34,borderRadius:11,overflow:"hidden",display:"grid",placeItems:"center",background:"var(--c-page-body-bg, #eef0f3)"}}>{item.avatarUrl?<img src={item.avatarUrl} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:"我"}</span><span style={{flex:1,fontSize:13,fontWeight:600}}>{item.name||"未命名 User"}</span>{item.id===identity.id&&<small>当前</small>}</button>)}</div>}
    <div style={{display:"grid",gap:8}}>{row()}{accounts.map(row)}</div>
    {draft&&editingId?<section style={{display:"grid",gap:9,padding:14,borderRadius:16,border:"1px solid var(--c-border, rgba(30,41,59,.12))"}}>
     <strong>{editingPrimary?"编辑主号资料":accounts.some(a=>a.id===editingId)?"编辑用户小号":"创建用户小号"}</strong>
