@@ -125,7 +125,7 @@ export type ChatSession = {
     // Group chat fields
     isGroup?: boolean;
     groupName?: string;
-    participantIds?: string[]; // characterId array
+    participantIds?: string[]; // characterId array; duplicates are allowed for distinct storyline identities\n    /** 与 participantIds 同索引；群成员来自某条支线时记录其独立会话 ID。 */\n    participantLineSessionIds?: (string | null)[];
     groupVideoBackgrounds?: Record<string, string>; // characterId|"self" → image ID
     // Group admin fields ("self" = the user)
     groupOwnerId?: string; // "self" | characterId; legacy groups default to "self", spectator groups to first member
@@ -1337,7 +1337,7 @@ export function renameChatLineSession(sessionId: string, lineName: string): Chat
     return updated;
 }
 
-export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; userIdentityIds?: string[] }): ChatSession {
+export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; userIdentityIds?: string[]; participantLineSessionIds?: (string | null)[] }): ChatSession {
     const sessions = loadChatSessions();
     const isSpectator = options?.isSpectator === true;
     const userIdentityIds = isSpectator ? [] : (options?.userIdentityIds || []);
