@@ -412,14 +412,18 @@ export function buildGroupRosterMacro(
     pruneExpiredGroupMutes(session);
     const nameOf = (key: string): string => {
         if (key === GROUP_SELF_KEY) return `${userName}（用户本人）`;
+        const member = getGroupMemberIdentities(session).find(item => item.id === key);
+        if (member?.type === "user") {
+            return getGroupUserIdentities(session).find(identity => identity.id === member.userIdentityId)?.name || userName;
+        }
         return memberNames.find(m => m.id === key)?.name || "未知";
     };
     const ownerKey = getGroupOwnerKey(session);
     const adminKeys = (session.groupAdminIds || []).filter(key => key !== ownerKey && isGroupMemberKey(session, key));
-    const allKeys: string[] = [
-        ...(session.isSpectator ? [] : [GROUP_SELF_KEY]),
-        ...memberNames.map(m => m.id),
-    ];
+    const exactMembers = session.groupMembers?.length ? session.groupMembers.map(member => member.id) : [];
+    const allKeys: string[] = exactMembers.length
+        ? exactMembers
+        : [...(session.isSpectator ? [] : [GROUP_SELF_KEY]), ...memberNames.map(m => m.id)];
     const plainKeys = allKeys.filter(key => key !== ownerKey && !adminKeys.includes(key));
 
     const lines: string[] = ["<group_roster>"];
