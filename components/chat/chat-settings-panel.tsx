@@ -2056,10 +2056,11 @@ export function ChatSettingsPanel({
                     confirmLabel="删除"
                     cancelLabel="取消"
                     onConfirm={() => {
-                        removeChatContact(session.contactId, session.activeUserIdentityId, session.activeCharacterAccountId);
-                        if (session.activeUserIdentityId) removeCharacterContact(session.contactId, session.activeUserIdentityId, session.activeCharacterAccountId);
+                        const userIdentityId = session.activeUserIdentityId || resolveUserIdentity(session.contactId, "chat")?.id;
+                        removeChatContact(session.contactId, userIdentityId, session.activeCharacterAccountId);
+                        if (userIdentityId) removeCharacterContact(session.contactId, userIdentityId, session.activeCharacterAccountId);
                         // Fire-and-forget: AI reacts to being deleted
-                        triggerDeleteFriendReaction(session.contactId, session.activeUserIdentityId, session.activeCharacterAccountId).catch(() => {});
+                        triggerDeleteFriendReaction(session.contactId, userIdentityId, session.activeCharacterAccountId).catch(() => {});
                         setShowConfirmDelete(false);
                         onDeleteFriend?.();
                     }}
