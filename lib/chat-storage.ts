@@ -1420,7 +1420,7 @@ export function getGroupOwnerIdentity(session: Pick<ChatSession,
     const members = getGroupMemberIdentities(session);
     return session.isSpectator
         ? members.find(member => member.type === "character")
-        : members.find(member => member.type === "user") || members.find(member => member.type === "character");
+        : members.find(member => member.type === "user");
 }
 
 export function createGroupSession(groupName: string, participantIds: string[], options?: {
