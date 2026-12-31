@@ -2024,6 +2024,9 @@ export async function buildChatPromptMessages(
     const enabledTools = toolsAllowed ? getEnabledTools(resolvedAppId) : [];
     const toolsEnabled = enabledTools.length > 0
         && (options?.forceEnableTools === true || presetIncludesToolsMacro(preset, resolvedAppId, effectiveAppTags));
+    if (toolsEnabled && activeSlot.mcpApiConfigId && !activeSlot.mcpModelId) {
+        throw new ChatEngineError("请先在模型配置中为 MCP 绑定具体模型；不会回退到聊天模型或 API 默认模型。");
+    }
     const usesNativeActions = Boolean(toolsEnabled && nativeToolProtocolForConfig(config));
     const { recentBlocks, truncatedHistory, wbActivationContext: historyActivationContext, unifiedRecentItems } = prepareShortTermContext(character.id, resolvedAppId, {
         history: historyForPrompt,
