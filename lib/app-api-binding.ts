@@ -50,7 +50,7 @@ export function inheritedCharacterAppApiLabel(characterId: string, appId: string
 
 // ── 同一格里的其它几项（预设、世界书、正则）：剧情侧栏改的也是设置 → 绑定 → 角色 → 应用 里那一格 ──
 
-export type CharacterAppSlotField = "apiConfigId" | "presetId" | "worldBookIds" | "regexIds";
+export type CharacterAppSlotField = "apiConfigId" | "presetId" | "offlinePresetId" | "worldBookIds" | "regexIds";
 
 /** 这个角色在这个应用里单独绑的那一格（没绑的项是 undefined） */
 export function loadCharacterAppSlot(characterId: string, appId: string): BindingSlot {
