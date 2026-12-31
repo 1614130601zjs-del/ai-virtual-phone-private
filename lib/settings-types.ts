@@ -74,7 +74,7 @@ export type Prompt = {
     featureTag?: string;
     /** @deprecated Use `tags: [..., "followup"]` instead. */
     followUpOnly?: boolean;
-    /** SillyTavern source group or Float import-time smart category; presentation only, not execution order. */
+    /** SillyTavern native source group metadata; kept separate from Float's smartGroup classification. */
     group?: string | null;
     /** Float's import-time semantic category, independent from SillyTavern's native group metadata. */
     smartGroup?: string;
