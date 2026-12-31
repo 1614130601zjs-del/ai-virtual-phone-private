@@ -217,6 +217,7 @@ export function parseGroupChatResponse(
             next &&
             current.characterId === next.characterId &&
             current.characterAccountId === next.characterAccountId &&
+            current.memberIdentityId === next.memberIdentityId &&
             stripGroupFinancialActionsForMetadataRepair(current.responseText) === ""
         ) {
             rawResults[i + 1] = {
