@@ -380,7 +380,16 @@ export const CONTENT_APP_LABELS: Record<ContentAppId, string> = {
 
 // Binding slot — config selections for a given scope
 export type BindingSlot = {
+    /** Legacy shared chat API binding; retained for backward compatibility. */
     apiConfigId?: string;
+    /** Independent chat API connections for online and offline sessions. */
+    onlineApiConfigId?: string;
+    offlineApiConfigId?: string;
+    /** Dedicated model connection used for MCP tool orchestration. */
+    mcpApiConfigId?: string;
+    /** Image-generation connection and style preset are selected independently. */
+    imageApiConfigId?: string;
+    imagePresetId?: string;
     voiceConfigId?: string;
     /** 角色专属辅助模型；未设置时继承全局辅助 API */
     memorySummaryApiConfigId?: string;
