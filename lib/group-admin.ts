@@ -565,31 +565,40 @@ export function buildGroupRosterMacro(
     userName: string,
 ): string {
     pruneExpiredGroupMutes(session);
+    const identityMembers = getGroupMemberIdentities(session);
+    // 将旧版 self / characterId 权限键统一映射回精确成员身份，避免群名单漏掉管理员或显示“未知”。
+    const canonicalKey = (key: string): string => {
+        if (identityMembers.some(member => member.id === key)) return key;
+        return identityMembers.find(member => getLegacyMemberKey(session, member) === key)?.id || key;
+    };
     const nameOf = (key: string): string => {
-        if (key === GROUP_SELF_KEY) return `${userName}（用户本人）`;
-        const member = getGroupMemberIdentities(session).find(item => item.id === key);
+        const exactKey = canonicalKey(key);
+        const member = identityMembers.find(item => item.id === exactKey);
         if (member?.type === "user") {
             return getGroupUserIdentityLabel(session, member.userIdentityId) || userName;
         }
-        return memberNames.find(m => m.id === key)?.name || "未知";
+        if (exactKey === GROUP_SELF_KEY) return `${userName}（用户本人）`;
+        return memberNames.find(m => m.id === exactKey)?.name || "未知";
     };
-    const ownerKey = getGroupOwnerKey(session);
-    const adminKeys = (session.groupAdminIds || []).filter(key => key !== ownerKey && isGroupMemberKey(session, key));
-    const identityMembers = getGroupMemberIdentities(session);
+    const ownerKey = canonicalKey(getGroupOwnerKey(session));
+    const adminKeys = [...new Set((session.groupAdminIds || []).map(canonicalKey))]
+        .filter(key => key !== ownerKey && isGroupMemberKey(session, key));
     const hasUserIdentities = identityMembers.some(member => member.type === "user");
     const allKeys: string[] = [
         ...(!session.isSpectator && !hasUserIdentities ? [GROUP_SELF_KEY] : []),
         ...identityMembers.map(member => member.id),
         ...(identityMembers.length ? [] : memberNames.map(member => member.id)),
     ];
-    const plainKeys = allKeys.filter(key => key !== ownerKey && !adminKeys.includes(key));
+    const plainKeys = [...new Set(allKeys.map(canonicalKey))]
+        .filter(key => key !== ownerKey && !adminKeys.includes(key));
 
     const lines: string[] = ["<group_roster>"];
     lines.push(`群主：${nameOf(ownerKey)}`);
     if (adminKeys.length > 0) lines.push(`管理员：${adminKeys.map(nameOf).join("、")}`);
     if (plainKeys.length > 0) lines.push(`普通成员：${plainKeys.map(nameOf).join("、")}`);
-    const mutedEntries = Object.keys(session.groupMutes || {})
-        .filter(key => isGroupMemberKey(session, key))
+    const mutedKeys = [...new Set(Object.keys(session.groupMutes || {}).map(canonicalKey))]
+        .filter(key => isGroupMemberKey(session, key));
+    const mutedEntries = mutedKeys
         .map(key => {
             const ms = getGroupMuteRemainingMs(session, key);
             return ms > 0 ? `${nameOf(key)}（剩余${formatMuteRemainingLabel(ms)}）` : "";
