@@ -161,8 +161,8 @@ export function sillyTavernCardToPersona(card: SillyTavernCard): string {
   };
   add("角色描述", card.description);
   add("场景", card.scenario);
-  add("开场白", card.firstMessage);
-  card.alternateGreetings.forEach((greeting, index) => add(`备用开场白 ${index + 1}`, greeting));
+  // 开场白独立存入 Character.greetings，由加好友和新建存档流程选择；
+  // 不再混入 persona，避免未选中的备用开场被一并注入角色设定。
   add("示例对话", card.exampleDialogue);
   add("系统提示词", card.systemPrompt);
   add("历史消息指令", card.postHistoryInstructions);
