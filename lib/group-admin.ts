@@ -255,8 +255,16 @@ export function resolveGroupMemberKeyByName(
         const base = chars.find(character => character.id === member.characterId);
         const account = member.characterAccountId ? base?.alternateAccounts?.find(item => item.id === member.characterAccountId) : undefined;
         const line = member.lineSessionId ? lineSessions.find(item => item.id === member.lineSessionId && !item.isGroup) : undefined;
-        return { member, name: account?.name || base?.name || "", isBranch: Boolean(line && !line.isDefaultLine), lineName: line?.lineName };
+        const accountName = account?.name || base?.name || "";
+        const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
+        return {
+            member,
+            name: lineName ? `${accountName}（${lineName}）` : accountName,
+            isBranch: Boolean(line && !line.isDefaultLine),
+        };
     });
+    // 与 group-chat-engine 的 speaker label 生成规则保持一致：
+    // 先附加支线名称，再统计重名；只有最终显示名仍重复时才追加身份序号。
     const counts = new Map<string, number>();
     display.forEach(item => counts.set(item.name, (counts.get(item.name) || 0) + 1));
     const seen = new Map<string, number>();
@@ -266,7 +274,7 @@ export function resolveGroupMemberKeyByName(
         seen.set(item.name, index);
         const identityLabel = item.member.characterAccountId ? `小号${index}` : item.isBranch ? `支线${index}` : "主号";
         const label = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
-        if (trimmed === label || (count === 1 && trimmed === item.name)) return item.member.id;
+        if (trimmed === label) return item.member.id;
     }
 
     if (options?.includeOutsiders) {
