@@ -803,10 +803,16 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
         if (before && after && before.enabled !== after.enabled && before.smartGroup) {
             delete snapshots[before.smartGroup];
         }
+        if (before && after && before.smartGroup !== after.smartGroup) {
+            if (before.smartGroup) delete snapshots[before.smartGroup];
+            if (after.smartGroup) delete snapshots[after.smartGroup];
+        }
         updatePreset(preset.id, {
             ...updates,
             prompts: newPrompts,
-            ...(before && after && before.enabled !== after.enabled ? { smartGroupEnableSnapshots: snapshots } : {}),
+            ...(before && after && (before.enabled !== after.enabled || before.smartGroup !== after.smartGroup)
+                ? { smartGroupEnableSnapshots: snapshots }
+                : {}),
         });
     };
 
@@ -866,9 +872,19 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 ? (preset.prompt_order.find(o => o.identifier === p.identifier)?.enabled ?? p.enabled)
                 : p.enabled,
         }));
+        // 在智能分组视图中把条目拖到分组标题上，会同时调整归属；仅拖到普通条目时只改变顺序。
+        const targetSmartGroup = appFilterMode === "smart-group" && toRenderItem.type !== "item"
+            ? toRenderItem.label
+            : null;
+        const movedIds = isBulk ? actionableSelectedIds : new Set([dragged.identifier]);
+        const nextPrompts = targetSmartGroup
+            ? preset.prompts.map(prompt => movedIds.has(prompt.identifier)
+                ? { ...prompt, smartGroup: targetSmartGroup }
+                : prompt)
+            : preset.prompts;
         // 排序只更新 prompt_order；prompts 是原始数据源，不能用去重后的显示投影覆盖。
-        updatePreset(preset.id, { prompt_order: newOrder });
-    }, [actionableSelectedIds, editingId, presets, promptRenderItems, selectMode]);
+        updatePreset(preset.id, { prompt_order: newOrder, ...(targetSmartGroup ? { prompts: nextPrompts } : {}) });
+    }, [actionableSelectedIds, appFilterMode, editingId, presets, promptRenderItems, selectMode]);
 
     const getPromptDragIndices = useCallback((pressedIndex: number) => {
         const pressedItem = promptRenderItems[pressedIndex];
