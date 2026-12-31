@@ -688,7 +688,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                 const characterName = allChars.find(c => c.id === id)?.name ?? "未知";
                                 const lineSessionId = participantLineSessionIds?.[index];
                                 const line = lineSessionId ? allSessions.find(item => item.id === lineSessionId) : undefined;
-                                return line && line.lineName && line.lineName !== "主线" ? `${characterName}（${line.lineName}）` : characterName;
+                                return line && line.lineName && !["存档", "主线"].includes(line.lineName) ? `${characterName}（${line.lineName}）` : characterName;
                             }),
                             ...identityNames.slice(1),
                         ].join("、");
