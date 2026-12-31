@@ -12,6 +12,9 @@ type Props = {
     onBack: () => void;
     onSave: (value: ChatLayoutConfig, css: string) => void;
     customCSS?: string;
+    /** 仅全局聊天排版页传入；会同步影响全应用头像。 */
+    avatarRadius?: number;
+    onAvatarRadiusChange?: (value: number) => void;
     embedded?: boolean;
     saveLabel?: string;
 };
@@ -44,7 +47,7 @@ function RangeControl({ label, value, min, max, unit, onChange }: {
     );
 }
 
-export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLabel = "保存全局样式", userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
+export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLabel = "保存全局样式", userAvatar, charAvatar, userName = "You", charName = "Character", avatarRadius, onAvatarRadiusChange, onBack, onSave }: Props) {
     const [layout, setLayout] = useState<ChatLayoutConfig>({ ...DEFAULT_LAYOUT, ...value, manualFields: value?.manualFields || [] });
     const [css, setCss] = useState(customCSS);
     const patch = (updates: Partial<ChatLayoutConfig>) => setLayout(current => ({
@@ -98,6 +101,37 @@ export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLa
                     </div>
                 </section>
 
+                {typeof avatarRadius === "number" && onAvatarRadiusChange && (
+                    <section className="rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card-bg)] p-4">
+                        <div className="flex items-center justify-between gap-3">
+                            <div>
+                                <div className="ts-14 font-semibold text-[var(--c-text)]">全局头像形状</div>
+                                <div className="ts-11 text-[var(--c-text-muted)] mt-1">统一应用到主页、联系人、聊天列表、消息气泡与群聊</div>
+                            </div>
+                            <span className="ts-12 tabular-nums text-[var(--c-text-muted)]">{avatarRadius}%</span>
+                        </div>
+                        <div className="flex items-center justify-center gap-5 py-4">
+                            {[userAvatar, charAvatar].map((src, index) => (
+                                <div key={index} className="w-14 h-14 overflow-hidden bg-[var(--c-input)] border border-[var(--c-card-border)] flex items-center justify-center" style={{ borderRadius: `${avatarRadius}%` }}>
+                                    {src ? <img src={src} alt="" className="w-full h-full object-cover" style={{ borderRadius: `${avatarRadius}%` }} /> : <span className="ts-20">{index === 0 ? "U" : "C"}</span>}
+                                </div>
+                            ))}
+                        </div>
+                        <input
+                            type="range"
+                            min={0}
+                            max={50}
+                            step={1}
+                            value={avatarRadius}
+                            aria-label="全局头像圆角"
+                            onChange={event => onAvatarRadiusChange(Number(event.target.value))}
+                            className="w-full accent-[var(--c-icon-active)]"
+                        />
+                        <div className="flex items-center justify-between ts-11 text-[var(--c-text-muted)]">
+                            <span>方形</span><span>圆形</span>
+                        </div>
+                    </section>
+                )}
                 <section className="rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card-bg)] px-4">
                     <div className="py-3 border-b border-[var(--c-card-border)]">
                         <div className="ts-14 font-semibold text-[var(--c-text)]">头像与气泡</div>
