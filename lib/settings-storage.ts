@@ -1590,8 +1590,9 @@ export function resolveAuxiliaryApiConfig(
     } as const)[field];
 
     // 新配置优先使用用途槽位中的 API + 具体模型；顶层旧 API 字段继续兼容。
-    const selectedApiId = resolvedSlot[field] || config[field];
-    const selectedModelId = resolvedSlot[modelField] || config[modelField];
+    const scopedApiId = resolvedSlot[field];
+    const selectedApiId = scopedApiId || config[field];
+    const selectedModelId = scopedApiId ? resolvedSlot[modelField] : config[modelField];
     const candidates = [
         { id: selectedApiId, modelId: selectedModelId },
         { id: config.globalDefaults.apiConfigId, modelId: undefined },
