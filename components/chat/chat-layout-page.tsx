@@ -19,6 +19,7 @@ type Props = {
 const DEFAULT_LAYOUT: ChatLayoutConfig = {
     userAvatarSize: 40,
     charAvatarSize: 40,
+    avatarRadius: 50,
     avatarGap: 12,
     bubbleMaxWidth: 70,
     messageSpacing: 12,
@@ -57,10 +58,11 @@ export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLa
             className="shrink-0 rounded-full flex items-center justify-center text-[var(--c-text)]"
             style={{
                 width: size, height: size, fontSize: Math.max(12, size * 0.38),
+                borderRadius: `${layout.avatarRadius ?? 50}%`,
                 background: side === "user" ? "var(--c-input)" : "var(--c-card-border)",
                 border: "1px solid var(--c-card-border)",
             }}
-        >{src ? <img src={src} alt="" className="w-full h-full object-cover rounded-full" /> : letter}</div>
+        >{src ? <img src={src} alt="" className="w-full h-full object-cover" style={{ borderRadius: `${layout.avatarRadius ?? 50}%` }} /> : letter}</div>
     );
 
     return (
@@ -105,6 +107,7 @@ export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLa
                     </div>
                     <RangeControl label="User 头像大小" value={layout.userAvatarSize} min={24} max={72} unit=" px" onChange={userAvatarSize => patch({ userAvatarSize })} />
                     <RangeControl label="Char 头像大小" value={layout.charAvatarSize} min={24} max={72} unit=" px" onChange={charAvatarSize => patch({ charAvatarSize })} />
+                    <RangeControl label="头像圆角" value={layout.avatarRadius ?? 50} min={0} max={50} unit="%" onChange={avatarRadius => patch({ avatarRadius })} />
                     <RangeControl label="头像与气泡距离" value={layout.avatarGap} min={0} max={32} unit=" px" onChange={avatarGap => patch({ avatarGap })} />
                     <RangeControl label="气泡最大宽度" value={layout.bubbleMaxWidth} min={45} max={95} unit="%" onChange={bubbleMaxWidth => patch({ bubbleMaxWidth })} />
                 </section>
