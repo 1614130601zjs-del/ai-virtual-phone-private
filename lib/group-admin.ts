@@ -91,7 +91,10 @@ export function getActiveGroupUserMemberKey(session: ChatSession): string {
 // ── Mute state ─────────────────────────────────────────
 
 export function getGroupMuteRemainingMs(session: ChatSession, key: string, now?: number): number {
-    const until = session.groupMutes?.[key];
+    const members = getGroupMemberIdentities(session);
+    const member = members.find(item => item.id === key);
+    const legacyKey = member?.type === "user" ? GROUP_SELF_KEY : member?.type === "character" ? member.characterId : undefined;
+    const until = session.groupMutes?.[key] || (legacyKey ? session.groupMutes?.[legacyKey] : undefined);
     if (!until) return 0;
     const ms = new Date(until).getTime() - (now ?? Date.now());
     return Number.isFinite(ms) && ms > 0 ? ms : 0;
@@ -404,6 +407,8 @@ export function applyGroupAdminAction(
         case "unmute": {
             const mutes = { ...(session.groupMutes || {}) };
             delete mutes[targetKey];
+            if (targetMember?.type === "user") delete mutes[GROUP_SELF_KEY];
+            if (targetMember?.type === "character") delete mutes[targetMember.characterId];
             updates.groupMutes = mutes;
             break;
         }
