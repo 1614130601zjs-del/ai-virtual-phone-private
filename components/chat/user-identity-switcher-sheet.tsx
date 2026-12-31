@@ -66,6 +66,7 @@ export function UserIdentitySwitcherSheet({ currentIdentityId, onClose, onChange
     const labelClass = "mb-1 block text-xs text-[var(--c-icon)]";
 
     return (
+        <>
         <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="User 身份" onClick={onClose}>
             <div className="modal-dialog w-full max-w-md" onClick={event => event.stopPropagation()} style={{ maxHeight: "82dvh", overflowY: "auto" }}>
                 <div className="flex items-center justify-between mb-3">
@@ -125,6 +126,7 @@ export function UserIdentitySwitcherSheet({ currentIdentityId, onClose, onChange
                     </div>
                 )}
             </div>
+        </div>
             {avatarFile && selected && (
                 <AvatarCropDialog
                     title={`编辑 ${selected.name} 的头像`}
