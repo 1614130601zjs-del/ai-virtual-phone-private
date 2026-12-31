@@ -37,6 +37,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
     const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);
     const [useGreeting, setUseGreeting] = useState(true);
+    const [greetingOnline, setGreetingOnline] = useState(false);
     const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
     const [customGreeting, setCustomGreeting] = useState("");
     const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                 ? customGreeting.trim() || (selectedGreetingIndex >= 0 ? characterGreetings[selectedGreetingIndex] || "" : "")
                 : "";
             if (opening.trim()) {
-                pushChatMessage({ sessionId: created.id, role: "assistant", content: opening.trim(), status: "sent" });
+                pushChatMessage({ sessionId: created.id, role: "assistant", content: opening.trim(), status: "sent", localOnly: !greetingOnline });
             }
             setNewName("");
             setCustomGreeting("");
@@ -307,6 +308,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={useGreeting} onChange={event => setUseGreeting(event.target.checked)} className="mt-0.5" /><span>使用开场白（关闭则创建空白开场）</span></label>
                     {useGreeting && (
                         <div className="flex flex-col gap-2">
+                            <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={greetingOnline} onChange={event => setGreetingOnline(event.target.checked)} className="mt-0.5" /><span>线上注入开场白（默认关闭；关闭时只保存在本地聊天记录，不发送给线上模型）</span></label>
                             <select value={selectedGreetingIndex} onChange={event => setSelectedGreetingIndex(Number(event.target.value))} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
                                 <option value={-1}>不使用酒馆开场白</option>
                                 {characterGreetings.map((greeting, index) => (
