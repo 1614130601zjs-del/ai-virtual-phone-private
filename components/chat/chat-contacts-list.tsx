@@ -21,6 +21,7 @@ import { pinyin } from "pinyin-pro";
 import { kvSet } from "@/lib/kv-db";
 import { scrollElementWithinContainer } from "@/lib/dom-scroll";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
+import { GroupCreateModal } from "./group-create-modal";
 import {
     DEFAULT_MASCOT_AVATAR,
     getMascotSettingsSnapshot,
@@ -50,6 +51,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [selectedRequest, setSelectedRequest] = useState<FriendRequest | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
     const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
+    const [isGroupCreateOpen, setIsGroupCreateOpen] = useState(false);
     const [addQuery, setAddQuery] = useState("");
     const [addResult, setAddResult] = useState<Character | null | undefined>(undefined);
     const [isSendingAdd, setIsSendingAdd] = useState(false);
