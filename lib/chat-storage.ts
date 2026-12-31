@@ -2902,6 +2902,9 @@ export function replaceResponseBatchWithParts(
             followUpIndex: firstMessage.followUpIndex,
             senderCharacterId: firstMessage.senderCharacterId,
             senderName: firstMessage.senderName,
+            senderCharacterAccountId: firstMessage.senderCharacterAccountId,
+            senderGroupMemberIdentityId: firstMessage.senderGroupMemberIdentityId,
+            senderIdentityId: firstMessage.senderIdentityId,
         }
         : undefined;
     const newMessages = toolCallMessage ? [...sequenced, toolCallMessage] : sequenced;
