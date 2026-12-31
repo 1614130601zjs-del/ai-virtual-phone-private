@@ -406,8 +406,8 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <User size={20} className="text-[var(--c-icon)]" />
                         </div>
                         <div className="min-w-0 flex-1">
-                            <div className="ts-14 font-semibold text-[var(--c-text-title)]">当前 User</div>
-                            <div className="ts-11 text-[var(--c-icon)] mt-0.5">{identity?.name || "未设置"} · 编辑资料 / 切换身份</div>
+                            <div className="ts-14 font-semibold text-[var(--c-text-title)]">切换 / 编辑 User</div>
+                            <div className="ts-11 text-[var(--c-icon)] mt-0.5">当前：{identity?.name || "未设置"} · 管理身份资料</div>
                         </div>
                         <ChevronRight size={18} className="text-[var(--c-icon)] shrink-0" />
                     </button>

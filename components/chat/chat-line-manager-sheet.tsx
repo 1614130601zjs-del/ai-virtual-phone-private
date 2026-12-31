@@ -189,12 +189,12 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     };
 
     return (
-        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="支线管理" onClick={onClose}>
+        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="支线" onClick={onClose}>
             <div className="modal-sheet w-full max-h-[82vh] flex flex-col gap-4 p-4" onClick={event => event.stopPropagation()}>
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                         <GitBranch size={19} />
-                        <div className="font-semibold text-[var(--c-text)]">支线管理</div>
+                        <div className="font-semibold text-[var(--c-text)]">支线</div>
                     </div>
                     <button type="button" className="ui-bare-btn" onClick={onClose} aria-label="关闭"><X size={19} /></button>
                 </div>
