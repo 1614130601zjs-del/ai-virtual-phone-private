@@ -11,6 +11,7 @@ import {
     renameChatLineSession,
 } from "@/lib/chat-storage";
 import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
+import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
 
 type Props = {
     session: ChatSession;
@@ -57,7 +58,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
 
     const exportLine = (item: ChatSession) => {
         try {
-            const payload = exportChatLine(item.id);
+            const payload = { ...exportChatLine(item.id), offlineTurns: loadChatOfflineTurns(item.id) };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement("a");
@@ -74,8 +75,27 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         if (!file) return;
         try {
             const payload: unknown = JSON.parse(await file.text());
+            if (!payload || typeof payload !== "object") throw new Error("聊天记录文件格式不正确");
+            const data = payload as { offlineTurns?: unknown };
+            if (data.offlineTurns !== undefined && (!Array.isArray(data.offlineTurns) || data.offlineTurns.some(turn =>
+                !turn || typeof turn !== "object" || typeof (turn as { userContent?: unknown }).userContent !== "string"
+                || typeof (turn as { assistantContent?: unknown }).assistantContent !== "string"
+                || typeof (turn as { createdAt?: unknown }).createdAt !== "string"))) {
+                throw new Error("线下聊天记录格式不正确，未导入任何内容");
+            }
             const count = importChatLine(session.id, payload, importMode);
-            window.alert(`已导入 ${count} 条消息到「${session.lineName || "主线"}」。`);
+            const offlineTurns = Array.isArray(data.offlineTurns) ? data.offlineTurns as Array<Record<string, unknown>> : [];
+            const currentTurns = importMode === "append" ? loadChatOfflineTurns(session.id) : [];
+            if (importMode === "replace") clearChatOfflineTurns(session.id);
+            saveChatOfflineTurns(session.id, [
+                ...currentTurns,
+                ...offlineTurns.map((turn, index) => ({
+                    ...turn,
+                    id: `offline_import_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`,
+                    sessionId: session.id,
+                })),
+            ] as ReturnType<typeof loadChatOfflineTurns>);
+            window.alert(`已导入 ${count} 条线上消息和 ${offlineTurns.length} 条线下记录到「${session.lineName || "主线"}」。`);
             refresh();
         } catch (error) {
             window.alert(error instanceof Error ? error.message : "导入失败，原聊天记录未被修改");
