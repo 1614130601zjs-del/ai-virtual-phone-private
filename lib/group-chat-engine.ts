@@ -165,7 +165,8 @@ export function parseGroupChatResponse(
     text: string,
     nameToId: Map<string, string>,
     nameToAccountId: Map<string, string> = new Map(),
-): { characterId: string; characterName: string; responseText: string; characterAccountId?: string }[] {
+    nameToMemberIdentityId: Map<string, string> = new Map(),
+): { characterId: string; characterName: string; responseText: string; characterAccountId?: string; memberIdentityId?: string }[] {
     const names = [...nameToId.keys()];
     // 通用切分：任何 [名字]: 行都开启新段落——包括被踢成员、冒用的用户名或
     // 幻觉名字。未知名字的段落随后被 nameToId 校验整段丢弃，防止其内容以
@@ -192,23 +193,23 @@ export function parseGroupChatResponse(
         const firstName = names[0];
         if (!firstName) return [];
         const charId = nameToId.get(firstName)!;
-        return [{ characterId: charId, characterName: firstName, responseText: text.trim(), ...(nameToAccountId.get(firstName) ? { characterAccountId: nameToAccountId.get(firstName)! } : {}) }];
+        return [{ characterId: charId, characterName: firstName, responseText: text.trim(), ...(nameToAccountId.get(firstName) ? { characterAccountId: nameToAccountId.get(firstName)! } : {}), ...(nameToMemberIdentityId.get(firstName) ? { memberIdentityId: nameToMemberIdentityId.get(firstName)! } : {}) }];
     }
 
-    const rawResults: { characterId: string; characterName: string; responseText: string; characterAccountId?: string }[] = [];
+    const rawResults: { characterId: string; characterName: string; responseText: string; characterAccountId?: string; memberIdentityId?: string }[] = [];
     for (const seg of segments) {
         const content = seg.lines.join("\n").trim();
         if (!content) continue;
         const charId = nameToId.get(seg.name);
         if (!charId) continue;
-        rawResults.push({ characterId: charId, characterName: seg.name, responseText: content, ...(nameToAccountId.get(seg.name) ? { characterAccountId: nameToAccountId.get(seg.name)! } : {}) });
+        rawResults.push({ characterId: charId, characterName: seg.name, responseText: content, ...(nameToAccountId.get(seg.name) ? { characterAccountId: nameToAccountId.get(seg.name)! } : {}), ...(nameToMemberIdentityId.get(seg.name) ? { memberIdentityId: nameToMemberIdentityId.get(seg.name)! } : {}) });
     }
 
     // Preserve original segment order, but repair a common format slip:
     // [Name]: [state][inner] followed by another [Name]: actual message.
     // The first block may include a handled financial action like [A领取了B的红包].
     // Without this, the metadata block becomes a separate silent heart row.
-    const results: { characterId: string; characterName: string; responseText: string }[] = [];
+    const results: { characterId: string; characterName: string; responseText: string; characterAccountId?: string; memberIdentityId?: string }[] = [];
     for (let i = 0; i < rawResults.length; i += 1) {
         const current = rawResults[i];
         const next = rawResults[i + 1];
@@ -319,7 +320,7 @@ async function buildGroupChatPromptMessages(
     session: ChatSession,
     history: ChatMessage[],
     options?: GroupChatPromptBuildOptions,
-): Promise<{ llmMessages: LLMMessage[]; config: ApiConfig; preset: PresetConfig | null; regexes: RegexConfig[]; nameToId: Map<string, string>; nameToAccountId: Map<string, string>; memberNames: string[]; enabledTools: import("./tool-storage").EnabledTool[]; userName: string; appTags: string[] }> {
+): Promise<{ llmMessages: LLMMessage[]; config: ApiConfig; preset: PresetConfig | null; regexes: RegexConfig[]; nameToId: Map<string, string>; nameToAccountId: Map<string, string>; nameToMemberIdentityId: Map<string, string>; memberNames: string[]; enabledTools: import("./tool-storage").EnabledTool[]; userName: string; appTags: string[] }> {
     const chars = loadCharacters();
     const charMap = new Map(chars.map(c => [c.id, c]));
     const participantIds = session.participantIds || [];
@@ -458,6 +459,7 @@ async function buildGroupChatPromptMessages(
 
     const nameToId = new Map<string, string>();
     const nameToAccountId = new Map<string, string>();
+    const nameToMemberIdentityId = new Map<string, string>();
     const memberNames: string[] = [];
     for (let index = 0; index < members.length; index++) {
         const member = members[index];
@@ -471,6 +473,7 @@ async function buildGroupChatPromptMessages(
             : (lineSession && !lineSession.isDefaultLine ? lineSession.id : member.character.id);
         nameToId.set(member.character.name, senderCharacterId);
         if (member.characterAccountId) nameToAccountId.set(member.character.name, member.characterAccountId);
+        if (member.memberIdentityId) nameToMemberIdentityId.set(member.character.name, member.memberIdentityId);
         memberNames.push(member.character.name);
     }
     const groupTimeContext = buildGroupTimeContext(
@@ -608,7 +611,7 @@ async function buildGroupChatPromptMessages(
     }
     appendEmptyGenerateGuardMessage(llmMessages, config, history);
 
-    return { llmMessages, config, preset, regexes, nameToId, nameToAccountId, memberNames, enabledTools, userName, appTags: activeAppTags };
+    return { llmMessages, config, preset, regexes, nameToId, nameToAccountId, nameToMemberIdentityId, memberNames, enabledTools, userName, appTags: activeAppTags };
 }
 
 function nativeGroupToolCallToTextCall(call: LlmToolCall, bundle: NativeChatToolBundle): ToolCall {
@@ -907,7 +910,7 @@ export async function generateGroupChatCompletion(
     callbacks?: ChatCompletionCallbacks,
     options?: GroupChatPromptBuildOptions & { signal?: AbortSignal; skipMemorySummarization?: boolean },
 ): Promise<{ characterId: string; characterName: string; responseText: string }[]> {
-    const { llmMessages, config, preset, regexes, nameToId, nameToAccountId, memberNames, enabledTools, userName, appTags } = await buildGroupChatPromptMessages(session, history, {
+    const { llmMessages, config, preset, regexes, nameToId, nameToAccountId, nameToMemberIdentityId, memberNames, enabledTools, userName, appTags } = await buildGroupChatPromptMessages(session, history, {
         appTags: options?.appTags,
         disableTools: options?.disableTools,
         promptProfile: options?.promptProfile,
@@ -1185,7 +1188,7 @@ export async function generateGroupChatCompletion(
 
     // Parse final output into per-character results
     throwIfAborted(options?.signal);
-    const parsed = parseGroupChatResponse(finalRawOutput, nameToId, nameToAccountId);
+    const parsed = parseGroupChatResponse(finalRawOutput, nameToId, nameToAccountId, nameToMemberIdentityId);
 
     const finalResults: typeof parsed = [];
     for (const r of parsed) {
