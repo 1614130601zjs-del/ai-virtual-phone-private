@@ -24,13 +24,9 @@ export function isEmbeddingModelName(model: string | undefined): boolean {
     return Boolean(model && EMBEDDING_MODEL_NAME_RE.test(model));
 }
 
-/** 解析该配置应使用的向量模型：默认模型名看起来像向量模型就直接用
- *  （自定义服务商、以及智谱 embedding-3 等新模型因此可配），否则回退
- *  按服务商的内置映射（老用户绑普通对话配置的行为不变）。 */
+/** Embedding 必须使用绑定槽位明确选择的模型；不再按供应商猜测或回退内置默认模型。 */
 export function resolveEmbeddingModel(apiConfig: Pick<ApiConfig, "provider" | "defaultModel">): string | null {
-    const model = apiConfig.defaultModel?.trim();
-    if (model && isEmbeddingModelName(model)) return model;
-    return getEmbeddingModelForProvider(apiConfig.provider);
+    return apiConfig.defaultModel?.trim() || null;
 }
 
 // ── Embedding API ──
@@ -47,7 +43,7 @@ export async function generateEmbedding(
     };
 
     const embeddingModel = resolveEmbeddingModel(apiConfig);
-    if (!embeddingModel) return fail("该配置无可用向量模型（默认模型名不像向量模型，服务商也无内置映射）");
+    if (!embeddingModel) return fail("该配置未绑定具体 Embedding 模型");
     if (!apiConfig.apiKey) return fail("缺少 API Key");
 
     const baseUrl = determineBaseUrl(apiConfig);
