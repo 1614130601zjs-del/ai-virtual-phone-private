@@ -2024,10 +2024,10 @@ export async function buildChatPromptMessages(
     const enabledTools = toolsAllowed ? getEnabledTools(resolvedAppId) : [];
     const toolsEnabled = enabledTools.length > 0
         && (options?.forceEnableTools === true || presetIncludesToolsMacro(preset, resolvedAppId, effectiveAppTags));
-    if (toolsEnabled && activeSlot.mcpApiConfigId && !activeSlot.mcpModelId) {
-        throw new ChatEngineError("请先在模型配置中为 MCP 绑定具体模型；不会回退到聊天模型或 API 默认模型。");
+    if (toolsEnabled && (!activeSlot.mcpApiConfigId || !activeSlot.mcpModelId || !mcpConfig)) {
+        throw new ChatEngineError("请先在模型配置中为 MCP 绑定有效的 API 和具体模型；MCP 不会回退到聊天 API、旧渠道 Token 或 API 默认模型。");
     }
-    const usesNativeActions = Boolean(toolsEnabled && nativeToolProtocolForConfig(config));
+    const usesNativeActions = Boolean(toolsEnabled && mcpConfig && nativeToolProtocolForConfig(mcpConfig));
     const { recentBlocks, truncatedHistory, wbActivationContext: historyActivationContext, unifiedRecentItems } = prepareShortTermContext(character.id, resolvedAppId, {
         history: historyForPrompt,
         includeDirectChatEntries: isOfflineMode,
