@@ -1,5 +1,5 @@
 import type { ImageGenerationSettings, NovelAiPreset } from "./settings-types";
-import { loadImageGenerationSettings, DEFAULT_NOVELAI_PRESET } from "./settings-storage";
+import { loadImageGenerationSettings, DEFAULT_NOVELAI_PRESET, loadBindingConfig, resolveBinding } from "./settings-storage";
 import JSZip from "jszip";
 import { jsonrepair } from "jsonrepair";
 import { getChatImageFromIndexedDB } from "./chat-asset-storage";
@@ -1068,7 +1068,25 @@ export async function generateImageFromConfiguredApi(params: {
   settings?: ImageGenerationSettings;
   signal?: AbortSignal;
 }): Promise<ImageGenerationResult | null> {
-  const settings = params.settings ?? loadImageGenerationSettings();
+  let settings = params.settings ?? loadImageGenerationSettings();
+  if (params.characterId) {
+    const binding = resolveBinding(loadBindingConfig(), params.characterId, "chat");
+    const next = { ...settings };
+    if (binding.imageApiConfigId && settings.imageApiConnections?.some(item => item.id === binding.imageApiConfigId)) {
+      next.activeImageApiConnectionId = binding.imageApiConfigId;
+    }
+    if (binding.imagePresetId) {
+      if (settings.openaiPresets?.some(item => item.id === binding.imagePresetId)) {
+        next.activeOpenAiPresetId = binding.imagePresetId;
+      }
+      if (settings.novelai?.stylePresets?.some(item => item.id === binding.imagePresetId)) {
+        next.novelai = { ...settings.novelai, activeStylePresetId: binding.imagePresetId };
+      } else if (settings.novelai?.presets?.some(item => item.id === binding.imagePresetId)) {
+        next.novelai = { ...settings.novelai, activePresetId: binding.imagePresetId };
+      }
+    }
+    settings = next;
+  }
   if (!settings.enabled) return null;
 
   const description = params.description.trim();
