@@ -446,18 +446,41 @@ async function buildGroupChatPromptMessages(
     const memberResults = await Promise.all(memberDataPromises);
     const loadedMembers = memberResults.filter(Boolean) as GroupMemberData[];
     if (loadedMembers.length === 0) throw new ChatEngineError("No valid group members found.");
-    // 同一角色的主号/小号可能使用相同昵称；给提示词 speaker label 加身份后缀，确保解析唯一。
-    const displayNameCounts = new Map<string, number>();
-    for (const member of loadedMembers) displayNameCounts.set(member.character.name, (displayNameCounts.get(member.character.name) || 0) + 1);
-    const duplicateNameIndexes = new Map<string, number>();
-    const members = loadedMembers.map(member => {
-        if ((displayNameCounts.get(member.character.name) || 0) < 2) return member;
-        const nextIndex = (duplicateNameIndexes.get(member.character.name) || 0) + 1;
-        duplicateNameIndexes.set(member.character.name, nextIndex);
+    // 先给剧情支线加名称，再对最终 speaker label 去重。
+    // 这样提示词、回复解析和群管理名称解析使用同一套标签，避免“角色（支线）”被误认成另一身份。
+    const membersWithLineNames = loadedMembers.map(member => {
         const descriptor = memberDescriptors.find(item => item.id === member.memberIdentityId);
         const line = descriptor?.lineSessionId ? allSessions.find(item => item.id === descriptor.lineSessionId && !item.isGroup) : undefined;
-        const identityLabel = member.characterAccountId ? `小号${nextIndex}` : line && !line.isDefaultLine ? `支线${nextIndex}` : "主号";
-        return { ...member, character: { ...member.character, name: `${member.character.name}（${identityLabel}）` } };
+        const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
+        return {
+            ...member,
+            character: {
+                ...member.character,
+                name: lineName ? `${member.character.name}（${lineName}）` : member.character.name,
+            },
+            hasBranchLine: Boolean(line && !line.isDefaultLine),
+        };
+    });
+    const displayNameCounts = new Map<string, number>();
+    for (const member of membersWithLineNames) {
+        displayNameCounts.set(member.character.name, (displayNameCounts.get(member.character.name) || 0) + 1);
+    }
+    const duplicateNameIndexes = new Map<string, number>();
+    const members = membersWithLineNames.map(member => {
+        if ((displayNameCounts.get(member.character.name) || 0) < 2) {
+            const { hasBranchLine: _hasBranchLine, ...result } = member;
+            return result;
+        }
+        const nextIndex = (duplicateNameIndexes.get(member.character.name) || 0) + 1;
+        duplicateNameIndexes.set(member.character.name, nextIndex);
+        const identityLabel = member.characterAccountId
+            ? `小号${nextIndex}`
+            : member.hasBranchLine ? `支线${nextIndex}` : "主号";
+        const { hasBranchLine: _hasBranchLine, ...result } = member;
+        return {
+            ...result,
+            character: { ...member.character, name: `${member.character.name}（${identityLabel}）` },
+        };
     });
 
     const nameToId = new Map<string, string>();
