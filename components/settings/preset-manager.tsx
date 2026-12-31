@@ -1663,12 +1663,41 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                     return orderEntry?.enabled ?? item.enabled;
                                                 }).length;
                                                 const groupLabel = renderItem.label;
-                                                const renameGroup = (event: React.MouseEvent<HTMLButtonElement>) => {
+                                                const toggleGroupEnabled = (event: { stopPropagation: () => void }) => {
+                                                    event.stopPropagation();
+                                                    const isEnabled = enabledCount > 0;
+                                                    const snapshots = { ...(preset.smartGroupEnableSnapshots || {}) };
+                                                    const enabledIds = isEnabled
+                                                        ? groupPrompts.filter(item => preset.prompt_order?.find(entry => entry.identifier === item.identifier)?.enabled ?? item.enabled).map(item => item.identifier)
+                                                        : (snapshots[groupLabel] || groupPrompts.map(item => item.identifier));
+                                                    if (isEnabled) snapshots[groupLabel] = enabledIds;
+                                                    else delete snapshots[groupLabel];
+                                                    const enabledSet = new Set(enabledIds);
+                                                    const nextPrompts = preset.prompts.map(item => item.smartGroup === groupLabel
+                                                        ? { ...item, enabled: enabledSet.has(item.identifier) }
+                                                        : item);
+                                                    const nextOrder = (preset.prompt_order || buildDisplayedPrompts(preset).map(item => ({ identifier: item.identifier, enabled: item.enabled })))
+                                                        .map(entry => groupPrompts.some(item => item.identifier === entry.identifier)
+                                                            ? { ...entry, enabled: !isEnabled && enabledSet.has(entry.identifier) }
+                                                            : entry);
+                                                    updatePreset(preset.id, {
+                                                        prompts: nextPrompts,
+                                                        prompt_order: nextOrder,
+                                                        smartGroupEnableSnapshots: snapshots,
+                                                    });
+                                                };
+                                                const renameGroup = (event: { stopPropagation: () => void }) => {
                                                     event.stopPropagation();
                                                     const nextName = window.prompt("重命名分组", groupLabel)?.trim();
                                                     if (!nextName || nextName === groupLabel) return;
+                                                    const snapshots = { ...(preset.smartGroupEnableSnapshots || {}) };
+                                                    if (snapshots[groupLabel]) {
+                                                        snapshots[nextName] = snapshots[groupLabel];
+                                                        delete snapshots[groupLabel];
+                                                    }
                                                     updatePreset(preset.id, {
                                                         prompts: preset.prompts.map(item => item.smartGroup === groupLabel ? { ...item, smartGroup: nextName } : item),
+                                                        smartGroupEnableSnapshots: snapshots,
                                                     });
                                                     setExpandedCollapseGroups(previous => {
                                                         const next = new Set(previous);
@@ -1693,6 +1722,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                 <span className="menu-desc ts-11 whitespace-nowrap">· {enabledCount}/{groupPrompts.length} 启用</span>
                                                             </div>
                                                             <div className="flex items-center gap-1 shrink-0">
+                                                                <button type="button" className="ui-btn ui-btn-ghost px-2 py-1 text-xs" onClick={toggleGroupEnabled}>{enabledCount > 0 ? "整组停用" : "整组启用"}</button>
                                                                 <button type="button" className="ui-btn ui-btn-ghost px-2 py-1 text-xs" onClick={renameGroup}>重命名</button>
                                                                 <span className="menu-desc ts-11">{renderItem.type === "collapsed" ? "展开" : "收起"}</span>
                                                             </div>
