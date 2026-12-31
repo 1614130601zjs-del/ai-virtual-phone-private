@@ -1,0 +1,28 @@
+# Float 项目功能总账
+
+> 维护原则：只有完成实际入口、交互、保存/读取、实际调用和回归验收的功能，才标记为「已验收」。未验证的代码不等于功能可用。
+
+## API 与模型配置（本轮开发）
+
+| 功能 | 需求与行为 | 状态 | 关键实现位置 | 验收要求 |
+|---|---|---|---|---|
+| 语言模型库 | 管理多个 API 渠道及其可调用模型清单；拉取模型不自动设置默认模型 | 开发中 | `components/settings/api-settings.tsx`、`components/settings/api-config-editor.tsx`、`lib/settings-types.ts` | 新增渠道、拉取模型、刷新后保留；不出现自动默认模型 |
+| 模型配置 | 独立绑定线上、线下、MCP API 与具体模型 | 开发中 | `components/settings/binding-manager.tsx`、`lib/settings-storage.ts`、`lib/chat-engine.ts` | 各用途独立保存、刷新后生效、实际请求使用对应渠道和模型 |
+| 记忆 API | 全局及角色级独立绑定记忆总结 API；保留 Embedding 等辅助用途 | 开发中 | `components/settings/binding-manager.tsx`、`components/chat/role-api-settings-sheet.tsx`、`lib/settings-storage.ts` | 全局/角色覆盖分别生效，不串角色，旧辅助 API 配置兼容 |
+| 生图 API 接入库 | 多条 OpenAI/NovelAI API 接入（URL、Token、请求方式），与提示词/参数预设分离 | 开发中 | `components/settings/image-generation-settings.tsx`、`lib/settings-types.ts`、`lib/settings-storage.ts`、`lib/image-generation-service.ts` | 多条接入可增删改选；凭证迁移不丢；预设切换不改变 API 接入 |
+| 生图预设 | OpenAI 提示词预设、NovelAI 参数预设、画师串、Vibe 池/组保持独立且兼容旧数据 | 开发中 | `components/settings/image-generation-settings.tsx`、`lib/settings-storage.ts` | 旧预设、画师串、Vibe 编码和分组完整保留 |
+| 生图绑定 | 全局及角色级分别绑定生图 API 和生图预设 | 开发中 | `components/settings/binding-manager.tsx`、`components/chat/role-api-settings-sheet.tsx`、`lib/image-generation-service.ts` | 实际生成按角色解析独立绑定；未覆盖时逐项继承全局 |
+| 语音 API | 保留 TTS/STT 现有配置与角色语音绑定 | 待回归 | `components/settings/voice-settings.tsx`、`lib/settings-types.ts` | 原语音入口、配置、音色绑定和调用行为不回归 |
+
+## 本轮必须保护的既有功能
+
+- NovelAI 参数预设、画师串、Vibe 池、Vibe 分组、角色风格预设绑定。
+- OpenAI 生图提示词、尺寸、质量、扩展提示词及角色参考图。
+- 原有 TTS/STT 设置与角色语音绑定。
+- 原有聊天 API 配置、记忆总结、Embedding、思维链翻译、问答、小卷助手、独家特调等辅助用途。
+- 旧版存储字段和已有用户数据；迁移必须保留旧数据并可继续读取。
+
+## 当前验收记录
+
+- 代码已进入 `main`，但本轮 API/生图改造尚未完成完整构建、端到端验收和旧功能回归。
+- 在验证通过前，本账本中的本轮功能均保持「开发中」或「待回归」。
