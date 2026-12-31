@@ -385,8 +385,11 @@ export type BindingSlot = {
     /** Independent chat API connections for online and offline sessions. */
     onlineApiConfigId?: string;
     offlineApiConfigId?: string;
-    /** Dedicated model connection used for MCP tool orchestration. */
     mcpApiConfigId?: string;
+    /** Concrete callable model selected from each bound API source. */
+    onlineModelId?: string;
+    offlineModelId?: string;
+    mcpModelId?: string;
     /** Image-generation connection and style preset are selected independently. */
     imageApiConfigId?: string;
     imagePresetId?: string;
