@@ -413,6 +413,8 @@ export type BindingSlot = {
     memorySummaryApiConfigId?: string;
     embeddingApiConfigId?: string;
     presetId?: string;
+    /** 角色专属线下预设；未设置时继承线下预设库首项。 */
+    offlinePresetId?: string;
     userIdentityId?: string;
     /** 角色 / 应用层可以绑好几个身份（我一个人演几个人）：按选的顺序，第一个同 userIdentityId；只有一个时不存 */
     userIdentityIds?: string[];
