@@ -7,7 +7,7 @@ import {
     dbPutMessages, dbPutSessions, dbPutContacts, dbDeleteSession,
     dbReplaceContacts, dbReplaceSessions,
 } from "./chat-db";
-import { resolveUserIdentity } from "./settings-storage";
+import { resolveUserIdentity, loadWorldBooks, saveWorldBooks } from "./settings-storage";
 import { loadCharacters } from "./character-storage";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { emitChatPluginEvent, runChatPluginTransformSync } from "./chat-plugin-hooks";
@@ -1367,8 +1367,13 @@ export const CHAT_FANWAI_SESSION_PREFIX = "fanwai:";
 
 export function deleteChatSession(sessionId: string) {
     const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId);
     const filtered = sessions.filter(s => s.id !== sessionId);
     saveChatSessions(filtered);
+    // 支线专属世界书只由所属支线持有；最后一个引用被删除时一并清理。
+    if (target?.lineWorldBookId && !filtered.some(item => item.lineWorldBookId === target.lineWorldBookId)) {
+        saveWorldBooks(loadWorldBooks().filter(book => book.id !== target.lineWorldBookId));
+    }
     dbDeleteSession(sessionId);
     clearChatSessionMessages(sessionId); // Cleanup associated messages
     if (_messagesCache.some(m => m.sessionId === CHAT_FANWAI_SESSION_PREFIX + sessionId)) {
