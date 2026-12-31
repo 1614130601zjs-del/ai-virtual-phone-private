@@ -119,7 +119,55 @@ function isCallSysMsg(msg: ChatMessage): boolean {
     return CALL_SYS_RE.test(msg.content);
 }
 function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\function escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}");
+}
+
+/** Build the same exact character speaker labels used by group generation, editing and live preview. */
+function buildGroupSpeakerMaps(session: ChatSession) {
+    const nameToId = new Map<string, string>();
+    const nameToAccountId = new Map<string, string>();
+    const nameToMemberIdentityId = new Map<string, string>();
+    const characters = loadCharacters();
+    const sessions = loadChatSessions();
+    const members = getGroupMemberIdentities(session).flatMap(member => {
+        if (member.type !== "character") return [];
+        const character = characters.find(item => item.id === member.characterId);
+        if (!character) return [];
+        const account = member.characterAccountId
+            ? character.alternateAccounts?.find(item => item.id === member.characterAccountId)
+            : undefined;
+        const line = member.lineSessionId
+            ? sessions.find(item => item.id === member.lineSessionId && !item.isGroup)
+            : undefined;
+        const accountName = account?.name || character.name;
+        const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
+        return [{
+            member,
+            name: lineName ? `${accountName}（${lineName}）` : accountName,
+            senderCharacterId: member.characterAccountId
+                ? member.characterId
+                : line && !line.isDefaultLine ? line.id : member.characterId,
+            hasBranchLine: Boolean(line && !line.isDefaultLine),
+        }];
+    });
+    const counts = new Map<string, number>();
+    members.forEach(item => counts.set(item.name, (counts.get(item.name) || 0) + 1));
+    const indexes = new Map<string, number>();
+    for (const item of members) {
+        const count = counts.get(item.name) || 0;
+        const index = (indexes.get(item.name) || 0) + 1;
+        indexes.set(item.name, index);
+        const identityLabel = item.member.characterAccountId
+            ? `小号${index}`
+            : item.hasBranchLine ? `支线${index}` : "主号";
+        const speakerName = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
+        nameToId.set(speakerName, item.senderCharacterId);
+        if (item.member.characterAccountId) nameToAccountId.set(speakerName, item.member.characterAccountId);
+        nameToMemberIdentityId.set(speakerName, item.member.id);
+    }
+    return { nameToId, nameToAccountId, nameToMemberIdentityId };
 }
 /** Returns the effective UI role: call messages render as "system" regardless of stored role */
 const ACTION_MEDIA_TYPES = new Set(["poke", "reaction", "avatar_change", "accept_red_packet", "decline_red_packet", "accept_transfer", "decline_transfer", "accept_payment_request", "decline_payment_request", "group_admin_notice", "blacklist_notice"]);
@@ -4304,8 +4352,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         streamParseFrameRef.current = window.requestAnimationFrame(() => {
                             streamParseFrameRef.current = 0;
                             if (!isCurrentGeneration()) return;
-                            const nameToId = new Map(groupCharacters.map(item => [item.name, item.id]));
-                            const rawParts = parseGroupChatResponse(streamAccumRef.current, nameToId);
+                            const { nameToId, nameToAccountId, nameToMemberIdentityId } = buildGroupSpeakerMaps(session);
+                            const rawParts = parseGroupChatResponse(streamAccumRef.current, nameToId, nameToAccountId, nameToMemberIdentityId);
                             const parts = rawParts
                                 .filter(item => item.responseText.trim())
                                 .map(item => ({
@@ -5572,47 +5620,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             const firstRoundIndex = storedMessages.findIndex(msg => msg.id === roundMessages[0].id);
             const stateCutoff = storedMessages[firstRoundIndex];
 
-            const nameToId = new Map<string, string>();
-            const nameToAccountId = new Map<string, string>();
-            const nameToMemberIdentityId = new Map<string, string>();
-            const charactersForEdit = loadCharacters();
-            const sessionsForEdit = loadChatSessions();
-            const editMembers = getGroupMemberIdentities(session).flatMap(member => {
-                if (member.type !== "character") return [];
-                const character = charactersForEdit.find(item => item.id === member.characterId);
-                if (!character) return [];
-                const account = member.characterAccountId
-                    ? character.alternateAccounts?.find(item => item.id === member.characterAccountId)
-                    : undefined;
-                const line = member.lineSessionId
-                    ? sessionsForEdit.find(item => item.id === member.lineSessionId && !item.isGroup)
-                    : undefined;
-                const accountName = account?.name || character.name;
-                const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
-                return [{
-                    member,
-                    name: lineName ? `${accountName}（${lineName}）` : accountName,
-                    senderCharacterId: member.characterAccountId
-                        ? member.characterId
-                        : line && !line.isDefaultLine ? line.id : member.characterId,
-                    hasBranchLine: Boolean(line && !line.isDefaultLine),
-                }];
-            });
-            const editNameCounts = new Map<string, number>();
-            editMembers.forEach(item => editNameCounts.set(item.name, (editNameCounts.get(item.name) || 0) + 1));
-            const editNameIndexes = new Map<string, number>();
-            for (const item of editMembers) {
-                const count = editNameCounts.get(item.name) || 0;
-                const index = (editNameIndexes.get(item.name) || 0) + 1;
-                editNameIndexes.set(item.name, index);
-                const identityLabel = item.member.characterAccountId
-                    ? `小号${index}`
-                    : item.hasBranchLine ? `支线${index}` : "主号";
-                const speakerName = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
-                nameToId.set(speakerName, item.senderCharacterId);
-                if (item.member.characterAccountId) nameToAccountId.set(speakerName, item.member.characterAccountId);
-                nameToMemberIdentityId.set(speakerName, item.member.id);
-            }
+            const { nameToId, nameToAccountId, nameToMemberIdentityId } = buildGroupSpeakerMaps(session);
             if (!hasKnownGroupSenderPrefix(editedResponseContent)) {
                 showChatToast("群聊编辑内容需要保留 [角色名]: 前缀");
                 return;
