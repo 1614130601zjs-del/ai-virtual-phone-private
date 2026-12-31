@@ -313,10 +313,9 @@ export function applyGroupAdminAction(
     muteMinutes?: number,
 ): Partial<ChatSession> {
     const updates: Partial<ChatSession> = {};
-    // Migrate legacy groups to the canonical identity list on their first admin action.
     const currentMembers = getGroupMemberIdentities(session);
-    const exactMembers = currentMembers.length ? [...currentMembers] : null;
-    const targetMember = exactMembers?.find(member => member.id === targetKey);
+    const exactMembers = session.groupMembers?.length ? [...session.groupMembers] : null;
+    const targetMember = currentMembers.find(member => member.id === targetKey);
     switch (action) {
         case "transfer_owner": {
             updates.groupOwnerId = targetKey;
@@ -346,6 +345,17 @@ export function applyGroupAdminAction(
                 if (session.activeUserIdentityId && !remainingUserIds.includes(session.activeUserIdentityId)) {
                     updates.activeUserIdentityId = remainingUserIds[0];
                 }
+            } else if (targetMember?.type === "character") {
+                const characterMembers = currentMembers.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+                const targetIndex = characterMembers.findIndex(member => member.id === targetKey);
+                if (targetIndex >= 0) {
+                    updates.participantIds = (session.participantIds || []).filter((_, index) => index !== targetIndex);
+                    updates.participantLineSessionIds = (session.participantLineSessionIds || []).filter((_, index) => index !== targetIndex);
+                }
+            } else if (targetMember?.type === "user") {
+                const remainingUserIds = (session.userIdentityIds || []).filter(id => id !== targetMember.userIdentityId);
+                updates.userIdentityIds = remainingUserIds;
+                if (session.activeUserIdentityId === targetMember.userIdentityId) updates.activeUserIdentityId = remainingUserIds[0];
             } else if (targetKey !== GROUP_SELF_KEY) {
                 updates.participantIds = (session.participantIds || []).filter(id => id !== targetKey);
             }
