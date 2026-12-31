@@ -66,6 +66,21 @@ export function getGroupUserNickname(
     return session?.userIdentityNicknames?.[identityId]?.trim() || "";
 }
 
+/** 群聊提示词中的 User 身份标签；重名时追加稳定序号，不修改身份原昵称。 */
+export function getGroupUserIdentityLabel(
+    session: GroupUserSession | null | undefined,
+    identityId: string,
+    all?: UserIdentity[],
+): string {
+    const list = getGroupUserIdentities(session, all);
+    const identity = list.find(item => item.id === identityId);
+    if (!identity) return "";
+    const sameName = list.filter(item => item.name === identity.name);
+    if (sameName.length < 2) return identity.name;
+    const index = sameName.findIndex(item => item.id === identity.id) + 1;
+    return `${identity.name}（身份${index}）`;
+}
+
 /** 提示词里给模型的 {{user}} 名字表：多身份会话按消息找身份名。 */
 export function groupUserNameResolver(
     session: GroupUserSession | null | undefined,
@@ -74,5 +89,5 @@ export function groupUserNameResolver(
 ): (msg: Pick<ChatMessage, "senderIdentityId">) => string {
     const list = getGroupUserIdentities(session, all);
     if (list.length < 2) return () => fallback;
-    return msg => (list.find(identity => identity.id === msg.senderIdentityId) || list[0]).name || fallback;
+    return msg => getGroupUserIdentityLabel(session, msg.senderIdentityId || list[0].id, all) || fallback;
 }
