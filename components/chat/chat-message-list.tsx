@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { ChevronLeft } from "lucide-react";
-import { loadChatSessions, loadChatContacts, saveChatSessions, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview, isChatSessionShownOnHome, getGroupMemberIdentities } from "@/lib/chat-storage";
+import { loadChatSessions, loadChatContacts, saveChatSessions, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview, isChatSessionShownOnHome, getGroupMemberIdentities, getChatLineSessions } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { Character } from "@/lib/character-types";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
@@ -112,6 +112,11 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
 
     const [isSendingRequest, setIsSendingRequest] = useState(false);
     const [greetingText, setGreetingText] = useState("");
+    const [firstChatCharacter, setFirstChatCharacter] = useState<Character | null>(null);
+    const [firstChatGreetingIndex, setFirstChatGreetingIndex] = useState(0);
+    const [firstChatGreetingOnline, setFirstChatGreetingOnline] = useState(false);
+    const [firstChatSource, setFirstChatSource] = useState<"contact-picker" | "search-add" | null>(null);
+    const [firstChatGreetingPreview, setFirstChatGreetingPreview] = useState<string | null>(null);
 
     const [showUserProfile, setShowUserProfile] = useState(false);
     const [showContactPicker, setShowContactPicker] = useState(false);
@@ -123,6 +128,44 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
     const mascotSettings = useSyncExternalStore(subscribeMascotSettings, getMascotSettingsSnapshot, getMascotSettingsSnapshot);
     const mascotChat = useSyncExternalStore(subscribeMascotChat, getMascotChatSnapshot, getMascotChatSnapshot);
     const [mascotAvatarUrl, setMascotAvatarUrl] = useState(mascotSettings.avatarImage || DEFAULT_MASCOT_AVATAR);
+
+    const confirmFirstChat = () => {
+        if (!firstChatCharacter || !firstChatSource) return;
+        const character = firstChatCharacter;
+        const opening = firstChatGreetingIndex >= 0 ? character.greetings?.[firstChatGreetingIndex]?.trim() || "" : "";
+        if (firstChatSource === "search-add") {
+            addChatContact(character.id);
+            clearRequestsForCharacter(character.id);
+            dispatchFriendRequestUpdated();
+            const newSession = createOrGetSession(character.id);
+            const isReAdd = loadChatMessages(newSession.id).length > 0;
+            const charIdentity = resolveUserIdentity(character.id, "chat");
+            const userName = charIdentity?.name || identity?.name || "你";
+            if (isReAdd) {
+                pushChatMessage({ sessionId: newSession.id, role: "system", content: `${userName}向${character.name || "用户"}发起了好友申请\\n${character.name || "用户"}通过了好友申请`, status: "sent" });
+                kvSet(PENDING_REPLY_PREFIX + newSession.id, "1");
+            } else {
+                pushChatMessage({ sessionId: newSession.id, role: "system", content: `${userName}已添加了${character.name || "用户"}，现在可以开始聊天了。`, status: "sent" });
+            }
+            if (opening) pushChatMessage({ sessionId: newSession.id, role: "assistant", content: opening, status: "sent", localOnly: !firstChatGreetingOnline });
+            if (greetingText.trim()) pushChatMessage({ sessionId: newSession.id, role: "user", content: greetingText.trim(), status: "sent" });
+            setSessions(loadChatSessions());
+            onSelectSession(newSession);
+            setIsSearchModalOpen(false);
+            setSearchQuery("");
+            setSearchResult(undefined);
+            setIsSendingRequest(false);
+            setGreetingText("");
+        } else {
+            const session = createOrGetSession(character.id);
+            if (opening) pushChatMessage({ sessionId: session.id, role: "assistant", content: opening, status: "sent", localOnly: !firstChatGreetingOnline });
+            setSessions(loadChatSessions());
+            onSelectSession(session);
+            setShowContactPicker(false);
+        }
+        setFirstChatCharacter(null);
+        setFirstChatSource(null);
+    };
 
     useEffect(() => {
         setIdentity(resolveUserIdentity());
@@ -535,52 +578,28 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             <div className="flex flex-col gap-3">
                                 <button
                                     onClick={() => {
-                                        // 1. Add to contacts
+                                        if (getChatLineSessions(searchResult.id).length === 0) {
+                                            setFirstChatCharacter(searchResult);
+                                            setFirstChatGreetingIndex(searchResult.greetings?.length ? 0 : -1);
+                                            setFirstChatGreetingOnline(false);
+                                            setFirstChatSource("search-add");
+                                            return;
+                                        }
                                         addChatContact(searchResult.id);
                                         clearRequestsForCharacter(searchResult.id);
                                         dispatchFriendRequestUpdated();
-                                        // 2. Create or get session
                                         const newSession = createOrGetSession(searchResult.id);
-
-                                        // Check if re-adding (session already has messages)
                                         const isReAdd = loadChatMessages(newSession.id).length > 0;
-
-                                        // Resolve character-bound user identity
                                         const charIdentity = resolveUserIdentity(searchResult.id, "chat");
                                         const userName = charIdentity?.name || identity?.name || "你";
-
-                                        // 3. Insert system message(s)
                                         if (isReAdd) {
-                                            // Re-add: single message with both lines for memory
                                             const charName = searchResult.name || "用户";
-                                            pushChatMessage({
-                                                sessionId: newSession.id,
-                                                role: "system",
-                                                content: `${userName}向${charName}发起了好友申请\n${charName}通过了好友申请`,
-                                                status: "sent"
-                                            });
-                                            // Set flag to trigger AI reply on chat room mount
+                                            pushChatMessage({ sessionId: newSession.id, role: "system", content: `${userName}向${charName}发起了好友申请\\n${charName}通过了好友申请`, status: "sent" });
                                             kvSet(PENDING_REPLY_PREFIX + newSession.id, "1");
                                         } else {
-                                            pushChatMessage({
-                                                sessionId: newSession.id,
-                                                role: "system",
-                                                content: `${userName}已添加了${searchResult.name || "用户"}，现在可以开始聊天了。`,
-                                                status: "sent"
-                                            });
+                                            pushChatMessage({ sessionId: newSession.id, role: "system", content: `${userName}已添加了${searchResult.name || "用户"}，现在可以开始聊天了。`, status: "sent" });
                                         }
-
-                                        // 4. Insert user greeting message if any
-                                        if (greetingText.trim()) {
-                                            pushChatMessage({
-                                                sessionId: newSession.id,
-                                                role: "user",
-                                                content: greetingText.trim(),
-                                                status: "sent"
-                                            });
-                                        }
-
-                                        // 6. Open Chat
+                                        if (greetingText.trim()) pushChatMessage({ sessionId: newSession.id, role: "user", content: greetingText.trim(), status: "sent" });
                                         setSessions(loadChatSessions());
                                         onSelectSession(newSession);
                                         setIsSearchModalOpen(false);
@@ -611,12 +630,52 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                 <ContactPicker
                     onClose={() => setShowContactPicker(false)}
                     onSelect={(charId) => {
+                        const character = loadCharacters().find(item => item.id === charId);
+                        if (character && getChatLineSessions(charId).length === 0) {
+                            setFirstChatCharacter(character);
+                            setFirstChatGreetingIndex(character.greetings?.length ? 0 : -1);
+                            setFirstChatGreetingOnline(false);
+                            setFirstChatSource("contact-picker");
+                            return;
+                        }
                         const session = createOrGetSession(charId);
                         setSessions(loadChatSessions());
                         onSelectSession(session);
                         setShowContactPicker(false);
                     }}
                 />
+            )}
+
+            {firstChatCharacter && firstChatSource && (
+                <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="首次聊天开场白设置">
+                    <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-4 shadow-xl flex flex-col gap-3">
+                        <div className="font-semibold text-[var(--c-text-title)]">首次聊天 · {firstChatCharacter.name || "角色"}</div>
+                        <label className="text-sm font-medium text-[var(--c-text)]">选择开场白</label>
+                        <select className="ui-select w-full" value={firstChatGreetingIndex} onChange={event => setFirstChatGreetingIndex(Number(event.target.value))}>
+                            <option value={-1}>不使用开场白，创建空白聊天</option>
+                            {(firstChatCharacter.greetings || []).map((greeting, index) => <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}</option>)}
+                        </select>
+                        {firstChatGreetingIndex >= 0 && firstChatCharacter.greetings?.[firstChatGreetingIndex] && (
+                            <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setFirstChatGreetingPreview(firstChatCharacter.greetings?.[firstChatGreetingIndex] || "")}>查看完整开场白</button>
+                        )}
+                        <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]">
+                            <input type="checkbox" checked={firstChatGreetingOnline} onChange={event => setFirstChatGreetingOnline(event.target.checked)} className="mt-0.5" />
+                            <span>线上注入开场白（默认关闭；默认只保存在本地）</span>
+                        </label>
+                        <div className="flex gap-2">
+                            <button type="button" className="ui-btn ui-btn-ghost flex-1" onClick={() => { setFirstChatCharacter(null); setFirstChatSource(null); }}>取消</button>
+                            <button type="button" className="ui-btn ui-btn-success flex-1" onClick={confirmFirstChat}>创建聊天</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {firstChatGreetingPreview !== null && (
+                <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-black/60 p-4" onClick={() => setFirstChatGreetingPreview(null)}>
+                    <div className="w-full max-w-lg max-h-[80vh] overflow-y-auto rounded-2xl bg-[var(--c-card)] p-4" onClick={event => event.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-3"><b>完整开场白</b><button type="button" className="ui-bare-btn" onClick={() => setFirstChatGreetingPreview(null)}>关闭</button></div>
+                        <div className="whitespace-pre-wrap break-words text-sm leading-6">{firstChatGreetingPreview}</div>
+                    </div>
+                </div>
             )}
 
             {/* Merge Duplicate Sessions Modal */}
