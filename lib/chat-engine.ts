@@ -1903,6 +1903,7 @@ export async function buildChatPromptMessages(
     llmMessages: LLMMessage[];
     character: Character;
     config: ApiConfig;
+    mcpConfig: ApiConfig | null;
     preset: PresetConfig | null;
     regexes: RegexConfig[];
     userIdentity: ReturnType<typeof resolveUserIdentity>;
@@ -2811,7 +2812,7 @@ async function generateChatCompletionCore(
     callbacks: ChatCompletionCallbacks | undefined,
     bailoutRef: ReplyBailoutRef,
 ): Promise<ChatCompletionResult> {
-    const { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled } = await buildChatPromptMessages(session, history, options);
+    const { llmMessages, character, config, mcpConfig, preset, regexes, userIdentity, toolsEnabled } = await buildChatPromptMessages(session, history, options);
     const requestAppTags = mergeAppTags(options?.appTags, options?.promptProfile?.appTags, options?.appId ?? "chat");
 
     // 追问有自己的排期时兜底（followup:key），这里只为普通回复生成挂单。
