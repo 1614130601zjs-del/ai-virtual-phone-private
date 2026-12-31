@@ -12,7 +12,7 @@ import { sendLLMToolStreamRequest, type LLMToolRequestResult } from "./chat-engi
 import { fetchLlmPayload } from "./llm-http";
 import { pushApiLog } from "./api-log-store";
 import type { LLMContentPart } from "./llm-prompt-assembler";
-import { loadApiConfigs, loadBindingConfig } from "./settings-storage";
+import { resolveAuxiliaryApiConfig } from "./settings-storage";
 import type { ApiConfig } from "./settings-types";
 import { buildQaSystemPrompt } from "./qa-knowledge";
 import { createSseJsonParser } from "./sse-json";
@@ -42,20 +42,8 @@ export type QaStreamCallbacks = {
 };
 
 export function resolveQaApiConfig(): ApiConfig | null {
-    const binding = loadBindingConfig();
-    const apiConfigs = loadApiConfigs();
-    // 优先级：配置绑定「工坊 API」→ 全局默认 → 列表第一个
-    const qaId = binding.qaApiConfigId;
-    if (qaId) {
-        const found = apiConfigs.find((c) => c.id === qaId);
-        if (found) return found;
-    }
-    const globalId = binding.globalDefaults.apiConfigId;
-    if (globalId) {
-        const found = apiConfigs.find((c) => c.id === globalId);
-        if (found) return found;
-    }
-    return apiConfigs[0] ?? null;
+    // 工坊只读取「工坊 API + 工坊模型」成对绑定；不回退聊天 API、旧顶层字段或 API 列表第一项。
+    return resolveAuxiliaryApiConfig("qaApiConfigId");
 }
 
 function requireQaApiConfig(): ApiConfig {
