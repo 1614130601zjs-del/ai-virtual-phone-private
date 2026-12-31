@@ -797,7 +797,17 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
         const newPrompts = preset.prompts.map(prompt =>
             prompt.identifier === promptId ? updater(prompt) : prompt,
         );
-        updatePreset(preset.id, { ...updates, prompts: newPrompts });
+        const before = preset.prompts.find(prompt => prompt.identifier === promptId);
+        const after = newPrompts.find(prompt => prompt.identifier === promptId);
+        const snapshots = { ...(preset.smartGroupEnableSnapshots || {}) };
+        if (before && after && before.enabled !== after.enabled && before.smartGroup) {
+            delete snapshots[before.smartGroup];
+        }
+        updatePreset(preset.id, {
+            ...updates,
+            prompts: newPrompts,
+            ...(before && after && before.enabled !== after.enabled ? { smartGroupEnableSnapshots: snapshots } : {}),
+        });
     };
 
     // ── Prompt reorder (shared by HTML5 drag & touch sort) ──
@@ -1902,12 +1912,21 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                     <select
                                                                         className="ui-select min-w-0 flex-1"
                                                                         value={prompt.smartGroup}
-                                                                        onChange={(event) => updatePrompt(preset, prompt.identifier, current => ({ ...current, smartGroup: event.target.value }))}
+                                                                        onChange={(event) => {
+                                                                            const value = event.target.value;
+                                                                            if (value === "__create_group__") {
+                                                                                const groupName = window.prompt("新分组名称")?.trim();
+                                                                                if (groupName) updatePrompt(preset, prompt.identifier, current => ({ ...current, smartGroup: groupName }));
+                                                                                return;
+                                                                            }
+                                                                            updatePrompt(preset, prompt.identifier, current => ({ ...current, smartGroup: value }));
+                                                                        }}
                                                                     >
                                                                         {[...new Set(preset.prompts.map(item => item.smartGroup).filter((value): value is string => Boolean(value)))].sort().map(groupName => (
                                                                             <option key={groupName} value={groupName}>{groupName}</option>
                                                                         ))}
                                                                         <option value="其他">其他</option>
+                                                                        <option value="__create_group__">＋ 新建分组</option>
                                                                     </select>
                                                                 </label>
                                                             )}
