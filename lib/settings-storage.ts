@@ -374,7 +374,7 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
         const skippedEmptyMarkerCount = sourcePrompts.filter(p => p.marker === true && !(typeof p.content === "string" && p.content.trim())).length;
         preset.prompts = sourcePrompts.filter(p => !(p.marker === true && !(typeof p.content === "string" && p.content.trim()))).map((p, index) => {
             const identifier = typeof p.identifier === "string" && p.identifier ? p.identifier : "st_prompt_" + (index + 1);
-            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled !== false, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0 });
+            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled === true, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0, group: typeof p.group === "string" ? p.group : null });
         });
         const rawOrder = Array.isArray(source.prompt_order) ? source.prompt_order : [];
         const scopedOrder = rawOrder.find((entry) => Boolean(entry && typeof entry === "object" && Array.isArray((entry as Record<string, unknown>).order))) as Record<string, unknown> | undefined;
@@ -385,9 +385,21 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
             const identifier = String(entry.identifier);
             if (!validIds.has(identifier) || seen.has(identifier)) return [];
             seen.add(identifier);
-            return [{ identifier, enabled: entry.enabled !== false }];
+            return [{ identifier, enabled: entry.enabled === true }];
         });
-        for (const prompt of preset.prompts) if (!seen.has(prompt.identifier)) preset.prompt_order.push({ identifier: prompt.identifier, enabled: prompt.enabled });
+        for (const prompt of preset.prompts) {
+            if (!seen.has(prompt.identifier)) {
+                // When ST omits an order entry, fall back to the prompt's own explicit state.
+                preset.prompt_order.push({ identifier: prompt.identifier, enabled: prompt.enabled === true });
+            }
+        }
+        // prompt_order is SillyTavern's effective switch state. Mirror it onto prompt.enabled
+        // so Float's editor, preview and runtime all agree (ST exports often leave this null). 
+        const enabledById = new Map(preset.prompt_order.map(entry => [entry.identifier, entry.enabled]));
+        preset.prompts = preset.prompts.map(prompt => ({
+            ...prompt,
+            enabled: enabledById.get(prompt.identifier) ?? prompt.enabled,
+        }));
         const sourceDescription = typeof source.description === "string" ? source.description.trim() : "";
         preset.description = [sourceDescription, `酒馆导入：已自动跳过 ${skippedEmptyMarkerCount} 个空插槽；保留全部有效创作提示词（包括关闭的可选条目）。`].filter(Boolean).join("\n\n");
         return preset;
