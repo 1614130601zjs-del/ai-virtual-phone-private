@@ -1,13 +1,21 @@
 // lib/group-admin.ts
 // Group admin roles: owner / admin / member, mute state, permission checks,
 // action application and the {{groupRoster}} prompt macro.
-// Member keys: "self" = the user, otherwise characterId.
+// Current groups use GroupMemberIdentity.id; legacy groups still accept "self" / characterId keys.
 
-import { ChatSession, loadChatSessions, saveChatSessions } from "./chat-storage";
+import { ChatSession, GroupMemberIdentity, getGroupMemberIdentities, getGroupOwnerIdentity, loadChatContacts, loadChatSessions, saveChatSessions } from "./chat-storage";
+import { loadCharacterContacts } from "./character-contact-storage";
 import { loadCharacters } from "./character-storage";
-import { getGroupUserIdentities } from "./group-user-identities";
+import { loadUserIdentities } from "./settings-storage";
+import { getGroupUserIdentities, getGroupUserIdentityLabel } from "./group-user-identities";
 
 export const GROUP_SELF_KEY = "self";
+
+function getLegacyMemberKey(session: ChatSession, member?: GroupMemberIdentity): string | undefined {
+    if (member?.type === "character" && !member.characterAccountId) return member.characterId;
+    if (member?.type === "user" && member.userIdentityId === session.userIdentityIds?.[0]) return GROUP_SELF_KEY;
+    return undefined;
+}
 
 export type GroupAdminAction =
     | "transfer_owner"
@@ -23,29 +31,95 @@ export type GroupRole = "owner" | "admin" | "member";
 // ── Roles ──────────────────────────────────────────────
 
 export function getGroupOwnerKey(session: ChatSession): string {
-    if (session.groupOwnerId) return session.groupOwnerId;
-    // Legacy groups (created before roles existed): the user is the owner.
-    // Spectator groups without an explicit owner: first member owns the group.
-    if (session.isSpectator) return session.participantIds?.[0] || GROUP_SELF_KEY;
-    return GROUP_SELF_KEY;
+    if (session.groupOwnerIdentity) return session.groupOwnerIdentity.id;
+    if (session.groupOwnerId) {
+        const members = getGroupMemberIdentities(session);
+        const exact = members.find(member => member.id === session.groupOwnerId);
+        if (exact) return exact.id;
+        if (session.groupOwnerId === GROUP_SELF_KEY) {
+            const primaryId = session.userIdentityIds?.[0];
+            const user = members.find(member => member.type === "user" && member.userIdentityId === primaryId)
+                || members.find(member => member.type === "user");
+            return user?.id || GROUP_SELF_KEY;
+        }
+        const character = members.find(member => member.type === "character" && member.characterId === session.groupOwnerId && !member.characterAccountId)
+            || members.find(member => member.type === "character" && member.characterId === session.groupOwnerId);
+        return character?.id || session.groupOwnerId;
+    }
+    const owner = getGroupOwnerIdentity(session);
+    if (owner) return owner.id;
+    const members = getGroupMemberIdentities(session);
+    if (session.isSpectator) return members.find(member => member.type === "character")?.id || session.participantIds?.[0] || GROUP_SELF_KEY;
+    return members.find(member => member.type === "user")?.id || GROUP_SELF_KEY;
 }
 
 export function getGroupRole(session: ChatSession, key: string): GroupRole {
     if (getGroupOwnerKey(session) === key) return "owner";
     if ((session.groupAdminIds || []).includes(key)) return "admin";
+    // Backward compatibility: old role keys were base character IDs or "self".
+    const members = getGroupMemberIdentities(session);
+    const primaryUserId = session.userIdentityIds?.[0];
+    const legacyMatch = key === GROUP_SELF_KEY
+        ? members.find(member => member.type === "user" && member.userIdentityId === primaryUserId)
+        : members.find(member => member.type === "character" && member.characterId === key && !member.characterAccountId);
+    const exactMember = members.find(member => member.id === key);
+    const isLegacyPrimaryIdentity = exactMember?.type === "user"
+        ? exactMember.userIdentityId === primaryUserId
+        : exactMember?.type === "character" ? !exactMember.characterAccountId : false;
+    const legacyKey = exactMember?.type === "user" && isLegacyPrimaryIdentity
+        ? GROUP_SELF_KEY
+        : exactMember?.type === "character" && isLegacyPrimaryIdentity ? exactMember.characterId : null;
+    if (legacyKey && (session.groupAdminIds || []).includes(legacyKey)) return "admin";
+    if (legacyMatch && legacyMatch.id !== key) {
+        if (getGroupOwnerKey(session) === legacyMatch.id) return "owner";
+        if ((session.groupAdminIds || []).includes(legacyMatch.id)) return "admin";
+    }
     return "member";
 }
 
-/** Is this key currently part of the group? ("self" counts unless spectator) */
+/** Group permissions are keyed by exact member identity; legacy keys remain readable. */
 export function isGroupMemberKey(session: ChatSession, key: string): boolean {
-    if (key === GROUP_SELF_KEY) return !session.isSpectator;
+    const members = getGroupMemberIdentities(session);
+    if (Array.isArray(session.groupMembers)) {
+        // Canonical rosters are authoritative, even when empty; accept only exact IDs or
+        // a legacy alias that resolves to a member still present in that roster.
+        return members.some(member => member.id === key || getLegacyMemberKey(session, member) === key);
+    }
+    if (members.some(member => member.id === key)) return true;
+    // "self" is only a valid legacy key when the group has no explicit User identities.
+    if (key === GROUP_SELF_KEY) return !session.isSpectator && !session.userIdentityIds?.length;
     return (session.participantIds || []).includes(key);
+}
+
+/** Resolve a concrete member identity for a character message. */
+export function getCharacterGroupMemberKey(
+    session: ChatSession,
+    characterId: string,
+    characterAccountId?: string,
+): string | null {
+    const members = getGroupMemberIdentities(session);
+    const found = members.find((member): member is Extract<GroupMemberIdentity, { type: "character" }> =>
+        member.type === "character" && (characterAccountId
+            ? member.characterAccountId === characterAccountId && member.characterId === characterId
+            : member.characterId === characterId || member.lineSessionId === characterId));
+    return found?.id || (members.length ? null : characterId);
+}
+
+export function getActiveGroupUserMemberKey(session: ChatSession): string {
+    const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
+    if (!activeId) return GROUP_SELF_KEY;
+    return getGroupMemberIdentities(session).find(member => member.type === "user" && member.userIdentityId === activeId)?.id || GROUP_SELF_KEY;
 }
 
 // ── Mute state ─────────────────────────────────────────
 
 export function getGroupMuteRemainingMs(session: ChatSession, key: string, now?: number): number {
-    const until = session.groupMutes?.[key];
+    const members = getGroupMemberIdentities(session);
+    const member = members.find(item => item.id === key);
+    const isPrimaryUser = member?.type === "user" && member.userIdentityId === session.userIdentityIds?.[0];
+    const isMainCharacter = member?.type === "character" && !member.characterAccountId;
+    const legacyKey = isPrimaryUser ? GROUP_SELF_KEY : isMainCharacter ? member.characterId : undefined;
+    const until = session.groupMutes?.[key] || (legacyKey ? session.groupMutes?.[legacyKey] : undefined);
     if (!until) return 0;
     const ms = new Date(until).getTime() - (now ?? Date.now());
     return Number.isFinite(ms) && ms > 0 ? ms : 0;
@@ -88,10 +162,14 @@ export function canGroupAdminAct(
     if (actorRole === "member") return false;
     if (actorKey === targetKey && action !== "unmute") return false;
 
-    // Characters targeting the user: kicking is never allowed (the session
-    // can't lose its user), muting requires the opt-in switch; handing the
-    // user ownership/admin is harmless and follows the normal matrix.
-    if (targetKey === GROUP_SELF_KEY && actorKey !== GROUP_SELF_KEY) {
+    // Character identities cannot remove or mute any User identity unless the
+    // explicit mute opt-in is enabled. User aliases remain separately addressable.
+    const members = getGroupMemberIdentities(session);
+    const actorMember = members.find(member => member.id === actorKey);
+    const targetMember = members.find(member => member.id === targetKey);
+    const targetIsUser = targetKey === GROUP_SELF_KEY || targetMember?.type === "user";
+    const actorIsCharacter = actorMember?.type === "character" || (!actorMember && actorKey !== GROUP_SELF_KEY && !actorKey.startsWith("user:"));
+    if (targetIsUser && actorIsCharacter) {
         if (action === "kick") return false;
         if (action === "mute" && session.allowAdminActionsOnUser !== true) return false;
     }
@@ -123,10 +201,32 @@ export function canGroupAdminAct(
             return true;
         }
         case "invite": {
-            // Target must be an existing character not already in the group
-            if (targetKey === GROUP_SELF_KEY) return false;
-            if ((session.participantIds || []).includes(targetKey)) return false;
-            return true;
+            const alreadyMember = members.some(member => member.id === targetKey);
+            if (alreadyMember) return false;
+            // 邀请权限按实际执行者的身份联系人列表校验；不能借用群主的联系人权限。
+            const inviterMember = actorMember;
+            if (inviterMember?.type === "user") {
+                if (!targetKey.startsWith("character:")) return false;
+                const parts = targetKey.split(":");
+                const characterId = parts[1];
+                const characterAccountId = parts[2] && parts[2] !== "main" ? parts[2] : undefined;
+                const primaryUserIdentityId = loadUserIdentities()[0]?.id;
+                return loadChatContacts().some(contact =>
+                    contact.characterId === characterId
+                    && (contact.characterAccountId || undefined) === characterAccountId
+                    && (contact.userIdentityId || primaryUserIdentityId) === inviterMember.userIdentityId
+                );
+            }
+            if (inviterMember?.type === "character") {
+                if (!targetKey.startsWith("user:")) return false;
+                const targetUserIdentityId = targetKey.slice("user:".length);
+                return loadCharacterContacts(inviterMember.characterId, inviterMember.characterAccountId)
+                    .some(contact => contact.userIdentityId === targetUserIdentityId);
+            }
+            // Legacy groups retain the old character-only invite behavior.
+            if (targetKey === GROUP_SELF_KEY || targetKey.startsWith("user:")) return false;
+            const targetCharacterId = targetKey.startsWith("character:") ? targetKey.split(":")[1] : targetKey;
+            return !(session.participantIds || []).includes(targetCharacterId);
         }
         default:
             return false;
@@ -144,24 +244,117 @@ export function resolveGroupMemberKeyByName(
 ): string | null {
     const trimmed = name.trim();
     if (!trimmed) return null;
-    if (trimmed === userName || trimmed === "你") return GROUP_SELF_KEY;
-    // 双 user 群：哪个身份都是「我」
-    if (getGroupUserIdentities(session).some(identity => identity.name === trimmed)) return GROUP_SELF_KEY;
-    const chars = loadCharacters();
-    const inGroup = (session.participantIds || [])
-        .map(id => chars.find(c => c.id === id))
-        .find(c => c && c.name === trimmed);
-    if (inGroup) return inGroup.id;
-    if (options?.includeOutsiders) {
-        const outsider = chars.find(c => c.name === trimmed);
-        if (outsider) return outsider.id;
+    const members = getGroupMemberIdentities(session);
+    const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
+    if (trimmed === "你") return activeId ? `user:${activeId}` : GROUP_SELF_KEY;
+
+    const matchedKeys = new Set<string>();
+    const userIdentities = getGroupUserIdentities(session);
+    for (const identity of userIdentities) {
+        if (getGroupUserIdentityLabel(session, identity.id) === trimmed) {
+            matchedKeys.add(`user:${identity.id}`);
+        }
     }
-    return null;
+    // 旧群没有显式 User 成员时，才使用原始 userName 作为兼容标签。
+    if (userIdentities.length === 0 && trimmed === userName) {
+        matchedKeys.add(activeId ? `user:${activeId}` : GROUP_SELF_KEY);
+    }
+
+    const chars = loadCharacters();
+    const characterMembers = members.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const lineSessions = loadChatSessions();
+    const display = characterMembers.map(member => {
+        const base = chars.find(character => character.id === member.characterId);
+        const account = member.characterAccountId ? base?.alternateAccounts?.find(item => item.id === member.characterAccountId) : undefined;
+        const line = member.lineSessionId ? lineSessions.find(item => item.id === member.lineSessionId && !item.isGroup) : undefined;
+        const accountName = account?.name || base?.name || "";
+        const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
+        return {
+            member,
+            name: lineName ? `${accountName}（${lineName}）` : accountName,
+            isBranch: Boolean(line && !line.isDefaultLine),
+        };
+    });
+    // 与 group-chat-engine 的 speaker label 生成规则保持一致。
+    const counts = new Map<string, number>();
+    display.forEach(item => counts.set(item.name, (counts.get(item.name) || 0) + 1));
+    const seen = new Map<string, number>();
+    for (const item of display) {
+        const count = counts.get(item.name) || 0;
+        const index = (seen.get(item.name) || 0) + 1;
+        seen.set(item.name, index);
+        const identityLabel = item.member.characterAccountId ? `小号${index}` : item.isBranch ? `支线${index}` : "主号";
+        const label = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
+        if (trimmed === label) matchedKeys.add(item.member.id);
+    }
+
+    if (options?.includeOutsiders) {
+        const groupUserIds = new Set(userIdentities.map(identity => identity.id));
+        for (const identity of loadUserIdentities()) {
+            if (!groupUserIds.has(identity.id) && identity.name === trimmed) matchedKeys.add(`user:${identity.id}`);
+        }
+        const groupCharacterKeys = new Set(characterMembers.map(member => member.id));
+        for (const character of chars) {
+            if (character.name === trimmed) {
+                const key = `character:${character.id}:main`;
+                if (!groupCharacterKeys.has(key)) matchedKeys.add(key);
+            }
+            for (const account of character.alternateAccounts || []) {
+                if (account.name === trimmed) {
+                    const key = `character:${character.id}:${account.id}`;
+                    if (!groupCharacterKeys.has(key)) matchedKeys.add(key);
+                }
+            }
+        }
+    }
+
+    // User 与角色跨类型同名也视为歧义，禁止把管理动作误投给其中一方。
+    return matchedKeys.size === 1 ? [...matchedKeys][0] : null;
 }
 
-export function getGroupMemberDisplayName(key: string, userName: string): string {
+export function getGroupMemberDisplayName(key: string, userName: string, session?: ChatSession): string {
     if (key === GROUP_SELF_KEY) return userName;
-    const char = loadCharacters().find(c => c.id === key);
+    const members = session ? getGroupMemberIdentities(session) : [];
+    const member = members.find(item => item.id === key);
+    if (member?.type === "user") {
+        return getGroupUserIdentityLabel(session, member.userIdentityId) || userName;
+    }
+    if (member?.type === "character") {
+        const characters = loadCharacters();
+        const sessions = loadChatSessions();
+        const getDisplay = (item: Extract<GroupMemberIdentity, { type: "character" }>) => {
+            const character = characters.find(entry => entry.id === item.characterId);
+            const account = item.characterAccountId
+                ? character?.alternateAccounts?.find(entry => entry.id === item.characterAccountId)
+                : undefined;
+            const line = item.lineSessionId
+                ? sessions.find(entry => entry.id === item.lineSessionId && !entry.isGroup)
+                : undefined;
+            const accountName = account?.name || character?.name || "未知";
+            const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
+            return {
+                member: item,
+                name: lineName ? `${accountName}（${lineName}）` : accountName,
+                isBranch: Boolean(line && !line.isDefaultLine),
+            };
+        };
+        const display = members
+            .filter((item): item is Extract<GroupMemberIdentity, { type: "character" }> => item.type === "character")
+            .map(getDisplay);
+        const current = display.find(item => item.member.id === key);
+        if (!current) return "未知";
+        const sameName = display.filter(item => item.name === current.name);
+        if (sameName.length < 2) return current.name;
+        const index = sameName.findIndex(item => item.member.id === key) + 1;
+        const identityLabel = member.characterAccountId ? `小号${index}` : current.isBranch ? `支线${index}` : "主号";
+        return `${current.name}（${identityLabel}）`;
+    }
+    const keyParts = key.split(":");
+    const legacyCharacterId = key.startsWith("character:") ? keyParts[1] : key;
+    const char = loadCharacters().find(c => c.id === legacyCharacterId);
+    if (key.startsWith("character:") && keyParts[2] && keyParts[2] !== "main") {
+        return char?.alternateAccounts?.find(account => account.id === keyParts[2])?.name || char?.name || "未知";
+    }
     return char?.name || "未知";
 }
 
@@ -213,6 +406,20 @@ export function buildGroupAdminBracketText(
 
 // ── Action application ─────────────────────────────────
 
+/** Build synchronized legacy projections from the canonical exact-identity roster. */
+export function buildGroupMemberRosterUpdates(
+    members: GroupMemberIdentity[],
+): Partial<ChatSession> {
+    const characters = members.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const users = members.filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user");
+    return {
+        groupMembers: members,
+        participantIds: characters.map(member => member.characterId),
+        participantLineSessionIds: characters.map(member => member.lineSessionId || null),
+        userIdentityIds: users.map(member => member.userIdentityId),
+    };
+}
+
 /**
  * Apply a permitted admin action to the persisted session.
  * Does NOT check permission — call canGroupAdminAct first.
@@ -226,11 +433,30 @@ export function applyGroupAdminAction(
     muteMinutes?: number,
 ): Partial<ChatSession> {
     const updates: Partial<ChatSession> = {};
+    const currentMembers = getGroupMemberIdentities(session);
+    const exactMembers = session.groupMembers?.length ? [...session.groupMembers] : null;
+    const targetMember = currentMembers.find(member => member.id === targetKey || getLegacyMemberKey(session, member) === targetKey);
     switch (action) {
         case "transfer_owner": {
             updates.groupOwnerId = targetKey;
-            // New owner leaves the admin list; ex-owner becomes a plain member
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
+            if (targetMember) updates.groupOwnerIdentity = targetMember;
+            const legacyTargetKey = getLegacyMemberKey(session, targetMember);
+            const actorMember = currentMembers.find(member => member.id === actorKey);
+            const legacyActorKey = getLegacyMemberKey(session, actorMember);
+            // 新群主不再保留管理员标记；原群主也不继承历史遗留的管理员别名。
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id =>
+                id !== targetKey
+                && id !== legacyTargetKey
+                && id !== actorKey
+                && id !== legacyActorKey
+            );
+            // 新群主不能继承普通成员阶段的禁言状态。
+            if (session.groupMutes?.[targetKey] || (legacyTargetKey && session.groupMutes?.[legacyTargetKey])) {
+                const mutes = { ...session.groupMutes };
+                delete mutes[targetKey];
+                if (legacyTargetKey) delete mutes[legacyTargetKey];
+                updates.groupMutes = mutes;
+            }
             break;
         }
         case "set_admin": {
@@ -240,24 +466,80 @@ export function applyGroupAdminAction(
             break;
         }
         case "unset_admin": {
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
+            const legacyAdminKey = getLegacyMemberKey(session, targetMember);
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== legacyAdminKey);
             break;
         }
         case "kick": {
-            if (targetKey !== GROUP_SELF_KEY) {
+            if (targetMember) {
+                // 无论旧群是否已有 groupMembers，都在首次成员变更时统一迁移到精确身份列表。
+                // 以成员身份 ID 过滤，避免同一角色的不同账号/支线被 participantIds 的位置误删。
+                const remaining = currentMembers.filter(member => member.id !== targetMember.id);
+                Object.assign(updates, buildGroupMemberRosterUpdates(remaining));
+                const remainingUserIds = remaining
+                    .filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user")
+                    .map(member => member.userIdentityId);
+                if (session.activeUserIdentityId && !remainingUserIds.includes(session.activeUserIdentityId)) {
+                    updates.activeUserIdentityId = remainingUserIds[0];
+                }
+            } else if (targetKey !== GROUP_SELF_KEY) {
+                // 极早期数据没有可恢复的身份对象时，保留旧字段的最小兼容删除行为。
                 updates.participantIds = (session.participantIds || []).filter(id => id !== targetKey);
             }
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
-            if (session.groupMutes?.[targetKey]) {
+            if (targetMember?.type === "user" && targetMember.userIdentityId === session.userIdentityIds?.[0]) {
+                const removedIdentityId = targetMember.userIdentityId;
+                const nextPrimaryId = (updates.userIdentityIds || []).find(id => id !== removedIdentityId);
+                const avatarOverrides = { ...(session.avatarOverrides || {}) };
+                if (avatarOverrides.self) avatarOverrides[`self:${removedIdentityId}`] = avatarOverrides.self;
+                const nextPrimaryAvatarKey = nextPrimaryId ? `self:${nextPrimaryId}` : undefined;
+                if (nextPrimaryAvatarKey && avatarOverrides[nextPrimaryAvatarKey]) {
+                    avatarOverrides.self = avatarOverrides[nextPrimaryAvatarKey];
+                } else {
+                    delete avatarOverrides.self;
+                }
+                if (nextPrimaryAvatarKey) delete avatarOverrides[nextPrimaryAvatarKey];
+                updates.avatarOverrides = Object.keys(avatarOverrides).length > 0 ? avatarOverrides : undefined;
+
+                const nicknames = { ...(session.userIdentityNicknames || {}) };
+                if (session.userNickname?.trim()) nicknames[removedIdentityId] = session.userNickname;
+                updates.userNickname = nextPrimaryId ? nicknames[nextPrimaryId] || "" : "";
+                if (nextPrimaryId) delete nicknames[nextPrimaryId];
+                updates.userIdentityNicknames = Object.keys(nicknames).length > 0 ? nicknames : undefined;
+            }
+            const legacyTargetKey = getLegacyMemberKey(session, targetMember);
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== targetMember?.id && id !== legacyTargetKey);
+            if (session.groupMutes?.[targetKey] || (targetMember && session.groupMutes?.[targetMember.id]) || (legacyTargetKey && session.groupMutes?.[legacyTargetKey])) {
                 const mutes = { ...session.groupMutes };
                 delete mutes[targetKey];
+                if (targetMember) delete mutes[targetMember.id];
+                if (legacyTargetKey) delete mutes[legacyTargetKey];
                 updates.groupMutes = mutes;
             }
             break;
         }
         case "invite": {
-            const ids = session.participantIds || [];
-            if (!ids.includes(targetKey)) updates.participantIds = [...ids, targetKey];
+            // 新旧群统一升级为精确成员列表；旧群不能把 user:xxx 或 character:xxx:account
+            // 直接塞进 participantIds，否则角色加载会把身份键误当成角色档案 ID。
+            const members = exactMembers || currentMembers;
+            if (!members.some(member => member.id === targetKey)) {
+                let invited: GroupMemberIdentity;
+                if (targetKey.startsWith("user:")) {
+                    const userIdentityId = targetKey.slice("user:".length);
+                    invited = { id: targetKey, type: "user", userIdentityId };
+                } else {
+                    const targetParts = targetKey.split(":");
+                    const characterId = targetKey.startsWith("character:") ? targetParts[1] : targetKey;
+                    const characterAccountId = targetKey.startsWith("character:") && targetParts[2] && targetParts[2] !== "main" ? targetParts[2] : undefined;
+                    invited = {
+                        id: targetKey.startsWith("character:") ? targetKey : `character:${characterId}:${characterAccountId || "main"}`,
+                        type: "character",
+                        characterId,
+                        ...(characterAccountId ? { characterAccountId } : {}),
+                    };
+                }
+                const nextMembers = [...members, invited];
+                Object.assign(updates, buildGroupMemberRosterUpdates(nextMembers));
+            }
             break;
         }
         case "mute": {
@@ -268,6 +550,10 @@ export function applyGroupAdminAction(
         case "unmute": {
             const mutes = { ...(session.groupMutes || {}) };
             delete mutes[targetKey];
+            // 只清理当前身份实际继承的旧版键：主 User 对应 "self"，角色主号对应 characterId。
+            // 小号/其他 User 身份没有旧版别名，不能顺手解除另一个身份的禁言。
+            const legacyTargetKey = getLegacyMemberKey(session, targetMember);
+            if (legacyTargetKey) delete mutes[legacyTargetKey];
             updates.groupMutes = mutes;
             break;
         }
@@ -317,24 +603,40 @@ export function buildGroupRosterMacro(
     userName: string,
 ): string {
     pruneExpiredGroupMutes(session);
-    const nameOf = (key: string): string => {
-        if (key === GROUP_SELF_KEY) return `${userName}（用户本人）`;
-        return memberNames.find(m => m.id === key)?.name || "未知";
+    const identityMembers = getGroupMemberIdentities(session);
+    // 将旧版 self / characterId 权限键统一映射回精确成员身份，避免群名单漏掉管理员或显示“未知”。
+    const canonicalKey = (key: string): string => {
+        if (identityMembers.some(member => member.id === key)) return key;
+        return identityMembers.find(member => getLegacyMemberKey(session, member) === key)?.id || key;
     };
-    const ownerKey = getGroupOwnerKey(session);
-    const adminKeys = (session.groupAdminIds || []).filter(key => key !== ownerKey && isGroupMemberKey(session, key));
+    const nameOf = (key: string): string => {
+        const exactKey = canonicalKey(key);
+        const member = identityMembers.find(item => item.id === exactKey);
+        if (member?.type === "user") {
+            return getGroupUserIdentityLabel(session, member.userIdentityId) || userName;
+        }
+        if (exactKey === GROUP_SELF_KEY) return `${userName}（用户本人）`;
+        return memberNames.find(m => m.id === exactKey)?.name || "未知";
+    };
+    const ownerKey = canonicalKey(getGroupOwnerKey(session));
+    const adminKeys = [...new Set((session.groupAdminIds || []).map(canonicalKey))]
+        .filter(key => key !== ownerKey && isGroupMemberKey(session, key));
+    const hasUserIdentities = identityMembers.some(member => member.type === "user");
     const allKeys: string[] = [
-        ...(session.isSpectator ? [] : [GROUP_SELF_KEY]),
-        ...memberNames.map(m => m.id),
+        ...(!Array.isArray(session.groupMembers) && !session.isSpectator && !hasUserIdentities ? [GROUP_SELF_KEY] : []),
+        ...identityMembers.map(member => member.id),
+        ...(identityMembers.length ? [] : memberNames.map(member => member.id)),
     ];
-    const plainKeys = allKeys.filter(key => key !== ownerKey && !adminKeys.includes(key));
+    const plainKeys = [...new Set(allKeys.map(canonicalKey))]
+        .filter(key => key !== ownerKey && !adminKeys.includes(key));
 
     const lines: string[] = ["<group_roster>"];
     lines.push(`群主：${nameOf(ownerKey)}`);
     if (adminKeys.length > 0) lines.push(`管理员：${adminKeys.map(nameOf).join("、")}`);
     if (plainKeys.length > 0) lines.push(`普通成员：${plainKeys.map(nameOf).join("、")}`);
-    const mutedEntries = Object.keys(session.groupMutes || {})
-        .filter(key => isGroupMemberKey(session, key))
+    const mutedKeys = [...new Set(Object.keys(session.groupMutes || {}).map(canonicalKey))]
+        .filter(key => isGroupMemberKey(session, key));
+    const mutedEntries = mutedKeys
         .map(key => {
             const ms = getGroupMuteRemainingMs(session, key);
             return ms > 0 ? `${nameOf(key)}（剩余${formatMuteRemainingLabel(ms)}）` : "";

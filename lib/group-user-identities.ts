@@ -7,7 +7,7 @@ import type { UserIdentity } from "@/components/settings/user-identity";
  * - 群上存 userIdentityIds（建群时选的顺序，第一个是主身份），activeUserIdentityId 是现在以谁发言。
  * - 聊天里现在发言的身份在右边，别的身份跟角色一样在左边。
  * - {{user}} 的消息存 senderIdentityId；老消息没有 = 主身份。
- * - 群主 / 管理员 / 禁言还是一个「我」（"self"），几个身份一起算。
+ * - 每个 User 身份在群里都是独立成员，群主 / 管理员 / 禁言权限也分别绑定到身份 ID。
  * 没选过身份的老群、围观群：这里全返回空，照旧用绑定的那一个人设。
  */
 
@@ -45,15 +45,19 @@ export function getGroupMessageUserIdentity(
     msg: Pick<ChatMessage, "senderIdentityId">,
     all?: UserIdentity[],
 ): UserIdentity | null {
-    const list = getGroupUserIdentities(session, all);
-    if (list.length === 0) return null;
-    return list.find(identity => identity.id === msg.senderIdentityId) || list[0];
+    const identities = all || loadUserIdentities();
+    const list = getGroupUserIdentities(session, identities);
+    // 已退出群聊的身份仍保留在全局身份簿中；历史消息继续显示原身份，不回退成当前主身份。
+    if (msg.senderIdentityId) {
+        return identities.find(identity => identity.id === msg.senderIdentityId) || list[0] || null;
+    }
+    return list[0] || null;
 }
 
-/** 聊天里换头像用的 key：主身份沿用 "self"，其余身份 self:身份id */
+/** 聊天里换头像用的 key：当前主身份沿用 "self"，其他身份始终使用 self:身份id。 */
 export function groupUserAvatarKey(session: GroupUserSession | null | undefined, identityId: string): string {
     const first = session?.userIdentityIds?.[0];
-    return !first || first === identityId ? "self" : `self:${identityId}`;
+    return first === identityId ? "self" : `self:${identityId}`;
 }
 
 /** 这个身份在群里的昵称（只改显示）。主身份就用原来的「我在群里的昵称」（userNickname），其余身份各存一份 */
@@ -62,8 +66,23 @@ export function getGroupUserNickname(
     identityId: string,
 ): string {
     const first = session?.userIdentityIds?.[0];
-    if (!first || first === identityId) return session?.userNickname?.trim() || "";
+    if (first === identityId) return session?.userNickname?.trim() || "";
     return session?.userIdentityNicknames?.[identityId]?.trim() || "";
+}
+
+/** 群聊提示词中的 User 身份标签；重名时追加稳定序号，不修改身份原昵称。 */
+export function getGroupUserIdentityLabel(
+    session: GroupUserSession | null | undefined,
+    identityId: string,
+    all?: UserIdentity[],
+): string {
+    const list = getGroupUserIdentities(session, all);
+    const identity = list.find(item => item.id === identityId);
+    if (!identity) return "";
+    const sameName = list.filter(item => item.name === identity.name);
+    if (sameName.length < 2) return identity.name;
+    const index = sameName.findIndex(item => item.id === identity.id) + 1;
+    return `${identity.name}（身份${index}）`;
 }
 
 /** 提示词里给模型的 {{user}} 名字表：多身份会话按消息找身份名。 */
@@ -74,5 +93,5 @@ export function groupUserNameResolver(
 ): (msg: Pick<ChatMessage, "senderIdentityId">) => string {
     const list = getGroupUserIdentities(session, all);
     if (list.length < 2) return () => fallback;
-    return msg => (list.find(identity => identity.id === msg.senderIdentityId) || list[0]).name || fallback;
+    return msg => getGroupUserIdentityLabel(session, msg.senderIdentityId || list[0].id, all) || fallback;
 }

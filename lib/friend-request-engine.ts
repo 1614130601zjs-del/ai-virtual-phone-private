@@ -14,6 +14,7 @@ import {
 } from "./chat-storage";
 import { generateChatCompletion, flattenCompletionResult } from "./chat-engine";
 import { resolveUserIdentity, loadUserIdentities } from "./settings-storage";
+import { addCharacterContact, removeCharacterContact } from "./character-contact-storage";
 
 export const PENDING_REPLY_PREFIX = "pending_friend_reply_";
 registerDynamicPrefix(PENDING_REPLY_PREFIX);
@@ -42,6 +43,8 @@ export async function triggerDeleteFriendReaction(characterId: string, userIdent
         : resolveUserIdentity(characterId, "chat");
     userIdentityId = userIdentityId || userIdentity?.id;
     const userName = userIdentity?.name ?? "用户";
+
+    if (userIdentityId) removeCharacterContact(characterId, userIdentityId, characterAccountId);
 
     // Find the session (still exists after contact removal)
     const sessions = loadChatSessions();
@@ -118,6 +121,7 @@ export async function handleAcceptFriendRequest(
 
     // Re-add to contacts and reopen the exact account pair in this session.
     addChatContact(characterId, userIdentityId, characterAccountId);
+    if (userIdentityId) addCharacterContact(characterId, userIdentityId, characterAccountId);
 
     // Get or create session
     const session = createOrGetSession(characterId);

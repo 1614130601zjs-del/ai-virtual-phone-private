@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AvatarCropDialog } from "./avatar-crop-dialog";
-import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw, Trash2 } from "lucide-react";
+import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw, Trash2, Eye, EyeOff, Star } from "lucide-react";
 import {
     type ChatSession,
     createChatLineSession,
@@ -12,12 +12,17 @@ import {
     renameChatLineSession,
     setChatLineAvatar,
     deleteChatSession,
+    setChatSessionHomeDisplay,
+    setDefaultChatLineSession,
+    isChatSessionShownOnHome,
+    pushChatMessage,
 } from "@/lib/chat-storage";
 import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
 import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { createWorldBook, loadBindingConfig, loadWorldBooks, resolveBinding, saveWorldBooks } from "@/lib/settings-storage";
 import { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
+import { loadCharacters } from "@/lib/character-storage";
 
 type Props = {
     session: ChatSession;
@@ -31,11 +36,18 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [renameValue, setRenameValue] = useState("");
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
     const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);
+    const [useGreeting, setUseGreeting] = useState(true);
+    const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
+    const [customGreeting, setCustomGreeting] = useState("");
     const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
     const [avatarCropSessionId, setAvatarCropSessionId] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
     const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
+    const characterGreetings = useMemo(
+        () => loadCharacters().find(item => item.id === session.contactId)?.greetings || [],
+        [session.contactId],
+    );
 
     useEffect(() => {
         let cancelled = false;
@@ -59,7 +71,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const createLine = () => {
         try {
             if (lines.some(item => item.lineName?.trim() === newName.trim())) {
-                throw new Error("这个角色已经有同名支线了");
+                throw new Error("这个角色已经有同名存档了");
             }
             let lineWorldBookId: string | undefined;
             if (dedicatedWorldBook) {
@@ -79,11 +91,18 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                 lineWorldBookId = cloned.id;
             }
             const created = createChatLineSession(session.contactId, newName, { lineWorldBookId });
+            const opening = useGreeting
+                ? customGreeting.trim() || (selectedGreetingIndex >= 0 ? characterGreetings[selectedGreetingIndex] || "" : "")
+                : "";
+            if (opening.trim()) {
+                pushChatMessage({ sessionId: created.id, role: "assistant", content: opening.trim(), status: "sent" });
+            }
             setNewName("");
+            setCustomGreeting("");
             refresh();
             switchTo(created.id);
         } catch (error) {
-            window.alert(error instanceof Error ? error.message : "创建支线失败");
+            window.alert(error instanceof Error ? error.message : "创建存档失败");
         }
     };
 
@@ -109,9 +128,20 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         refresh();
     };
 
+    const toggleHomeDisplay = (item: ChatSession) => {
+        setChatSessionHomeDisplay(item.id, isChatSessionShownOnHome(item) ? "hidden" : "shown");
+        refresh();
+    };
+
+    const promoteToMain = (item: ChatSession) => {
+        if (item.isDefaultLine) return;
+        setDefaultChatLineSession(item.id);
+        refresh();
+    };
+
     const deleteLine = (item: ChatSession) => {
         if (item.isDefaultLine) return;
-        if (!window.confirm(`确定删除「${item.lineName || "这条支线"}」及其独立聊天记录吗？${item.lineWorldBookId ? "它专属的世界书也会一并删除。" : ""}`)) return;
+        if (!window.confirm(`确定删除「${item.lineName || "这个存档"}」及其独立聊天记录吗？${item.lineWorldBookId ? "它专属的世界书也会一并删除。" : ""}`)) return;
         deleteChatSession(item.id);
         clearChatOfflineTurns(item.id);
         const remaining = getChatLineSessions(session.contactId);
@@ -172,12 +202,12 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     };
 
     return (
-        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="支线" onClick={onClose}>
+        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="存档" onClick={onClose}>
             <div className="modal-sheet w-full max-h-[82vh] flex flex-col gap-4 p-4" onClick={event => event.stopPropagation()}>
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                         <GitBranch size={19} />
-                        <div className="font-semibold text-[var(--c-text)]">支线</div>
+                        <div className="font-semibold text-[var(--c-text)]">存档</div>
                     </div>
                     <button type="button" className="ui-bare-btn" onClick={onClose} aria-label="关闭"><X size={19} /></button>
                 </div>
@@ -189,11 +219,20 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 <div className="flex items-center gap-2">
                                     <span className="font-medium text-[var(--c-text)] truncate">{item.lineName || "主线"}</span>
                                     {item.id === session.id && <span className="text-[11px] text-[var(--c-accent)]">当前</span>}
-                                    {item.isDefaultLine && <span className="text-[11px] text-[var(--c-icon)]">原始主线</span>}
+                                    {item.isDefaultLine && <span className="text-[11px] text-[var(--c-icon)]">主展示中</span>}
+                                    {!item.isDefaultLine && isChatSessionShownOnHome(item) && <span className="text-[11px] text-[var(--c-icon)]">已展开</span>}
                                 </div>
                                 <div className="text-xs text-[var(--c-icon)] mt-1 truncate">{item.lastMessagePreview || "还没有聊天记录"}</div>
                             </button>
                             <div className="flex items-center gap-1">
+                                {!item.isDefaultLine && (
+                                    <>
+                                        <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => promoteToMain(item)} aria-label="设为主展示" title="设为主展示"><Star size={14} />设为主展示</button>
+                                        <button type="button" className="ui-bare-btn" onClick={() => toggleHomeDisplay(item)} aria-label={isChatSessionShownOnHome(item) ? "收纳到存档" : "展开到聊天主页"} title={isChatSessionShownOnHome(item) ? "收纳" : "展开"}>
+                                            {isChatSessionShownOnHome(item) ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </>
+                                )}
                                 <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--c-input)] shrink-0 border border-[var(--c-border)]">
                                     {avatarPreviews[item.id] || (item.id === session.id ? avatarUrls[item.contactId] : "") ? (
                                         <img src={avatarPreviews[item.id] || avatarUrls[item.contactId]} alt="" className="w-full h-full object-cover" />
@@ -201,7 +240,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                         <span className="w-full h-full flex items-center justify-center text-xs text-[var(--c-icon)]">原图</span>
                                     )}
                                 </div>
-                                <button type="button" className="ui-bare-btn" onClick={() => setAvatarCropSessionId(item.id)} aria-label="更换这条支线的头像"><ImagePlus size={17} /></button>
+                                <button type="button" className="ui-bare-btn" onClick={() => setAvatarCropSessionId(item.id)} aria-label="更换这个存档的头像"><ImagePlus size={17} /></button>
                                 {item.avatarOverrides?.[item.contactId] && <button type="button" className="ui-bare-btn" onClick={() => resetAvatar(item)} aria-label="恢复角色原头像"><RotateCcw size={16} /></button>}
                             </div>
                             {renamingId === item.id ? (
@@ -247,16 +286,30 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     />
                 )}
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
-                    <div className="text-sm font-medium text-[var(--c-text)]">新建支线</div>
+                    <div className="text-sm font-medium text-[var(--c-text)]">新建存档</div>
                     <div className="flex gap-2">
-                        <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：骨科、前任" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
+                        <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：古代、学生时期" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
                         <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
                     </div>
-                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>为这条支线复制一份专属世界书（从角色当前绑定的第一本世界书复制；关闭则沿用角色原世界书）</span></label>
+                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={dedicatedWorldBook} onChange={event => setDedicatedWorldBook(event.target.checked)} className="mt-0.5" /><span>独立世界书：复制一份专属世界书（关闭则沿用角色原世界书）</span></label>
+                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]"><input type="checkbox" checked={useGreeting} onChange={event => setUseGreeting(event.target.checked)} className="mt-0.5" /><span>使用开场白（关闭则创建空白开场）</span></label>
+                    {useGreeting && (
+                        <div className="flex flex-col gap-2">
+                            {characterGreetings.length > 0 && (
+                                <select value={selectedGreetingIndex} onChange={event => setSelectedGreetingIndex(Number(event.target.value))} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
+                                    <option value={-1}>不使用酒馆开场白</option>
+                                    {characterGreetings.map((greeting, index) => (
+                                        <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}</option>
+                                    ))}
+                                </select>
+                            )}
+                            <textarea value={customGreeting} onChange={event => setCustomGreeting(event.target.value)} placeholder="也可以在这里编写本存档专属开场白（留空则使用上方选择）" rows={2} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm resize-y" />
+                        </div>
+                    )}
                 </div>
 
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
-                    <div className="text-sm font-medium text-[var(--c-text)]">导入聊天记录到当前支线</div>
+                    <div className="text-sm font-medium text-[var(--c-text)]">导入聊天记录到当前存档</div>
                     <div className="flex items-center gap-2">
                         <select value={importMode} onChange={event => setImportMode(event.target.value as "append" | "replace")} className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
                             <option value="append">追加到现有记录</option>
@@ -265,7 +318,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                         <button type="button" className="ui-btn ui-btn-outline" onClick={() => fileRef.current?.click()}><FileUp size={16} />选择文件</button>
                         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={event => void importFile(event.target.files?.[0])} />
                     </div>
-                    <p className="text-xs text-[var(--c-icon)]">导出文件只包含对应支线。导入会重新分配消息编号，不会写入同角色的其他支线。</p>
+                    <p className="text-xs text-[var(--c-icon)]">导出文件只包含当前存档。导入会重新分配消息编号，不会写入同角色的其他存档。</p>
                 </div>
             </div>
         </div>

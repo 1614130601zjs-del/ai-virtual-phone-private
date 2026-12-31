@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { ChevronLeft } from "lucide-react";
-import { loadChatSessions, loadChatContacts, saveChatSessions, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview } from "@/lib/chat-storage";
+import { loadChatSessions, loadChatContacts, saveChatSessions, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview, isChatSessionShownOnHome, getGroupMemberIdentities } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { Character } from "@/lib/character-types";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
@@ -325,7 +325,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                     if (!sessionUserIds.includes(identity.id)) return false;
                                 }
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
-                                if (!s.isGroup && s.isDefaultLine === false) return false;
+                                if (!s.isGroup && (!isChatSessionShownOnHome(s) || s.isRemovedFromHome === true)) return false;
                                 if (s.isHiddenFromList) return false;
                                 if (!hasSessionListContent(s.id)) return false;
                                 if (listTab === "private" && s.isGroup) return false;
@@ -345,7 +345,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             .map(s => (
                                 <div key={s.id}>
                                     <SessionItem session={s} onSelect={() => onSelectSession(s)} onHide={() => {
-                                        saveChatSessions(loadChatSessions().map(item => item.id === s.id ? { ...item, isHiddenFromList: true } : item));
+                                        saveChatSessions(loadChatSessions().map(item => item.id === s.id ? { ...item, isRemovedFromHome: true } : item));
                                         setSessions(loadChatSessions());
                                     }} isPinned={!!s.isPinned} />
                                 </div>
@@ -835,10 +835,20 @@ function SessionItem({ session, onSelect, onHide, isPinned }: { session: ChatSes
                     avatar: avatarUrls[groupUserAvatarKey(session, identity.id)] || identity.avatarUrl || "",
                 }))
                 : userIdentity ? [{ id: "self", name: userIdentity.name || "我", avatar: avatarUrls.self || userIdentity.avatarUrl || "" }] : []),
-            ...((session.participantIds || [])
-                .map(id => chars.find(c => c.id === id))
-                .filter(Boolean) as Character[])
-                .map(c => ({ id: c.id, name: c.name, avatar: avatarUrls[c.id] || c.avatar || "" })),
+            ...getGroupMemberIdentities(session)
+                .filter((member) => member.type === "character")
+                .map((member) => {
+                    const character = chars.find(item => item.id === member.characterId);
+                    const account = member.characterAccountId
+                        ? character?.alternateAccounts?.find(item => item.id === member.characterAccountId)
+                        : undefined;
+                    const identityKey = member.id;
+                    return {
+                        id: identityKey,
+                        name: account?.name || character?.name || "角色",
+                        avatar: avatarUrls[identityKey] || avatarUrls[member.characterId] || account?.avatar || character?.avatar || "",
+                    };
+                }),
         ].slice(0, 4)
         : [];
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { loadChatContacts, getChatLineSessions, createOrGetSession } from "@/lib/chat-storage";
+import { loadChatContacts, getChatLineSessions, createOrGetSession, type GroupMemberIdentity } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
 import { Character } from "@/lib/character-types";
@@ -14,11 +14,14 @@ type GroupMemberChoice = {
     sessionId: string | null;
     character: Character;
     lineName: string;
+    characterAccountId?: string;
+    displayName: string;
+    avatar: string | null;
 };
 
 type GroupCreateModalProps = {
     onClose: () => void;
-    onCreate: (groupName: string, participantIds: string[], isSpectator: boolean, userIdentityIds: string[], participantLineSessionIds?: (string | null)[]) => void;
+    onCreate: (groupName: string, participantIds: string[], isSpectator: boolean, userIdentityIds: string[], participantLineSessionIds: (string | null)[], groupMembers: GroupMemberIdentity[], groupOwnerIdentity: GroupMemberIdentity) => void;
 };
 
 export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
@@ -28,7 +31,12 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
     const [groupName, setGroupName] = useState("");
     const [isSpectator, setIsSpectator] = useState(false);
 
-    const contacts = loadChatContacts();
+    // 建群人只能邀请当前 User 身份自己的联系人；旧联系人没有 userIdentityId 时归属首个主身份。
+    const currentIdentity = resolveUserIdentity(undefined, "group_chat");
+    const primaryIdentityId = loadUserIdentities()[0]?.id;
+    const contacts = loadChatContacts().filter(contact => contact.userIdentityId
+        ? contact.userIdentityId === currentIdentity?.id
+        : currentIdentity?.id === primaryIdentityId);
     const chars = loadCharacters();
     const identities = loadUserIdentities();
     const choices: GroupMemberChoice[] = contacts.flatMap(contact => {
@@ -36,12 +44,19 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
         if (!character) return [];
         const lines = getChatLineSessions(character.id);
         const sessions = lines.length ? lines : [createOrGetSession(character.id)];
+        const account = contact.characterAccountId
+            ? character.alternateAccounts?.find(item => item.id === contact.characterAccountId)
+            : undefined;
+        if (contact.characterAccountId && !account) return [];
         return sessions.map(line => ({
-            key: line.id,
+            key: `${contact.id}:${line.id}`,
             characterId: character.id,
             sessionId: line.id,
             character,
             lineName: line.lineName || "主线",
+            ...(contact.characterAccountId ? { characterAccountId: contact.characterAccountId } : {}),
+            displayName: account?.name || character.name,
+            avatar: account?.avatar ?? character.avatar,
         }));
     });
 
@@ -51,14 +66,29 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
         .filter((identity): identity is NonNullable<typeof identity> => Boolean(identity));
     const withIdentities = selectedIdentities.length > 0;
     const charCount = selectedChoices.length;
-    const canNext = charCount >= 1 && charCount + Math.max(selectedIdentities.length, 1) - 1 >= 2;
+    const canNext = charCount >= 1 && (isSpectator ? charCount >= 2 : charCount + Math.max(selectedIdentities.length, 1) >= 2);
     const pickedAny = charCount + selectedIdentities.length > 0;
 
     const toggleMember = (key: string) => {
+        const choice = choices.find(item => item.key === key);
+        if (!choice) return;
         setSelectedMemberKeys(prev => {
             const next = new Set(prev);
-            if (next.has(key)) next.delete(key);
-            else next.add(key);
+            if (next.has(key)) {
+                next.delete(key);
+            } else {
+                // 支线只决定该角色身份使用哪份聊天上下文，不是另一位独立成员；
+                // 同一角色账号在一个群里只能选择一条支线，避免生成重复的成员身份 ID。
+                for (const selectedKey of next) {
+                    const selected = choices.find(item => item.key === selectedKey);
+                    if (selected
+                        && selected.characterId === choice.characterId
+                        && selected.characterAccountId === choice.characterAccountId) {
+                        next.delete(selectedKey);
+                    }
+                }
+                next.add(key);
+            }
             return next;
         });
     };
@@ -69,8 +99,8 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
     const userName = resolveUserIdentity(undefined, "group_chat")?.name || "我";
     const spectating = isSpectator && !withIdentities;
     const displayName = (choice: GroupMemberChoice) => choice.lineName === "主线"
-        ? choice.character.name
-        : `${choice.character.name}（${choice.lineName}）`;
+        ? choice.displayName
+        : `${choice.displayName}（${choice.lineName}）`;
     const defaultName = spectating
         ? selectedChoices.map(displayName).join("、")
         : [...selectedChoices.map(displayName), ...(withIdentities ? selectedIdentities.map(identity => identity.name) : [userName])].join("、");
@@ -82,6 +112,7 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
                     <>
                         <span className="modal-header-title">选择群成员</span>
                         <span className="group-create-section-label">角色与剧情支线</span>
+                        <span className="menu-desc">同一角色账号只能选择一条支线；切换支线会替换该角色的当前选择。</span>
                         {choices.length === 0 ? (
                             <span className="menu-desc">暂无联系人，请先添加好友</span>
                         ) : (
@@ -91,10 +122,10 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
                                     return (
                                         <div key={choice.key} className="chat-contact-item" data-selected={isSelected ? "" : undefined} onClick={() => toggleMember(choice.key)}>
                                             <div className="chat-contact-avatar" style={isSelected ? { outline: "3px solid var(--c-success)", outlineOffset: "2px" } : undefined}>
-                                                {choice.character.avatar ? <img src={choice.character.avatar} alt="" /> : <ChatFallbackAvatar />}
+                                                {choice.avatar ? <img src={choice.avatar} alt="" /> : <ChatFallbackAvatar />}
                                             </div>
                                             <span className="chat-contact-name">
-                                                {choice.character.name}
+                                                {choice.displayName}
                                                 <span className="block text-[11px] opacity-65">{choice.lineName}</span>
                                             </span>
                                         </div>
@@ -132,7 +163,7 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
                         <div className="chat-contact-list">
                             {selectedChoices.map(choice => (
                                 <div key={choice.key} className="chat-contact-item">
-                                    <div className="chat-contact-avatar">{choice.character.avatar ? <img src={choice.character.avatar} alt="" /> : <ChatFallbackAvatar />}</div>
+                                    <div className="chat-contact-avatar">{choice.avatar ? <img src={choice.avatar} alt="" /> : <ChatFallbackAvatar />}</div>
                                     <span className="chat-contact-name">{displayName(choice)}</span>
                                 </div>
                             ))}
@@ -151,7 +182,31 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
                         )}
                         <div className="flex gap-2 w-full">
                             <button onClick={() => setStep("pick")} className="ui-btn ui-btn-ghost flex-1">返回</button>
-                            <button onClick={() => onCreate(groupName.trim() || defaultName, selectedChoices.map(choice => choice.characterId), spectating, withIdentities ? selectedIdentities.map(identity => identity.id) : [], selectedChoices.map(choice => choice.sessionId))} className="ui-btn ui-btn-success flex-1">创建</button>
+                            <button
+                                onClick={() => {
+                                    const participantIds = selectedChoices.map(choice => choice.characterId);
+                                    const participantLineSessionIds = selectedChoices.map(choice => choice.sessionId);
+                                    const ownerId = currentIdentity?.id;
+                                    const selectedUserIds = withIdentities ? selectedIdentities.map(identity => identity.id) : [];
+                                    const userIds = spectating ? [] : [...new Set([...(ownerId ? [ownerId] : []), ...selectedUserIds])];
+                                    const groupMembers: GroupMemberIdentity[] = [
+                                        ...selectedChoices.map(choice => ({
+                                            id: `character:${choice.characterId}:${choice.characterAccountId || "main"}`,
+                                            type: "character" as const,
+                                            characterId: choice.characterId,
+                                            ...(choice.characterAccountId ? { characterAccountId: choice.characterAccountId } : {}),
+                                            ...(choice.sessionId ? { lineSessionId: choice.sessionId } : {}),
+                                        })),
+                                        ...userIds.map(userIdentityId => ({ id: `user:${userIdentityId}`, type: "user" as const, userIdentityId })),
+                                    ];
+                                    const groupOwnerIdentity: GroupMemberIdentity = spectating
+                                        ? groupMembers.find(member => member.type === "character")!
+                                        : { id: `user:${ownerId}`, type: "user", userIdentityId: ownerId! };
+                                    onCreate(groupName.trim() || defaultName, participantIds, spectating, userIds, participantLineSessionIds, groupMembers, groupOwnerIdentity);
+                                }}
+                                className="ui-btn ui-btn-success flex-1"
+                                disabled={!spectating && !currentIdentity?.id}
+                            >创建</button>
                         </div>
                     </>
                 )}

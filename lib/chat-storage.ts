@@ -50,13 +50,30 @@ export type ChatLayoutConfig = {
     manualFields?: string[];
 };
 
+/** 群聊中的精确成员身份；同一角色/用户的主号、小号分别占一个成员位。 */
+export type GroupMemberIdentity =
+    | { id: string; type: "character"; characterId: string; characterAccountId?: string; lineSessionId?: string }
+    | { id: string; type: "user"; userIdentityId: string };
+
+/** 群主身份独立于当前发言身份；只有群主身份可转授管理员权限。 */
+export type GroupOwnerIdentity = GroupMemberIdentity;
+
+/** 稳定身份键：支线会话 ID 只用于定位聊天上下文，不参与成员身份判定。 */
+export function getGroupMemberIdentityId(member: Omit<Extract<GroupMemberIdentity, { type: "character" }>, "id"> | Omit<Extract<GroupMemberIdentity, { type: "user" }>, "id">): string {
+    return member.type === "user"
+        ? `user:${member.userIdentityId}`
+        : `character:${member.characterId}:${member.characterAccountId || "main"}`;
+}
+
 export type ChatSession = {
     id: string;
     contactId: string;
     /** 同一角色下独立剧情支线的显示名称；旧会话默认为主线。 */
     lineName?: string;
-    /** 主线标记；普通旧会话在迁移时视为主线。 */
+    /** 当前默认剧情分类；仅影响默认收纳位置，不构成数据父子关系。 */
     isDefaultLine?: boolean;
+    /** 主页展示覆盖：default=按主线默认规则，shown=主动展开，hidden=主动收纳。 */
+    homeDisplay?: "default" | "shown" | "hidden";
     /** 支线专属世界书；未设置时继承角色绑定。 */
     lineWorldBookId?: string;
     lastMessageId?: string;
@@ -64,8 +81,10 @@ export type ChatSession = {
     unreadCount: number;
     updatedAt: string; // ISO date
     isPinned: boolean;
-    /** Hidden from the chat list without deleting history; restored by the next message. */
+    /** Temporary hide behavior used by legacy chat-list actions. */
     isHiddenFromList?: boolean;
+    /** User explicitly removed this session from the chat home; only manual contact restore clears it. */
+    isRemovedFromHome?: boolean;
     backgroundImage?: string; // Add support for custom background
     autoReplied?: boolean; // Whether the initial greeting auto-reply has been triggered
     alias?: string;
@@ -124,14 +143,18 @@ export type ChatSession = {
     offlineSummaryRetry?: boolean;
     // Group chat fields
     isGroup?: boolean;
+    /** 新版精确群成员身份；旧字段保留供历史群聊迁移与兼容。 */
+    groupMembers?: GroupMemberIdentity[];
+    /** 创建群聊的身份，不随 activeUserIdentityId 切换而改变。 */
+    groupOwnerIdentity?: GroupOwnerIdentity;
     groupName?: string;
     participantIds?: string[]; // characterId array; duplicates are allowed for distinct storyline identities
     participantLineSessionIds?: (string | null)[]; // 同索引支线身份 ID
     groupVideoBackgrounds?: Record<string, string>; // characterId|"self" → image ID
     // Group admin fields ("self" = the user)
-    groupOwnerId?: string; // "self" | characterId; legacy groups default to "self", spectator groups to first member
-    groupAdminIds?: string[]; // characterId | "self"
-    groupMutes?: Record<string, string>; // (characterId | "self") → mute expiry ISO
+    groupOwnerId?: string; // 兼容旧群；新群与群主转让后保存 GroupMemberIdentity.id
+    groupAdminIds?: string[]; // GroupMemberIdentity.id（旧群可能是 characterId / "self"）
+    groupMutes?: Record<string, string>; // GroupMemberIdentity.id → mute expiry ISO
     allowAdminActionsOnUser?: boolean; // characters may kick/mute the user (default off)
     isSpectator?: boolean; // 围观群：用户不在群内，只能生成/线下
     /** 主身份以外每个身份在群里的昵称（只改显示）；主身份的昵称还是 userNickname */
@@ -345,6 +368,8 @@ export type ChatMessage = {
     senderName?: string; // cached display name to avoid repeated lookups
     /** 单聊角色账号身份；历史消息显示当时使用的角色小号。 */
     senderCharacterAccountId?: string;
+    /** 群聊中精确的成员身份 ID；区分同一角色的主号、小号与支线。 */
+    senderGroupMemberIdentityId?: string;
     senderIdentityId?: string; // 双 user 群：{{user}} 这条是哪个身份（面具 id）发的；没有 = 主身份
     /** 被角色拉黑期间发送的消息仅保留在 User 本地记录，不进入该账号组合的角色上下文。 */
     hiddenFromCharacterAccountPair?: string;
@@ -1103,6 +1128,9 @@ function normalizeLegacyTextToolHistory(messages: ChatMessage[]): {
             editableResponseText: current.editableResponseText,
             mediaType: "tool_call",
             senderCharacterId: current.senderCharacterId,
+            senderCharacterAccountId: current.senderCharacterAccountId,
+            senderGroupMemberIdentityId: current.senderGroupMemberIdentityId,
+            senderIdentityId: current.senderIdentityId,
             senderName: current.senderName,
         };
         added.push(toolCall);
@@ -1262,6 +1290,43 @@ export function getChatLineSessions(contactId: string): ChatSession[] {
             || a.updatedAt.localeCompare(b.updatedAt));
 }
 
+/** 主页展示状态与主线分类分离；旧数据按原主线/支线规则自然兼容。 */
+export function isChatSessionShownOnHome(session: ChatSession): boolean {
+    if (session.homeDisplay === "shown") return true;
+    if (session.homeDisplay === "hidden") return false;
+    return session.isDefaultLine !== false;
+}
+
+/** 手动展开或收纳，不删除会话与聊天记录。 */
+export function setChatSessionHomeDisplay(sessionId: string, display: "shown" | "hidden" | "default"): ChatSession {
+    const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId && !item.isGroup);
+    if (!target) throw new Error("找不到要调整展示状态的存档");
+    const updated = {
+        ...target,
+        homeDisplay: display,
+        ...(display === "shown" ? { isRemovedFromHome: false, isHiddenFromList: false } : {}),
+        updatedAt: new Date().toISOString(),
+    };
+    saveChatSessions(sessions.map(item => item.id === sessionId ? updated : item));
+    return updated;
+}
+
+/** 将任意存档设为当前主线；旧主线自动收纳，其他主动展开的存档保持展示。 */
+export function setDefaultChatLineSession(sessionId: string): ChatSession {
+    const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId && !item.isGroup);
+    if (!target) throw new Error("找不到要设为主线的存档");
+    const updated = sessions.map(item => {
+        if (item.isGroup || item.contactId !== target.contactId) return item;
+        if (item.id === sessionId) return { ...item, isDefaultLine: true, homeDisplay: "default" as const, isRemovedFromHome: false, isHiddenFromList: false, lineName: item.lineName || "主线" };
+        if (item.isDefaultLine) return { ...item, isDefaultLine: false, homeDisplay: "hidden" as const };
+        return item;
+    });
+    saveChatSessions(updated);
+    return updated.find(item => item.id === sessionId)!;
+}
+
 function createSessionId(): string {
     return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -1340,10 +1405,78 @@ export function renameChatLineSession(sessionId: string, lineName: string): Chat
     return updated;
 }
 
-export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; userIdentityIds?: string[]; participantLineSessionIds?: (string | null)[] }): ChatSession {
+/** 读取群成员的统一身份列表；旧群按旧字段即时兼容，不要求一次性迁移历史数据。 */
+export function getGroupMemberIdentities(session: Pick<ChatSession,
+    "groupMembers" | "participantIds" | "participantLineSessionIds" | "userIdentityIds" | "isSpectator"
+>): GroupMemberIdentity[] {
+    // Presence of the canonical field is authoritative, including an empty array.
+    // Falling back on legacy participantIds after the last member leaves would resurrect removed members.
+    if (Array.isArray(session.groupMembers)) return session.groupMembers;
+    const characters: GroupMemberIdentity[] = (session.participantIds || []).map((characterId, index) => ({
+        id: `character:${characterId}:main`,
+        type: "character",
+        characterId,
+        ...(session.participantLineSessionIds?.[index] ? { lineSessionId: session.participantLineSessionIds[index]! } : {}),
+    }));
+    const users: GroupMemberIdentity[] = session.isSpectator ? [] : (session.userIdentityIds || []).map(userIdentityId => ({
+        id: `user:${userIdentityId}`,
+        type: "user",
+        userIdentityId,
+    }));
+    return [...characters, ...users];
+}
+
+/** 读取固定群主；老群默认由用户主身份/首个 User 身份持有，围观群沿用首位角色。 */
+export function getGroupOwnerIdentity(session: Pick<ChatSession,
+    "groupOwnerIdentity" | "groupMembers" | "participantIds" | "participantLineSessionIds" | "userIdentityIds" | "isSpectator"
+>): GroupOwnerIdentity | undefined {
+    if (session.groupOwnerIdentity) return session.groupOwnerIdentity;
+    const members = getGroupMemberIdentities(session);
+    return session.isSpectator
+        ? members.find(member => member.type === "character")
+        : members.find(member => member.type === "user");
+}
+
+export function createGroupSession(groupName: string, participantIds: string[], options?: {
+    isSpectator?: boolean;
+    userIdentityIds?: string[];
+    participantLineSessionIds?: (string | null)[];
+    groupMembers?: GroupMemberIdentity[];
+    groupOwnerIdentity?: GroupOwnerIdentity;
+}): ChatSession {
     const sessions = loadChatSessions();
     const isSpectator = options?.isSpectator === true;
-    const userIdentityIds = isSpectator ? [] : (options?.userIdentityIds || []);
+    const requestedUserIdentityIds = options?.userIdentityIds || [];
+    // 非围观群默认把当前 User 身份作为成员；只有显式选择了多个身份时才采用选择列表。
+    const defaultUserIdentityId = resolveUserIdentity(undefined, "group_chat")?.id;
+    const userIdentityIds = isSpectator ? [] : (requestedUserIdentityIds.length > 0
+        ? requestedUserIdentityIds
+        : defaultUserIdentityId ? [defaultUserIdentityId] : []);
+    const legacyMembers: GroupMemberIdentity[] = [
+        ...participantIds.map((characterId, index): GroupMemberIdentity => ({
+            id: `character:${characterId}:main`,
+            type: "character",
+            characterId,
+            ...(options?.participantLineSessionIds?.[index] ? { lineSessionId: options.participantLineSessionIds[index]! } : {}),
+        })),
+        ...userIdentityIds.map(userIdentityId => ({
+            id: `user:${userIdentityId}`,
+            type: "user" as const,
+            userIdentityId,
+        })),
+    ];
+    const groupMembers = options?.groupMembers ? [...options.groupMembers] : legacyMembers;
+    // Exact identities are the source of truth. Keep legacy arrays as synchronized projections only.
+    const characterMembers = groupMembers.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
+    const canonicalParticipantIds = characterMembers.map(member => member.characterId);
+    const canonicalParticipantLineSessionIds = characterMembers.map(member => member.lineSessionId || null);
+    const canonicalUserIdentityIds = groupMembers
+        .filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user")
+        .map(member => member.userIdentityId);
+    const groupOwnerIdentity = options?.groupOwnerIdentity
+        || (isSpectator
+            ? groupMembers.find(member => member.type === "character")
+            : groupMembers.find(member => member.type === "user"));
     const newSession: ChatSession = {
         id: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         contactId: `group_${Date.now()}`, // synthetic contactId for group
@@ -1355,12 +1488,14 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         visionImagePromptLimit: DEFAULT_VISION_IMAGE_PROMPT_LIMIT,
         isGroup: true,
         groupName,
-        participantIds,
-        ...(options?.participantLineSessionIds ? { participantLineSessionIds: options.participantLineSessionIds } : {}),
+        participantIds: canonicalParticipantIds,
+        groupMembers,
+        ...(groupOwnerIdentity ? { groupOwnerIdentity } : {}),
+        participantLineSessionIds: canonicalParticipantLineSessionIds,
         // 围观群用户不在群内，群主落在第一位成员头上
-        groupOwnerId: isSpectator ? participantIds[0] : "self",
+        groupOwnerId: groupOwnerIdentity?.id || (isSpectator ? canonicalParticipantIds[0] : "self"),
         ...(isSpectator ? { isSpectator: true } : {}),
-        ...(userIdentityIds.length > 0 ? { userIdentityIds, activeUserIdentityId: userIdentityIds[0] } : {}),
+        ...(canonicalUserIdentityIds.length > 0 ? { userIdentityIds: canonicalUserIdentityIds, activeUserIdentityId: canonicalUserIdentityIds[0] } : { userIdentityIds: [] }),
     };
     saveChatSessions([newSession, ...sessions]);
     return newSession;
@@ -2604,6 +2739,8 @@ export function replaceMessageWithParts(
             followUpIndex: original.followUpIndex,
             senderCharacterId: original.senderCharacterId,
             senderName: original.senderName,
+            senderCharacterAccountId: original.senderCharacterAccountId,
+            senderGroupMemberIdentityId: original.senderGroupMemberIdentityId,
             senderIdentityId: original.senderIdentityId,
         };
         _messagesCache.splice(idx + i, 0, newMsg);
@@ -2744,6 +2881,9 @@ export function replaceResponseBatchWithParts(
         followUpIndex: firstMessage.followUpIndex,
         senderCharacterId: firstMessage.senderCharacterId,
         senderName: firstMessage.senderName,
+        senderCharacterAccountId: firstMessage.senderCharacterAccountId,
+        senderGroupMemberIdentityId: firstMessage.senderGroupMemberIdentityId,
+        senderIdentityId: firstMessage.senderIdentityId,
     }));
     // 通知按原位置插回去，整批重新排一遍先后
     const ordered: ChatMessage[] = [...visibleMessages];
@@ -2774,6 +2914,9 @@ export function replaceResponseBatchWithParts(
             followUpIndex: firstMessage.followUpIndex,
             senderCharacterId: firstMessage.senderCharacterId,
             senderName: firstMessage.senderName,
+            senderCharacterAccountId: firstMessage.senderCharacterAccountId,
+            senderGroupMemberIdentityId: firstMessage.senderGroupMemberIdentityId,
+            senderIdentityId: firstMessage.senderIdentityId,
         }
         : undefined;
     const newMessages = toolCallMessage ? [...sequenced, toolCallMessage] : sequenced;
@@ -2832,6 +2975,9 @@ export function replaceGroupResponseRound(
         stateValues?: StateValue[];
         freshStateValues?: StateValue[];
         senderCharacterId?: string;
+        senderCharacterAccountId?: string;
+        senderGroupMemberIdentityId?: string;
+        senderIdentityId?: string;
         senderName?: string;
     }>,
 ): ChatMessage[] {
@@ -2877,6 +3023,9 @@ export function replaceGroupResponseRound(
         freshStateValues: msg.freshStateValues,
         followUpIndex: firstMessage.followUpIndex,
         senderCharacterId: msg.senderCharacterId,
+        senderCharacterAccountId: msg.senderCharacterAccountId,
+        senderGroupMemberIdentityId: msg.senderGroupMemberIdentityId,
+        senderIdentityId: msg.senderIdentityId,
         senderName: msg.senderName,
     }));
     carryUserReactions(roundMessages, newMessages);

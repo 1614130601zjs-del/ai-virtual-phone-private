@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { loadChatContacts, ChatContact, createOrGetSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
+import { loadChatContacts, ChatContact, createOrGetSession, createGroupSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import { loadCharacters } from "@/lib/character-storage";
+import { addCharacterContact } from "@/lib/character-contact-storage";
 import { Character } from "@/lib/character-types";
 import { loadMomentPosts } from "@/lib/moments-storage";
 import {
@@ -21,6 +22,7 @@ import { pinyin } from "pinyin-pro";
 import { kvSet } from "@/lib/kv-db";
 import { scrollElementWithinContainer } from "@/lib/dom-scroll";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
+import { GroupCreateModal } from "./group-create-modal";
 import {
     DEFAULT_MASCOT_AVATAR,
     getMascotSettingsSnapshot,
@@ -50,10 +52,15 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [selectedRequest, setSelectedRequest] = useState<FriendRequest | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
     const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
+    const [isGroupCreateOpen, setIsGroupCreateOpen] = useState(false);
     const [addQuery, setAddQuery] = useState("");
     const [addResult, setAddResult] = useState<Character | null | undefined>(undefined);
     const [isSendingAdd, setIsSendingAdd] = useState(false);
     const [greetingText, setGreetingText] = useState("");
+    const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
+    useEffect(() => {
+        setSelectedGreetingIndex(0);
+    }, [addResult?.id]);
     // 添加页是否由名片打开：返回时应回到原聊天室而非联系人列表
     const addFromCardRef = useRef(false);
     const mascotSettings = useSyncExternalStore(subscribeMascotSettings, getMascotSettingsSnapshot, getMascotSettingsSnapshot);
@@ -208,20 +215,19 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                 onBack={onCloseApp}
                 bodyRef={bodyRef}
                 rightAction={
-                    <button
-                        className="page-back-btn"
-                        type="button"
-                        onClick={() => {
+                    <div className="flex items-center gap-1">
+                        <button className="page-back-btn" type="button" aria-label="创建群聊" title="创建群聊" onClick={() => setIsGroupCreateOpen(true)}>群</button>
+                        <button className="page-back-btn" type="button" aria-label="添加好友" onClick={() => {
                             addFromCardRef.current = false;
                             setIsAddFriendOpen(true);
                             setAddQuery("");
                             setAddResult(undefined);
                             setIsSendingAdd(false);
                             setGreetingText(identity?.name ? `我是${identity.name}` : "你好");
-                        }}
-                    >
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 8v8M8 12h8" /></svg>
-                    </button>
+                        }}>
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 8v8M8 12h8" /></svg>
+                        </button>
+                    </div>
                 }
             >
             <div className="px-5">
@@ -304,6 +310,9 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                                 const sess = createOrGetSession(char.id);
                                                 sess.activeUserIdentityId = c.userIdentityId || identity?.id;
                                                 sess.activeCharacterAccountId = c.characterAccountId;
+                                                // 从联系人重新拉回聊天主页时，清除用户主动移出的状态。
+                                                sess.isRemovedFromHome = false;
+                                                sess.isHiddenFromList = false;
                                                 saveChatSessions(loadChatSessions().map(item => item.id === sess.id ? sess : item));
                                                 onSelectSession(sess);
                                             }}
@@ -551,6 +560,26 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                     {isSendingAdd && addResult && (
                         <div className="page-menu">
                             <p className="menu-group-desc mx-0">发送添加朋友申请</p>
+                            {addResult.greetings && addResult.greetings.length > 0 && (
+                                <div className="menu-group">
+                                    <label className="menu-item !items-start flex-col gap-2">
+                                        <span className="menu-label">初始开场白</span>
+                                        <span className="menu-desc">选择一条酒馆开场作为当前主线的第一条角色前文；选择空白则不注入开场剧情。</span>
+                                        <select
+                                            value={selectedGreetingIndex}
+                                            onChange={event => setSelectedGreetingIndex(Number(event.target.value))}
+                                            className="ui-select w-full"
+                                        >
+                                            <option value={-1}>空白开场</option>
+                                            {addResult.greetings.map((greeting, index) => (
+                                                <option key={index} value={index}>
+                                                    {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                </div>
+                            )}
                             <div className="menu-group">
                                 <div className="menu-item !items-start">
                                     <textarea
@@ -569,6 +598,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                 <button
                                     onClick={() => {
                                         addChatContact(addResult.id, identity?.id);
+                                        if (identity?.id) addCharacterContact(addResult.id, identity.id);
                                         clearRequestsForCharacter(addResult.id, identity?.id, undefined);
                                         dispatchFriendRequestUpdated();
                                         const newSession = createOrGetSession(addResult.id);
@@ -585,6 +615,12 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                         } else {
                                             pushChatMessage({ sessionId: newSession.id, role: "system", content: `${userName}已添加了${addResult.name || "用户"}，现在可以开始聊天了。`, status: "sent" });
                                         }
+                                        if (!isReAdd && selectedGreetingIndex >= 0) {
+                                            const opening = addResult.greetings?.[selectedGreetingIndex];
+                                            if (opening?.trim()) {
+                                                pushChatMessage({ sessionId: newSession.id, role: "assistant", content: opening, status: "sent" });
+                                            }
+                                        }
                                         if (greetingText.trim()) {
                                             pushChatMessage({ sessionId: newSession.id, role: "user", content: greetingText.trim(), status: "sent" });
                                         }
@@ -600,6 +636,22 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                         </div>
                     )}
                 </PageShell>
+                {isGroupCreateOpen && (
+                    <GroupCreateModal
+                        onClose={() => setIsGroupCreateOpen(false)}
+                        onCreate={(groupName, participantIds, isSpectator, userIdentityIds, participantLineSessionIds, groupMembers, groupOwnerIdentity) => {
+                            const group = createGroupSession(groupName, participantIds, {
+                                isSpectator,
+                                userIdentityIds,
+                                participantLineSessionIds,
+                                groupMembers,
+                                groupOwnerIdentity,
+                            });
+                            setIsGroupCreateOpen(false);
+                            onSelectSession(group);
+                        }}
+                    />
+                )}
                 </div>
                 </div>
             )}

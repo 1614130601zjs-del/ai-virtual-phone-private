@@ -2140,6 +2140,8 @@ export type ChatCompletionCallbacks = {
     onTextPart?: (text: string, senderInfo?: {
         characterId: string;
         characterName: string;
+        characterAccountId?: string;
+        memberIdentityId?: string;
         responseRoundId?: string;
         editableResponseText?: string;
     }, options?: {
@@ -2166,6 +2168,9 @@ export type ChatCompletionCallbacks = {
         reasoning?: string;
         openRouterReasoningDetails?: unknown[];
         toolCalls: LlmToolCall[];
+        nameToId?: Map<string, string>;
+        nameToAccountId?: Map<string, string>;
+        nameToMemberIdentityId?: Map<string, string>;
     }) => void | Promise<void>;
     onNativeToolResult?: (entry: {
         toolCallId: string;

@@ -6,6 +6,8 @@ export type CharacterAccount = {
   personality?: string;
   /** 小号资料，仅作为该账号对外展示的身份信息。 */
   profile?: string;
+  /** 是否主动展开到聊天主页；身份仍然是小号。 */
+  isExpandedOnHome?: boolean;
   createdAt: string;
 };
 
@@ -18,6 +20,8 @@ export type Character = {
   briefPersonaUpdatedAt?: string; // 简介生成时间；早于 updatedAt 时编辑器提示「设定已更新，建议重新生成」
   wechatID?: string;     // 手机号格式的微信号
   personality?: string;    // 角色性格
+  /** 酒馆角色卡导入的全部开场白；第 0 条对应 first_mes，其余为 alternate_greetings。 */
+  greetings?: string[];
   /** 角色关联的小号身份；主号仍使用 Character 本身。 */
   alternateAccounts?: CharacterAccount[];
   timeZone?: string;       // IANA 时区，例如 America/New_York；空值表示跟随系统时间

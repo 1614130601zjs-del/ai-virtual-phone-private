@@ -1748,6 +1748,10 @@ export function testRegexRule(
 
 export interface GroupMemberData {
     character: Character;
+    /** 群成员对应的角色小号；主号为空。 */
+    characterAccountId?: string;
+    /** 稳定的群成员身份 ID，区分同一角色的主号/小号。 */
+    memberIdentityId?: string;
     worldBooks: WorldBookConfig[];
     scheduleSummary?: string;
     currentSchedule?: string;
@@ -2126,11 +2130,11 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
         const memberContent = postProcessTrim([stateSection, ...sections].filter(Boolean).join("\n\n")).trim();
         if (memberContent) {
             blocks.push({
-                text: `<member name="${char.name}">\n${memberContent}\n</member>`,
+                text: `<member name="${char.name}"${m.memberIdentityId ? ` identity="${m.memberIdentityId}"` : ""}>\n${memberContent}\n</member>`,
                 role: "system",
                 depth: beforeHistoryDepth,
                 order: orderIdx++,
-                marker: `member:${char.name}`,
+                marker: `member:${m.memberIdentityId || char.name}`,
             });
         }
     }

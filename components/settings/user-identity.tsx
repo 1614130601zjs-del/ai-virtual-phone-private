@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useContext } from "react";
 import { Plus, User, Trash2, FileEdit, AlertCircle, Camera, Link, X, Check, Copy, Folder, FolderPlus, FolderInput, Pencil, ChevronRight, Pin } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
 import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
+import { getGroupMemberIdentities, getGroupOwnerIdentity, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
+import { removeCharacterContactsForUserIdentity } from "@/lib/character-contact-storage";
 import { buildPinnedEntries, buildRootEntries, groupItemsByFolder } from "@/lib/item-folders";
 import { createUserIdentityFolder, loadUserIdentityFolders, saveUserIdentityFolders, type UserIdentityFolder } from "@/lib/user-identity-folders";
 import { Input } from "@/components/ui/form";
@@ -19,6 +21,8 @@ export type UserIdentityAccount = {
     age: string;
     occupation: string;
     customSettings: string;
+    /** 是否主动展开到聊天主页；身份仍然是小号。 */
+    isExpandedOnHome?: boolean;
     createdAt: string;
 };
 
@@ -201,7 +205,75 @@ export function UserIdentitySettings() {
     };
 
     const removeIdentity = (id: string) => {
+        // Reciprocal Character-side contacts must not retain a dangling deleted User identity.
+        removeCharacterContactsForUserIdentity(id);
         const next = identities.filter(i => i.id !== id);
+        const memberKey = `user:${id}`;
+        const sessions = loadChatSessions();
+        const updatedSessions = sessions.map(session => {
+            if (!session.isGroup) return session;
+            const members = getGroupMemberIdentities(session);
+            const removedMember = members.find(member => member.type === "user" && member.userIdentityId === id);
+            if (!removedMember && !(session.userIdentityIds || []).includes(id)) return session;
+
+            const wasPrimary = session.userIdentityIds?.[0] === id;
+            const remainingUserIds = (session.userIdentityIds || []).filter(identityId => identityId !== id);
+            const remainingMembers = members.filter(member => member.id !== memberKey);
+            const inferredOwner = getGroupOwnerIdentity(session);
+            const explicitOwnerId = session.groupOwnerIdentity?.id
+                || (session.groupOwnerId === "self"
+                    ? members.find(member => member.type === "user" && member.userIdentityId === session.userIdentityIds?.[0])?.id
+                    : members.find(member => member.id === session.groupOwnerId)?.id
+                        || (members.find(member => member.type === "character" && member.characterId === session.groupOwnerId)?.id))
+                || inferredOwner?.id;
+            // 新版 groupOwnerIdentity 是权威值；只有旧群没有它时才回退解析 groupOwnerId / 默认群主。
+            const ownerRemoved = explicitOwnerId === memberKey;
+            const nextOwner = ownerRemoved
+                ? remainingMembers.find(member => member.type === "user") || remainingMembers.find(member => member.type === "character")
+                : undefined;
+            const groupMutes = { ...(session.groupMutes || {}) };
+            delete groupMutes[memberKey];
+            if (wasPrimary) delete groupMutes.self;
+            const nextOwnerLegacyKey = nextOwner?.type === "user"
+                ? (nextOwner.userIdentityId === remainingUserIds[0] ? "self" : undefined)
+                : nextOwner?.type === "character" && !nextOwner.characterAccountId ? nextOwner.characterId : undefined;
+            if (ownerRemoved && nextOwner) {
+                delete groupMutes[nextOwner.id];
+                if (nextOwnerLegacyKey) delete groupMutes[nextOwnerLegacyKey];
+            }
+            const groupAdminIds = (session.groupAdminIds || []).filter(key =>
+                key !== memberKey
+                && !(wasPrimary && key === "self")
+                && !(ownerRemoved && nextOwner && (key === nextOwner.id || key === nextOwnerLegacyKey))
+            );
+            const userIdentityNicknames = { ...(session.userIdentityNicknames || {}) };
+            delete userIdentityNicknames[id];
+            const avatarOverrides = { ...(session.avatarOverrides || {}) };
+            delete avatarOverrides[`self:${id}`];
+            if (wasPrimary) delete avatarOverrides.self;
+            const hasAvatarOverrides = Object.keys(avatarOverrides).length > 0;
+
+            return {
+                ...session,
+                userIdentityIds: remainingUserIds,
+                activeUserIdentityId: session.activeUserIdentityId === id
+                    ? remainingUserIds[0]
+                    : session.activeUserIdentityId,
+                groupMembers: remainingMembers,
+                groupAdminIds,
+                groupMutes,
+                userIdentityNicknames,
+                avatarOverrides: hasAvatarOverrides ? avatarOverrides : undefined,
+                ...(wasPrimary ? { userNickname: undefined } : {}),
+                ...(ownerRemoved ? {
+                    groupOwnerIdentity: nextOwner,
+                    groupOwnerId: nextOwner?.id,
+                } : {}),
+            };
+        });
+        if (updatedSessions.some((session, index) => session !== sessions[index])) {
+            saveChatSessions(updatedSessions);
+        }
         setIdentities(next);
         if (editingId === id) {
             setEditingId(null);
