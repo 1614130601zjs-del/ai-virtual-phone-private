@@ -358,27 +358,30 @@ function classifySillyTavernPromptGroup(name: string, content: string, existingG
     if (existingGroup?.trim()) return existingGroup.trim();
     const title = name.toLowerCase();
     const body = content.slice(0, 1200).toLowerCase();
-    const rules: Array<{ label: string; patterns: RegExp[] }> = [
-        { label: "核心规则", patterns: [/核心规则|总则|基础规则|优先级|系统指令|必须遵守|禁止事项|system prompt|instructions?/i] },
-        { label: "叙事逻辑", patterns: [/剧情|情节|叙事逻辑|连续性|因果|时间线|反套路|故事推进|人物连续|plot|continuity|causality/i] },
-        { label: "人物塑造", patterns: [/人物|角色|性格|心理|情绪|关系|人设|对话|character|persona|personality/i] },
-        { label: "文风与修辞", patterns: [/文风|风格|修辞|语言|措辞|句式|写作指导|创作指导|文学性|叙述口吻|style|prose|writing voice|tone/i] },
-        { label: "描写增强", patterns: [/描写|感官|环境|动作|细节|氛围|场景|画面|五感|sensory|description/i] },
-        { label: "视角与结构", patterns: [/视角|人称|叙事者|叙事结构|章节|段落|镜头|pov|perspective|structure/i] },
-        { label: "世界与设定", patterns: [/世界观|世界设定|社会肌理|社会环境|文化|历史|地理|背景设定|world.?building|setting/i] },
-        { label: "格式与输出", patterns: [/格式|输出|排版|字数|长度|标签|标记|markdown|format|output|template/i] },
+    const titleRules: Array<{ label: string; pattern: RegExp }> = [
+        { label: "核心规则", pattern: /核心规则|总则|基础规则|优先级|系统指令|必须遵守|禁止事项|system prompt|instructions?/i },
+        { label: "叙事逻辑", pattern: /剧情|情节|叙事逻辑|连续性|因果|时间线|反套路|故事推进|人物连续|plot|continuity|causality/i },
+        { label: "人物塑造", pattern: /人物|角色|性格|心理|情绪|关系|人设|对话|character|persona|personality/i },
+        { label: "文风与修辞", pattern: /文风|风格|修辞|语言|措辞|句式|写作指导|创作指导|文学性|叙述口吻|style|prose|writing voice|tone/i },
+        { label: "描写增强", pattern: /描写|感官|环境|动作|细节|氛围|场景|画面|五感|sensory|description/i },
+        { label: "视角与结构", pattern: /视角|人称|叙事者|叙事结构|章节|段落|镜头|pov|perspective|structure/i },
+        { label: "世界与设定", pattern: /世界观|世界设定|社会|文化|历史|地理|背景设定|world.?building|setting/i },
+        { label: "格式与输出", pattern: /格式|输出|排版|字数|长度|标签|标记|markdown|format|output|template/i },
     ];
-    let bestLabel = "其他";
-    let bestScore = 0;
-    for (const rule of rules) {
-        let score = 0;
-        for (const pattern of rule.patterns) {
-            if (pattern.test(title)) score += 5;
-            if (pattern.test(body)) score += 1;
-        }
-        if (score > bestScore) { bestScore = score; bestLabel = rule.label; }
-    }
-    return bestLabel;
+    const titleMatch = titleRules.find(rule => rule.pattern.test(title));
+    if (titleMatch) return titleMatch.label;
+    // 正文只使用高辨识度短语兜底，避免「角色」「描写」等常见词把大量条目误归到同一组。
+    const bodyRules: Array<{ label: string; pattern: RegExp }> = [
+        { label: "核心规则", pattern: /核心规则|总则|必须遵守|禁止事项|系统指令|最高优先级|system prompt/i },
+        { label: "叙事逻辑", pattern: /因果链|时间线|剧情推进|情节演进|叙事构建|故事推进|连续性守恒|plot progression/i },
+        { label: "人物塑造", pattern: /人物塑造|角色塑造|性格连续性|心理呈现|人物关系|人物主体|character development/i },
+        { label: "文风与修辞", pattern: /文风|语言风格|写作风格|修辞|句式|文学性|writing style|prose style/i },
+        { label: "描写增强", pattern: /感官描写|五感|环境描写|动作描写|场景描写|细节描写|sensory detail/i },
+        { label: "视角与结构", pattern: /第一人称|第二人称|第三人称|叙事视角|叙事者|叙事结构|point of view/i },
+        { label: "世界与设定", pattern: /世界观|世界设定|社会肌理|历史设定|worldbuilding/i },
+        { label: "格式与输出", pattern: /输出格式|排版规则|字数限制|字数设置|markdown template|output format/i },
+    ];
+    return bodyRules.find(rule => rule.pattern.test(body))?.label ?? "其他";
 }
 /** SillyTavern preset export converter (flat prompt list + character-scoped prompt_order). */
 export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒馆预设"): PresetConfig | null {
