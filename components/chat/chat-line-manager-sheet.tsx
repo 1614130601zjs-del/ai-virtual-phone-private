@@ -1,0 +1,146 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { Download, FileUp, Plus, Pencil, Check, X, GitBranch } from "lucide-react";
+import {
+    type ChatSession,
+    createChatLineSession,
+    exportChatLine,
+    getChatLineSessions,
+    importChatLine,
+    renameChatLineSession,
+} from "@/lib/chat-storage";
+import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
+
+type Props = {
+    session: ChatSession;
+    onClose: () => void;
+};
+
+export function ChatLineManagerSheet({ session, onClose }: Props) {
+    const [revision, setRevision] = useState(0);
+    const [newName, setNewName] = useState("");
+    const [renamingId, setRenamingId] = useState<string | null>(null);
+    const [renameValue, setRenameValue] = useState("");
+    const [importMode, setImportMode] = useState<"append" | "replace">("append");
+    const fileRef = useRef<HTMLInputElement>(null);
+    const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
+
+    const refresh = () => setRevision(value => value + 1);
+    const switchTo = (sessionId: string) => {
+        window.dispatchEvent(new CustomEvent(CHAT_OPEN_SESSION_EVENT, { detail: { sessionId } }));
+        onClose();
+    };
+
+    const createLine = () => {
+        try {
+            const created = createChatLineSession(session.contactId, newName);
+            setNewName("");
+            refresh();
+            switchTo(created.id);
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "创建支线失败");
+        }
+    };
+
+    const saveRename = () => {
+        if (!renamingId) return;
+        try {
+            renameChatLineSession(renamingId, renameValue);
+            setRenamingId(null);
+            setRenameValue("");
+            refresh();
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "修改名称失败");
+        }
+    };
+
+    const exportLine = (item: ChatSession) => {
+        try {
+            const payload = exportChatLine(item.id);
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = `float-聊天记录-${(item.lineName || "主线").replace(/[\\/:*?"<>|]/g, "_")}.json`;
+            anchor.click();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "导出失败");
+        }
+    };
+
+    const importFile = async (file?: File) => {
+        if (!file) return;
+        try {
+            const payload: unknown = JSON.parse(await file.text());
+            const count = importChatLine(session.id, payload, importMode);
+            window.alert(`已导入 ${count} 条消息到「${session.lineName || "主线"}」。`);
+            refresh();
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "导入失败，原聊天记录未被修改");
+        } finally {
+            if (fileRef.current) fileRef.current.value = "";
+        }
+    };
+
+    return (
+        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="聊天支线与存档" onClick={onClose}>
+            <div className="modal-sheet w-full max-h-[82vh] flex flex-col gap-4 p-4" onClick={event => event.stopPropagation()}>
+                <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                        <GitBranch size={19} />
+                        <div className="font-semibold text-[var(--c-text)]">聊天支线与存档</div>
+                    </div>
+                    <button type="button" className="ui-bare-btn" onClick={onClose} aria-label="关闭"><X size={19} /></button>
+                </div>
+
+                <div className="flex flex-col gap-2 overflow-y-auto min-h-0">
+                    {lines.map(item => (
+                        <div key={item.id} className="rounded-xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex items-center gap-2">
+                            <button type="button" className="min-w-0 flex-1 text-left" onClick={() => switchTo(item.id)}>
+                                <div className="flex items-center gap-2">
+                                    <span className="font-medium text-[var(--c-text)] truncate">{item.lineName || "主线"}</span>
+                                    {item.id === session.id && <span className="text-[11px] text-[var(--c-accent)]">当前</span>}
+                                    {item.isDefaultLine && <span className="text-[11px] text-[var(--c-icon)]">原始主线</span>}
+                                </div>
+                                <div className="text-xs text-[var(--c-icon)] mt-1 truncate">{item.lastMessagePreview || "还没有聊天记录"}</div>
+                            </button>
+                            {renamingId === item.id ? (
+                                <div className="flex items-center gap-1">
+                                    <input value={renameValue} onChange={event => setRenameValue(event.target.value)} className="w-24 rounded-lg bg-[var(--c-input)] px-2 py-1 text-sm" aria-label="支线名称" />
+                                    <button type="button" className="ui-bare-btn" onClick={saveRename} aria-label="保存名称"><Check size={17} /></button>
+                                    <button type="button" className="ui-bare-btn" onClick={() => setRenamingId(null)} aria-label="取消修改"><X size={17} /></button>
+                                </div>
+                            ) : (
+                                <button type="button" className="ui-bare-btn" onClick={() => { setRenamingId(item.id); setRenameValue(item.lineName || "主线"); }} aria-label="重命名"><Pencil size={17} /></button>
+                            )}
+                            <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这条支线"><Download size={17} /></button>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
+                    <div className="text-sm font-medium text-[var(--c-text)]">新建剧情支线</div>
+                    <div className="flex gap-2">
+                        <input value={newName} onChange={event => setNewName(event.target.value)} placeholder="例如：骨科、前任" className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm" />
+                        <button type="button" className="ui-btn ui-btn-primary" onClick={createLine} disabled={!newName.trim()}><Plus size={16} />创建</button>
+                    </div>
+                </div>
+
+                <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
+                    <div className="text-sm font-medium text-[var(--c-text)]">导入聊天记录到当前支线</div>
+                    <div className="flex items-center gap-2">
+                        <select value={importMode} onChange={event => setImportMode(event.target.value as "append" | "replace")} className="min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
+                            <option value="append">追加到现有记录</option>
+                            <option value="replace">替换当前支线记录</option>
+                        </select>
+                        <button type="button" className="ui-btn ui-btn-outline" onClick={() => fileRef.current?.click()}><FileUp size={16} />选择文件</button>
+                        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={event => void importFile(event.target.files?.[0])} />
+                    </div>
+                    <p className="text-xs text-[var(--c-icon)]">导出文件只包含对应支线。导入会重新分配消息编号，不会写入同角色的其他支线。</p>
+                </div>
+            </div>
+        </div>
+    );
+}
