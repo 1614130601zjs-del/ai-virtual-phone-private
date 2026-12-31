@@ -28,7 +28,12 @@ export function GroupCreateModal({ onClose, onCreate }: GroupCreateModalProps) {
     const [groupName, setGroupName] = useState("");
     const [isSpectator, setIsSpectator] = useState(false);
 
-    const contacts = loadChatContacts();
+    // 建群人只能邀请当前 User 身份自己的联系人；旧联系人没有 userIdentityId 时归属首个主身份。
+    const currentIdentity = resolveUserIdentity(undefined, "group_chat");
+    const primaryIdentityId = loadUserIdentities()[0]?.id;
+    const contacts = loadChatContacts().filter(contact => contact.userIdentityId
+        ? contact.userIdentityId === currentIdentity?.id
+        : currentIdentity?.id === primaryIdentityId);
     const chars = loadCharacters();
     const identities = loadUserIdentities();
     const choices: GroupMemberChoice[] = contacts.flatMap(contact => {
