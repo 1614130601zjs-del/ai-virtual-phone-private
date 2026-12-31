@@ -34,7 +34,7 @@ export function UserAccountSheet({ identity, activeAccountId, onSelect, onSave, 
     <span style={{display:"grid",gap:4,minWidth:0}}><strong style={{fontSize:14,color:"var(--c-text-title, #293241)"}}>{name||"未命名用户"} <small style={{fontSize:10,fontWeight:500,opacity:.65}}>{main?"主号":"小号"}</small></strong><small style={{fontSize:11,color:"var(--c-text-secondary, #8a929d)"}}>{main?"当前用户主身份":"独立资料，共享主号关系"}</small></span>
    </button>
    {active?<span style={{fontSize:10,padding:"5px 8px",borderRadius:99,background:"var(--c-accent-soft, rgba(100,116,139,.13))"}}>当前使用</span>:<small>切换</small>}
-   <button type="button" style={btn} onClick={()=>start(account,!account)}>编辑</button>
+   {(!main || onSavePrimary) && <button type="button" style={btn} onClick={()=>start(account,!account)}>编辑</button>}
    {account&&<button type="button" style={{...btn,color:"var(--c-danger, #b45353)"}} onClick={()=>remove(account.id)}>删除</button>}
   </div>;
  };
