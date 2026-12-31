@@ -70,7 +70,7 @@ import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 
 type Level = "global" | "character" | "app";
-type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "voiceConfigId" | "presetId" | "userIdentityId";
+type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "voiceConfigId" | "presetId" | "userIdentityId";
 type MultiBindingField = "worldBookIds" | "regexIds";
 type BindingField = SingleBindingField | MultiBindingField;
 type AuxBindingField = "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId" | "mixologyApiConfigId";
@@ -80,6 +80,9 @@ const BINDING_FIELD_VISUALS: Record<BindingField, { icon: LucideIcon; color: str
     onlineApiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
     offlineApiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
     mcpApiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
+    onlineModelId: { icon: Code2, color: BINDING_ACCENTS.api },
+    offlineModelId: { icon: Code2, color: BINDING_ACCENTS.api },
+    mcpModelId: { icon: Code2, color: BINDING_ACCENTS.api },
     voiceConfigId: { icon: Mic, color: BINDING_ACCENTS.voice },
     presetId: { icon: Layers, color: BINDING_ACCENTS.preset },
     worldBookIds: { icon: BookOpen, color: BINDING_ACCENTS.worldBook },
@@ -373,6 +376,9 @@ export function BindingManager() {
         if (slot.onlineApiConfigId) target.onlineApiConfigId = slot.onlineApiConfigId;
         if (slot.offlineApiConfigId) target.offlineApiConfigId = slot.offlineApiConfigId;
         if (slot.mcpApiConfigId) target.mcpApiConfigId = slot.mcpApiConfigId;
+        if (slot.onlineModelId) target.onlineModelId = slot.onlineModelId;
+        if (slot.offlineModelId) target.offlineModelId = slot.offlineModelId;
+        if (slot.mcpModelId) target.mcpModelId = slot.mcpModelId;
         if (slot.voiceConfigId) target.voiceConfigId = slot.voiceConfigId;
         if (slot.presetId) target.presetId = slot.presetId;
         if (slot.userIdentityId) {
@@ -422,6 +428,9 @@ export function BindingManager() {
         if (slot.onlineApiConfigId) count++;
         if (slot.offlineApiConfigId) count++;
         if (slot.mcpApiConfigId) count++;
+        if (slot.onlineModelId) count++;
+        if (slot.offlineModelId) count++;
+        if (slot.mcpModelId) count++;
         if (slot.voiceConfigId) count++;
         if (slot.presetId) count++;
         if (slot.userIdentityId) count++;
@@ -438,6 +447,9 @@ export function BindingManager() {
             binding.defaults.onlineApiConfigId ||
             binding.defaults.offlineApiConfigId ||
             binding.defaults.mcpApiConfigId ||
+            binding.defaults.onlineModelId ||
+            binding.defaults.offlineModelId ||
+            binding.defaults.mcpModelId ||
             binding.defaults.voiceConfigId ||
             binding.defaults.presetId ||
             binding.defaults.userIdentityId ||
@@ -489,6 +501,9 @@ export function BindingManager() {
             case "onlineApiConfigId": return "线上 API";
             case "offlineApiConfigId": return "线下 API";
             case "mcpApiConfigId": return "MCP API";
+            case "onlineModelId": return "线上模型";
+            case "offlineModelId": return "线下模型";
+            case "mcpModelId": return "MCP 模型";
             case "voiceConfigId": return "语音 API";
             case "presetId": return "预设";
             case "userIdentityId": return "用户身份";
@@ -503,6 +518,9 @@ export function BindingManager() {
             case "onlineApiConfigId": return "线上聊天专用接口";
             case "offlineApiConfigId": return "线下聊天专用接口";
             case "mcpApiConfigId": return "MCP 工具调用专用模型接口";
+            case "onlineModelId": return "从线上 API 的可调用模型中选择";
+            case "offlineModelId": return "从线下 API 的可调用模型中选择";
+            case "mcpModelId": return "从 MCP API 的可调用模型中选择";
             case "voiceConfigId": return "全局语音合成接口";
             case "presetId": return "全局提示词预设";
             case "userIdentityId": return "全局用户身份";
@@ -534,7 +552,19 @@ export function BindingManager() {
     };
 
     /** hint：名字后面浅灰色括号里的那部分（同名人设靠它分） */
-    const getBindingFieldOptions = (field: BindingField): { id: string; name: string; hint?: string | null }[] => {
+    const getBindingFieldOptions = (field: BindingField, slot: BindingSlot = getCurrentSlot()): { id: string; name: string; hint?: string | null }[] => {
+        if (field === "onlineModelId" || field === "offlineModelId" || field === "mcpModelId") {
+            const inherited = level === "global" ? {} : getInheritedSlot();
+            const merged = { ...inherited, ...slot };
+            const apiId = field === "onlineModelId"
+                ? (merged.onlineApiConfigId || merged.apiConfigId)
+                : field === "offlineModelId"
+                    ? (merged.offlineApiConfigId || merged.apiConfigId)
+                    : merged.mcpApiConfigId;
+            const api = apiConfigs.find(item => item.id === apiId);
+            const models = api?.selectedModels?.length ? api.selectedModels : (api?.defaultModel ? [api.defaultModel] : []);
+            return models.map(model => ({ id: model, name: model }));
+        }
         switch (field) {
             case "apiConfigId":
             case "onlineApiConfigId":
@@ -563,7 +593,7 @@ export function BindingManager() {
     );
 
     const getSlotFieldValueDisplay = (slot: BindingSlot, field: BindingField): { text: string; isEmpty: boolean } => {
-        const options = getBindingFieldOptions(field);
+        const options = getBindingFieldOptions(field, slot);
         if (field === "userIdentityId") {
             const ids = slotIdentityIds(slot).filter(id => options.some(item => item.id === id));
             if (ids.length > 1) {
@@ -668,8 +698,8 @@ export function BindingManager() {
     ) => {
         const primaryFields: BindingField[] = ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "voiceConfigId"];
         const compactFields: BindingField[] = options?.includeRegex === false
-            ? ["presetId", "worldBookIds"]
-            : ["presetId", "worldBookIds", "regexIds"];
+            ? ["onlineModelId", "offlineModelId", "mcpModelId", "presetId", "worldBookIds"]
+            : ["onlineModelId", "offlineModelId", "mcpModelId", "presetId", "worldBookIds", "regexIds"];
         const renderBindingCard = (field: BindingField, variant: "large" | "small" | "wide") => {
             const display = getSlotFieldDisplay(slot, field, emptyText);
             const valueClassName = [
