@@ -84,7 +84,7 @@ async function fetchModelNames(config: ApiConfig): Promise<string[]> {
 }
 
 async function runConnectionTest(config: ApiConfig): Promise<TestResult> {
-    const testModel = config.selectedModels?.[0] || config.defaultModel;
+    const testModel = config.selectedModels?.[0];
     if (!testModel) return { success: false, message: "请先启用至少一个可调用模型" };
     const testConfig = { ...config, defaultModel: testModel };
     try {
@@ -154,7 +154,7 @@ export function ApiConfigEditorSheet({
             const names = await fetchModelNames(target);
             fetchedModelsCache.set(target.id, names);
             setFetchedModels(names);
-            const currentSelected = target.selectedModels ?? (target.defaultModel ? [target.defaultModel] : []);
+            const currentSelected = target.selectedModels ?? [];
             const validSelected = currentSelected.filter(name => names.includes(name));
             // 模型库只维护可调用模型清单，不从拉取结果中自动指定默认模型。
             onUpdate({ selectedModels: validSelected });
@@ -170,7 +170,7 @@ export function ApiConfigEditorSheet({
     };
 
     const testConnection = async (target: ApiConfig) => {
-        if (!(target.selectedModels?.length) && !target.defaultModel) {
+        if (!(target.selectedModels?.length)) {
             showResult({ success: false, message: "请先启用至少一个可调用模型" });
             return;
         }
