@@ -195,7 +195,7 @@ export function parseGroupChatResponse(
         return [{ characterId: charId, characterName: firstName, responseText: text.trim(), ...(nameToAccountId.get(firstName) ? { characterAccountId: nameToAccountId.get(firstName)! } : {}) }];
     }
 
-    const rawResults: { characterId: string; characterName: string; responseText: string }[] = [];
+    const rawResults: { characterId: string; characterName: string; responseText: string; characterAccountId?: string }[] = [];
     for (const seg of segments) {
         const content = seg.lines.join("\n").trim();
         if (!content) continue;
