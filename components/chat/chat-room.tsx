@@ -1532,6 +1532,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [reactionSheetFor, setReactionSheetFor] = useState<string | null>(null);
     /** AI 回复里的 [回应:表情:原文] → 一条「XX回应了你的消息：💗」。表情不在 TA 的回应表情里、或者找不到 {{user}} 的消息就丢掉 */
     const buildReactionPart = (part: ParsedMessagePart, reactorName: string): ParsedMessagePart | null => {
+        if (session.charReactionEnabled === false) return null;
         const emoji = matchAllowedReaction(part.mediaData?.reactionEmoji || "", getCharReactions(session));
         if (!emoji) return null;
         const preview = part.mediaData?.reactionPreview || "";
