@@ -232,14 +232,14 @@ export function resolveGroupMemberKeyByName(
     const trimmed = name.trim();
     if (!trimmed) return null;
     const members = getGroupMemberIdentities(session);
-    const userIdentities = getGroupUserIdentities(session);
-    const matchedUsers = userIdentities.filter(identity => identity.name === trimmed);
-    if (matchedUsers.length === 1) return `user:${matchedUsers[0].id}`;
-    if (matchedUsers.length > 1) return null;
     if (trimmed === userName || trimmed === "你") {
         const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
         return activeId ? `user:${activeId}` : GROUP_SELF_KEY;
     }
+    const userIdentities = getGroupUserIdentities(session);
+    const matchedUsers = userIdentities.filter(identity => identity.name === trimmed);
+    if (matchedUsers.length === 1) return `user:${matchedUsers[0].id}`;
+    if (matchedUsers.length > 1) return null;
 
     const chars = loadCharacters();
     const characterMembers = members.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
