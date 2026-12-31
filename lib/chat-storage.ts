@@ -55,8 +55,10 @@ export type ChatSession = {
     contactId: string;
     /** 同一角色下独立剧情支线的显示名称；旧会话默认为主线。 */
     lineName?: string;
-    /** 主线标记；普通旧会话在迁移时视为主线。 */
+    /** 当前默认剧情分类；仅影响默认收纳位置，不构成数据父子关系。 */
     isDefaultLine?: boolean;
+    /** 主页展示覆盖：default=按主线默认规则，shown=主动展开，hidden=主动收纳。 */
+    homeDisplay?: "default" | "shown" | "hidden";
     /** 支线专属世界书；未设置时继承角色绑定。 */
     lineWorldBookId?: string;
     lastMessageId?: string;
@@ -1260,6 +1262,38 @@ export function getChatLineSessions(contactId: string): ChatSession[] {
         .filter(item => !item.isGroup && item.contactId === contactId)
         .sort((a, b) => Number(b.isDefaultLine === true) - Number(a.isDefaultLine === true)
             || a.updatedAt.localeCompare(b.updatedAt));
+}
+
+/** 主页展示状态与主线分类分离；旧数据按原主线/支线规则自然兼容。 */
+export function isChatSessionShownOnHome(session: ChatSession): boolean {
+    if (session.homeDisplay === "shown") return true;
+    if (session.homeDisplay === "hidden") return false;
+    return session.isDefaultLine !== false;
+}
+
+/** 手动展开或收纳，不删除会话与聊天记录。 */
+export function setChatSessionHomeDisplay(sessionId: string, display: "shown" | "hidden" | "default"): ChatSession {
+    const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId && !item.isGroup);
+    if (!target) throw new Error("找不到要调整展示状态的存档");
+    const updated = { ...target, homeDisplay: display, updatedAt: new Date().toISOString() };
+    saveChatSessions(sessions.map(item => item.id === sessionId ? updated : item));
+    return updated;
+}
+
+/** 将任意存档设为当前主线；旧主线自动收纳，其他主动展开的存档保持展示。 */
+export function setDefaultChatLineSession(sessionId: string): ChatSession {
+    const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId && !item.isGroup);
+    if (!target) throw new Error("找不到要设为主线的存档");
+    const updated = sessions.map(item => {
+        if (item.isGroup || item.contactId !== target.contactId) return item;
+        if (item.id === sessionId) return { ...item, isDefaultLine: true, homeDisplay: "default" as const, lineName: item.lineName || "主线" };
+        if (item.isDefaultLine) return { ...item, isDefaultLine: false, homeDisplay: "hidden" as const };
+        return item;
+    });
+    saveChatSessions(updated);
+    return updated.find(item => item.id === sessionId)!;
 }
 
 function createSessionId(): string {
