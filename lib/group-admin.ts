@@ -233,8 +233,9 @@ export function resolveGroupMemberKeyByName(
     if (!trimmed) return null;
     const members = getGroupMemberIdentities(session);
     const userIdentities = getGroupUserIdentities(session);
-    const matchedUser = userIdentities.find(identity => identity.name === trimmed);
-    if (matchedUser) return `user:${matchedUser.id}`;
+    const matchedUsers = userIdentities.filter(identity => identity.name === trimmed);
+    if (matchedUsers.length === 1) return `user:${matchedUsers[0].id}`;
+    if (matchedUsers.length > 1) return null;
     if (trimmed === userName || trimmed === "你") {
         const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
         return activeId ? `user:${activeId}` : GROUP_SELF_KEY;
@@ -258,18 +259,19 @@ export function resolveGroupMemberKeyByName(
         seen.set(item.name, index);
         const identityLabel = item.member.characterAccountId ? `小号${index}` : item.isBranch ? `支线${index}` : "主号";
         const label = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
-        if (trimmed === label || trimmed === item.name) return item.member.id;
+        if (trimmed === label || (count === 1 && trimmed === item.name)) return item.member.id;
     }
 
     if (options?.includeOutsiders) {
-        const outsiderUser = loadUserIdentities().find(identity => identity.name === trimmed);
-        if (outsiderUser) return `user:${outsiderUser.id}`;
-        const outsider = chars.find(character => character.name === trimmed);
-        if (outsider) return `character:${outsider.id}:main`;
-        for (const character of chars) {
-            const account = character.alternateAccounts?.find(item => item.name === trimmed);
-            if (account) return `character:${character.id}:${account.id}`;
-        }
+        const outsiderUsers = loadUserIdentities().filter(identity => identity.name === trimmed);
+        if (outsiderUsers.length === 1) return `user:${outsiderUsers[0].id}`;
+        if (outsiderUsers.length > 1) return null;
+        const outsiderCharacters = chars.flatMap(character => [
+            ...(character.name === trimmed ? [`character:${character.id}:main`] : []),
+            ...(character.alternateAccounts || []).filter(account => account.name === trimmed).map(account => `character:${character.id}:${account.id}`),
+        ]);
+        if (outsiderCharacters.length === 1) return outsiderCharacters[0];
+        if (outsiderCharacters.length > 1) return null;
     }
     return null;
 }
