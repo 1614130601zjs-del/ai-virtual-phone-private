@@ -313,7 +313,9 @@ export function applyGroupAdminAction(
     muteMinutes?: number,
 ): Partial<ChatSession> {
     const updates: Partial<ChatSession> = {};
-    const exactMembers = session.groupMembers?.length ? [...session.groupMembers] : null;
+    // Migrate legacy groups to the canonical identity list on their first admin action.
+    const currentMembers = getGroupMemberIdentities(session);
+    const exactMembers = currentMembers.length ? [...currentMembers] : null;
     const targetMember = exactMembers?.find(member => member.id === targetKey);
     switch (action) {
         case "transfer_owner": {
