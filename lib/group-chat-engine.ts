@@ -464,8 +464,12 @@ async function buildGroupChatPromptMessages(
         const descriptor = memberDescriptors.find(item => item.id === member.memberIdentityId);
         const lineSessionId = descriptor?.lineSessionId || participantLineSessionIds[index];
         const lineSession = lineSessionId ? allSessions.find(item => item.id === lineSessionId && !item.isGroup) : undefined;
-        const memberIdentityId = lineSession && !lineSession.isDefaultLine ? lineSession.id : member.character.id;
-        nameToId.set(member.character.name, memberIdentityId);
+        // senderCharacterId 始终保存基础角色 ID；小号由 senderCharacterAccountId 单独标记。
+        // 只有剧情支线沿用旧的 line-session ID，避免把角色小号 ID 错当成角色 ID。
+        const senderCharacterId = member.characterAccountId
+            ? member.character.id
+            : (lineSession && !lineSession.isDefaultLine ? lineSession.id : member.character.id);
+        nameToId.set(member.character.name, senderCharacterId);
         if (member.characterAccountId) nameToAccountId.set(member.character.name, member.characterAccountId);
         memberNames.push(member.character.name);
     }
