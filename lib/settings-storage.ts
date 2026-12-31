@@ -1415,6 +1415,9 @@ export function resolveBinding(
         mcpApiConfigId: global.mcpApiConfigId,
         imageApiConfigId: global.imageApiConfigId,
         imagePresetId: global.imagePresetId,
+        onlineModelId: global.onlineModelId,
+        offlineModelId: global.offlineModelId,
+        mcpModelId: global.mcpModelId,
         voiceConfigId: global.voiceConfigId,
         memorySummaryApiConfigId: global.memorySummaryApiConfigId,
         embeddingApiConfigId: global.embeddingApiConfigId,
@@ -1437,6 +1440,9 @@ export function resolveBinding(
         if (slot.mcpApiConfigId) resolved.mcpApiConfigId = slot.mcpApiConfigId;
         if (slot.imageApiConfigId) resolved.imageApiConfigId = slot.imageApiConfigId;
         if (slot.imagePresetId) resolved.imagePresetId = slot.imagePresetId;
+        if (slot.onlineModelId) resolved.onlineModelId = slot.onlineModelId;
+        if (slot.offlineModelId) resolved.offlineModelId = slot.offlineModelId;
+        if (slot.mcpModelId) resolved.mcpModelId = slot.mcpModelId;
         if (slot.voiceConfigId) resolved.voiceConfigId = slot.voiceConfigId;
         if (slot.memorySummaryApiConfigId) resolved.memorySummaryApiConfigId = slot.memorySummaryApiConfigId;
         if (slot.embeddingApiConfigId) resolved.embeddingApiConfigId = slot.embeddingApiConfigId;
