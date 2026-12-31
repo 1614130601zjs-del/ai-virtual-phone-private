@@ -64,3 +64,4 @@
 - 2027-01-01 默认头像框移除：`DEFAULT_AVATAR_FRAME` 从内置 cute 渐变环改为 `preset: "none"`，因此未单独配置头像框的用户与角色头像默认保持原样；头像框工坊重置也回到无头像框。读取旧存储时，仅将完全未调整过的历史自动默认 cute 配置迁移为无框，保留图片/CSS/参数已自定义的头像框，以及角色单独配置、聊天参与者单独配置和头像框预设库。涉及 `lib/avatar-frame-storage.ts`。已提交，待构建、预览和已有自定义头像框回归验收。
 - 2027-01-01 修复预览构建失败：追溯到 `lib/settings-storage.ts` 的 `1b497239`，新增 `resolveAuxiliaryApiConfig` 时误将文件重复拼接，导致模块尾部出现 `}mport type {` 并重复整段源码。已保留首段现有 API/模型绑定实现及辅助解析函数，恢复原文件后半段（包括身份存储、聊天发送配置和旧绑定迁移），删除重复源码块。涉及 `lib/settings-storage.ts`。修复提交 `4882b400`，待 CI 构建与预览验收。
 - 2027-01-01 辅助用途模型名称显示修复：`binding-manager.tsx` 已将选项名称组装为 `[API 名称] 模型`，但 `styles/components.css` 对当前值和弹窗选项设置了单行省略，导致窄屏下模型名被截断。现允许辅助模型当前值换行显示，并允许选择列表完整换行展示；API 与模型成对保存逻辑不变。涉及 `styles/components.css`。修复提交 `c65a8f88`，待构建及窄屏/长名称验收。
+- 2027-01-01 补充清理 `settings-storage.ts`：首次恢复源码尾段后，CI 暴露尾段仍包含旧版 `resolveAuxiliaryApiConfig` 声明，与文件前部新版六用途解析器重名。已删除旧版重复声明，保留新版六用途 API/模型解析，并保留旧版迁移、身份存储与聊天发送配置代码。涉及 `lib/settings-storage.ts`。修复提交 `cefb0a48`，待最新预览构建验证。
