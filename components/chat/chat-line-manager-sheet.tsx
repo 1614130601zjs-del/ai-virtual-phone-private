@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AvatarCropDialog } from "./avatar-crop-dialog";
 import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw, Trash2 } from "lucide-react";
 import {
     type ChatSession,
@@ -31,6 +32,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
     const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);
     const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
+    const [avatarCrop, setAvatarCrop] = useState<{ sessionId: string; file: File } | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const avatarFileRef = useRef<HTMLInputElement>(null);
     const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
@@ -238,9 +240,29 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
 
                 <input ref={avatarFileRef} type="file" accept="image/*" className="hidden" onChange={event => {
                     const targetId = event.currentTarget.getAttribute("data-target-session");
-                    const target = lines.find(item => item.id === targetId);
-                    void changeAvatar(target || session, event.currentTarget.files?.[0]);
+                    const file = event.currentTarget.files?.[0];
+                    if (file && file.type.startsWith("image/")) {
+                        setAvatarCrop({ sessionId: targetId || session.id, file });
+                    } else if (file) {
+                        window.alert("请选择图片文件");
+                    }
                 }} />
+                {avatarCrop && (
+                    <AvatarCropDialog
+                        title="调整支线头像"
+                        currentUrl={avatarPreviews[avatarCrop.sessionId] || null}
+                        canReset={false}
+                        initialFile={avatarCrop.file}
+                        onClose={() => setAvatarCrop(null)}
+                        onSave={async blob => {
+                            const cropped = new File([blob], "chat-line-avatar.webp", { type: blob.type || "image/webp" });
+                            const target = lines.find(item => item.id === avatarCrop.sessionId);
+                            if (!target) throw new Error("找不到对应支线，请重新选择图片");
+                            await changeAvatar(target, cropped);
+                            setAvatarCrop(null);
+                        }}
+                    />
+                )}
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
                     <div className="text-sm font-medium text-[var(--c-text)]">新建支线</div>
                     <div className="flex gap-2">
