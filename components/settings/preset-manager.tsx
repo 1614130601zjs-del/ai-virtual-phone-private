@@ -130,7 +130,7 @@ function buildDisplayedPrompts(preset: PresetConfig): Prompt[] {
     return out;
 }
 
-type AppFilterMode = "highlight" | "only-show" | "collapse" | "group-collapse";
+type AppFilterMode = "highlight" | "only-show" | "collapse" | "group-collapse" | "smart-group";
 
 const GENERATION_PARAMETER_OPTIONS: Array<{ key: GenerationParameterKey; label: string; title: string }> = [
     { key: "temperature", label: "Temperature", title: "Temperature" },
@@ -147,7 +147,7 @@ const GENERATION_PARAMETER_OPTIONS: Array<{ key: GenerationParameterKey; label: 
 type PromptRenderItem =
     | { type: "item"; prompt: Prompt }
     | { type: "collapsed"; prompts: Prompt[]; groupKey: string; label: string }
-    | { type: "collapse-header"; groupKey: string; label: string; count: number };
+    | { type: "collapse-header"; prompts: Prompt[]; groupKey: string; label: string; count: number };
 
 /**
  * 拖拽落点是「折叠行」或「展开组标题」时，换算成完整顺序里的目标下标。
@@ -210,14 +210,14 @@ function buildPromptRenderItems(
         return tagGroups.find(group => group.tags[0] === tag)?.label || tag;
     };
 
-    if (filterMode !== "collapse" && filterMode !== "group-collapse") {
+    if (filterMode !== "collapse" && filterMode !== "group-collapse" && filterMode !== "smart-group") {
         return allPrompts.map(prompt => ({ type: "item", prompt }));
     }
 
     const makeCollapsedOrExpanded = (prompts: Prompt[], key: string, label: string): PromptRenderItem[] => {
         if (expandedGroups.has(key)) {
             return [
-                { type: "collapse-header", groupKey: key, label, count: prompts.length },
+                { type: "collapse-header", prompts, groupKey: key, label, count: prompts.length },
                 ...prompts.map(prompt => ({ type: "item" as const, prompt })),
             ];
         }
@@ -225,6 +225,38 @@ function buildPromptRenderItems(
     };
     const participates = (prompt: Prompt): boolean => !hasFilter || matchesFilter(prompt);
 
+    if (filterMode === "smart-group") {
+        // 只有带有导入分类元数据的预设才启用智能分组；普通 Float 预设保持原有平铺体验。
+        if (!allPrompts.some(prompt => typeof prompt.smartGroup === "string" && prompt.smartGroup.trim())) {
+            return allPrompts.map(prompt => ({ type: "item", prompt }));
+        }
+        const byGroup = new Map<string, Prompt[]>();
+        for (const prompt of allPrompts) {
+            if (!participates(prompt)) continue;
+            const groupKey = prompt.smartGroup?.trim() || "其他";
+            const group = byGroup.get(groupKey) || [];
+            group.push(prompt);
+            byGroup.set(groupKey, group);
+        }
+        const result: PromptRenderItem[] = [];
+        const seenGroups = new Set<string>();
+        for (const prompt of allPrompts) {
+            if (!participates(prompt)) {
+                result.push({ type: "item", prompt });
+                continue;
+            }
+            const groupKey = prompt.smartGroup?.trim() || "其他";
+            if (seenGroups.has(groupKey)) continue;
+            seenGroups.add(groupKey);
+            const group = byGroup.get(groupKey) || [];
+            if (group.length >= 2) {
+                result.push(...makeCollapsedOrExpanded(group, "smart-" + groupKey, groupKey));
+            } else {
+                result.push({ type: "item", prompt });
+            }
+        }
+        return result;
+    }
     if (filterMode === "group-collapse") {
         const byGroup = new Map<string, Prompt[]>();
         for (const prompt of allPrompts) {
@@ -349,7 +381,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
 
     // ── 按 App 筛选（高亮/仅显示/仅折叠/同类折叠） ──
     const [appFilterOpen, setAppFilterOpen] = useState(false);
-    const [appFilterMode, setAppFilterMode] = useState<AppFilterMode>("highlight");
+    const [appFilterMode, setAppFilterMode] = useState<AppFilterMode>("smart-group");
     const [appFilterTags, setAppFilterTags] = useState<Set<string>>(new Set()); // 选中的大类 tag 集合（可多选）
     const [expandedCollapseGroups, setExpandedCollapseGroups] = useState<Set<string>>(new Set()); // 已展开的折叠组 key
 
@@ -765,7 +797,23 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
         const newPrompts = preset.prompts.map(prompt =>
             prompt.identifier === promptId ? updater(prompt) : prompt,
         );
-        updatePreset(preset.id, { ...updates, prompts: newPrompts });
+        const before = preset.prompts.find(prompt => prompt.identifier === promptId);
+        const after = newPrompts.find(prompt => prompt.identifier === promptId);
+        const snapshots = { ...(preset.smartGroupEnableSnapshots || {}) };
+        if (before && after && before.enabled !== after.enabled && before.smartGroup) {
+            delete snapshots[before.smartGroup];
+        }
+        if (before && after && before.smartGroup !== after.smartGroup) {
+            if (before.smartGroup) delete snapshots[before.smartGroup];
+            if (after.smartGroup) delete snapshots[after.smartGroup];
+        }
+        updatePreset(preset.id, {
+            ...updates,
+            prompts: newPrompts,
+            ...(before && after && (before.enabled !== after.enabled || before.smartGroup !== after.smartGroup)
+                ? { smartGroupEnableSnapshots: snapshots }
+                : {}),
+        });
     };
 
     // ── Prompt reorder (shared by HTML5 drag & touch sort) ──
@@ -824,9 +872,19 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 ? (preset.prompt_order.find(o => o.identifier === p.identifier)?.enabled ?? p.enabled)
                 : p.enabled,
         }));
+        // 在智能分组视图中把条目拖到分组标题上，会同时调整归属；仅拖到普通条目时只改变顺序。
+        const targetSmartGroup = appFilterMode === "smart-group" && toRenderItem.type !== "item"
+            ? toRenderItem.label
+            : null;
+        const movedIds = isBulk ? actionableSelectedIds : new Set([dragged.identifier]);
+        const nextPrompts = targetSmartGroup
+            ? preset.prompts.map(prompt => movedIds.has(prompt.identifier)
+                ? { ...prompt, smartGroup: targetSmartGroup }
+                : prompt)
+            : preset.prompts;
         // 排序只更新 prompt_order；prompts 是原始数据源，不能用去重后的显示投影覆盖。
-        updatePreset(preset.id, { prompt_order: newOrder });
-    }, [actionableSelectedIds, editingId, presets, promptRenderItems, selectMode]);
+        updatePreset(preset.id, { prompt_order: newOrder, ...(targetSmartGroup ? { prompts: nextPrompts } : {}) });
+    }, [actionableSelectedIds, appFilterMode, editingId, presets, promptRenderItems, selectMode]);
 
     const getPromptDragIndices = useCallback((pressedIndex: number) => {
         const pressedItem = promptRenderItems[pressedIndex];
@@ -1624,31 +1682,76 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                 });
                                             };
 
-                                            if (renderItem.type === "collapse-header") {
+                                            if (renderItem.type === "collapse-header" || renderItem.type === "collapsed") {
+                                                const groupPrompts = preset.prompts.filter(item => (item.smartGroup?.trim() || "其他") === renderItem.label);
+                                                const enabledCount = groupPrompts.filter(item => {
+                                                    const orderEntry = preset.prompt_order?.find(entry => entry.identifier === item.identifier);
+                                                    return orderEntry?.enabled ?? item.enabled;
+                                                }).length;
+                                                const groupLabel = renderItem.label;
+                                                const toggleGroupEnabled = (event: { stopPropagation: () => void }) => {
+                                                    event.stopPropagation();
+                                                    const isEnabled = enabledCount > 0;
+                                                    const snapshots = { ...(preset.smartGroupEnableSnapshots || {}) };
+                                                    const enabledIds = isEnabled
+                                                        ? groupPrompts.filter(item => preset.prompt_order?.find(entry => entry.identifier === item.identifier)?.enabled ?? item.enabled).map(item => item.identifier)
+                                                        : (snapshots[groupLabel] || groupPrompts.map(item => item.identifier));
+                                                    if (isEnabled) snapshots[groupLabel] = enabledIds;
+                                                    else delete snapshots[groupLabel];
+                                                    const enabledSet = new Set(enabledIds);
+                                                    const nextPrompts = preset.prompts.map(item => item.smartGroup === groupLabel
+                                                        ? { ...item, enabled: !isEnabled && enabledSet.has(item.identifier) }
+                                                        : item);
+                                                    const nextOrder = (preset.prompt_order || buildDisplayedPrompts(preset).map(item => ({ identifier: item.identifier, enabled: item.enabled })))
+                                                        .map(entry => groupPrompts.some(item => item.identifier === entry.identifier)
+                                                            ? { ...entry, enabled: !isEnabled && enabledSet.has(entry.identifier) }
+                                                            : entry);
+                                                    updatePreset(preset.id, {
+                                                        prompts: nextPrompts,
+                                                        prompt_order: nextOrder,
+                                                        smartGroupEnableSnapshots: snapshots,
+                                                    });
+                                                };
+                                                const renameGroup = (event: { stopPropagation: () => void }) => {
+                                                    event.stopPropagation();
+                                                    const nextName = window.prompt("重命名分组", groupLabel)?.trim();
+                                                    if (!nextName || nextName === groupLabel) return;
+                                                    const snapshots = { ...(preset.smartGroupEnableSnapshots || {}) };
+                                                    if (snapshots[groupLabel]) {
+                                                        snapshots[nextName] = snapshots[groupLabel];
+                                                        delete snapshots[groupLabel];
+                                                    }
+                                                    updatePreset(preset.id, {
+                                                        prompts: preset.prompts.map(item => item.smartGroup === groupLabel ? { ...item, smartGroup: nextName } : item),
+                                                        smartGroupEnableSnapshots: snapshots,
+                                                    });
+                                                    setExpandedCollapseGroups(previous => {
+                                                        const next = new Set(previous);
+                                                        next.delete("smart-" + groupLabel);
+                                                        next.add("smart-" + nextName);
+                                                        return next;
+                                                    });
+                                                };
                                                 return [
-                                                    <div key={`collapse-header-${renderItem.groupKey}`} className="ui-entry-card ui-entry-collapsed-group" data-app-match="1" onClick={() => toggleExpand(renderItem.groupKey)}>
-                                                        <div className="flex items-center justify-between cursor-pointer">
-                                                            <div className="flex items-center gap-2">
-                                                                <ChevronDown size={16} />
-                                                                <span className="text-xs font-bold text-gray-800">{renderItem.label}</span>
-                                                                <span className="menu-desc ts-11">· {renderItem.count} 个条目</span>
+                                                    <div
+                                                        key={`${renderItem.type}-${renderItem.groupKey}`}
+                                                        className="ui-entry-card ui-entry-collapsed-group"
+                                                        data-app-match="1"
+                                                        onClick={() => toggleExpand(renderItem.groupKey)}
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2 cursor-pointer">
+                                                            <div className="flex items-center gap-2 min-w-0">
+                                                                {renderItem.type === "collapsed"
+                                                                    ? <ChevronDown size={16} style={{ transform: "rotate(-90deg)" }} />
+                                                                    : <ChevronDown size={16} />}
+                                                                <span className="text-xs font-bold text-gray-800 truncate">{groupLabel}</span>
+                                                                <span className="menu-desc ts-11 whitespace-nowrap">· {enabledCount}/{groupPrompts.length} 启用</span>
                                                             </div>
-                                                            <span className="menu-desc ts-11">点击收起</span>
-                                                        </div>
-                                                    </div>,
-                                                ];
-                                            }
-
-                                            if (renderItem.type === "collapsed") {
-                                                return [
-                                                    <div key={`collapsed-${renderItem.groupKey}`} className="ui-entry-card ui-entry-collapsed-group" data-app-match="1" onClick={() => toggleExpand(renderItem.groupKey)}>
-                                                        <div className="flex items-center justify-between cursor-pointer">
-                                                            <div className="flex items-center gap-2">
-                                                                <ChevronDown size={16} style={{ transform: "rotate(-90deg)" }} />
-                                                                <span className="text-xs font-bold text-gray-800">{renderItem.label}</span>
-                                                                <span className="menu-desc ts-11">· {renderItem.prompts.length} 个条目已折叠</span>
+                                                            <div className="flex items-center gap-1 shrink-0">
+                                                                <button type="button" className="ui-btn ui-btn-ghost px-2 py-1 text-xs" onClick={toggleGroupEnabled}>{enabledCount > 0 ? "整组停用" : "整组启用"}</button>
+                                                                <button type="button" className="ui-btn ui-btn-ghost px-2 py-1 text-xs" onClick={renameGroup}>重命名</button>
+                                                                <span className="menu-desc ts-11">{renderItem.type === "collapsed" ? "展开" : "收起"}</span>
                                                             </div>
-                                                            <span className="menu-desc ts-11">点击展开</span>
                                                         </div>
                                                     </div>,
                                                 ];
@@ -1819,6 +1922,30 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                     {/* Detail Expanded Content */}
                                                     {isEditing && (
                                                         <div className="ui-entry-separator flex flex-col gap-3">
+                                                            {prompt.smartGroup && (
+                                                                <label className="flex items-center justify-between gap-3">
+                                                                    <span className="menu-label ts-12 shrink-0">智能分组</span>
+                                                                    <select
+                                                                        className="ui-select min-w-0 flex-1"
+                                                                        value={prompt.smartGroup}
+                                                                        onChange={(event) => {
+                                                                            const value = event.target.value;
+                                                                            if (value === "__create_group__") {
+                                                                                const groupName = window.prompt("新分组名称")?.trim();
+                                                                                if (groupName) updatePrompt(preset, prompt.identifier, current => ({ ...current, smartGroup: groupName }));
+                                                                                return;
+                                                                            }
+                                                                            updatePrompt(preset, prompt.identifier, current => ({ ...current, smartGroup: value }));
+                                                                        }}
+                                                                    >
+                                                                        {[...new Set(preset.prompts.map(item => item.smartGroup).filter((value): value is string => Boolean(value)))].sort().map(groupName => (
+                                                                            <option key={groupName} value={groupName}>{groupName}</option>
+                                                                        ))}
+                                                                        <option value="其他">其他</option>
+                                                                        <option value="__create_group__">＋ 新建分组</option>
+                                                                    </select>
+                                                                </label>
+                                                            )}
                                                             <div className="flex justify-between items-start gap-2">
                                                                 <AutoResizeTextarea
                                                                     value={prompt.name}
@@ -2288,6 +2415,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                         { id: "only-show", label: "仅显示", desc: "只显示匹配条目，隐藏其它" },
                                         { id: "collapse", label: "仅折叠", desc: "相邻同类条目折叠为摘要，可点击展开/收起；再次点击退出折叠" },
                                         { id: "group-collapse", label: "同类折叠", desc: "所有同类条目折叠成一组（不管分散在哪）；再次点击退出折叠" },
+                                        { id: "smart-group", label: "智能分组", desc: "按提示词名称和正文自动归类，默认折叠；不改变实际执行顺序" },
                                     ] as const).map(opt => {
                                         const isActive = appFilterMode === opt.id;
                                         return (
@@ -2295,7 +2423,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                 key={opt.id}
                                                 type="button"
                                                 onClick={() => {
-                                                    if (isActive && (opt.id === "collapse" || opt.id === "group-collapse")) {
+                                                    if (isActive && (opt.id === "collapse" || opt.id === "group-collapse" || opt.id === "smart-group")) {
                                                         // 再次点击折叠模式 → 退出折叠（回到高亮，保留 App 选中用于高亮/仅显示）
                                                         setAppFilterMode("highlight");
                                                         setExpandedCollapseGroups(new Set());

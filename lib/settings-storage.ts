@@ -353,6 +353,35 @@ export function saveOfflinePresets(presets: PresetConfig[]): void {
     window.dispatchEvent(new CustomEvent("settings-offline-presets-updated"));
 }
 
+/** 按名称优先、正文辅助的轻量规则分类；只写入管理元数据，不改写提示词正文或执行顺序。 */
+function classifySillyTavernPromptGroup(name: string, content: string): string {
+    const title = name.toLowerCase();
+    const body = content.slice(0, 1200).toLowerCase();
+    const titleRules: Array<{ label: string; pattern: RegExp }> = [
+        { label: "核心规则", pattern: /核心规则|总则|基础规则|优先级|系统指令|必须遵守|禁止事项|顶层协议|顶层破甲|初始化|权限|边界|法则|规则|守恒|安全|免责|隔离|防爆|防代操|主权|准则|指令|认知屏障|越狱|屏障|思考开始|思考结束|开始思考|思维链|自检|不复述|去复述|不抢话|抢话|protocol|directive|architecture|system|core|override/i },
+        { label: "叙事逻辑", pattern: /剧情|情节|叙事|连续性|因果|时间线|反套路|故事|命运|波澜|际遇|冲突|长线|时间|记忆|伏笔|经纬|推进|节奏|结尾|开头|人生|悲剧|暗流|奇思妙想|世事|创新|主动挑事|不包饺子|落点|覆水难收|plot|narrative|continuity/i },
+        { label: "人物塑造", pattern: /人物|角色|性格|心理|情绪|关系|人设|对话|人格|主体|情感|恋爱|爱恨|人情|群像|心事|台词|对白|亲密|虐恋|拉扯|示爱|赞美|调情|求爱|分享欲|独占|醋意|暧昧|欲望|心智|博弈|爱意|相处|眼中的你|主动性|性欲|嬷|阴暗面|去性别化|女性向|特化|character|persona|personality/i },
+        { label: "文风与修辞", pattern: /文风|风格|修辞|语言|措辞|句式|写作|文学|闲笔|意识流|抒情|浪漫主义|质感|表达|陌生化|现代汉语|八股|欧化|比喻|标点|用词|语气|走心|创作|修剪|去重复|去解剖词|去昵称|去特殊性|数字模糊|遣词|行文|意趣|主题|喜剧精神|prose|literary|style|cadence/i },
+        { label: "描写增强", pattern: /描写|感官|环境|动作|细节|氛围|场景|画面|五感|身体|体温|物理|视线|视觉|气味|声音|触感|体型|骨相|声腔|声学|服装|肌理|玩法|情趣|引诱|nsfw|sensory|description/i },
+        { label: "视角与结构", pattern: /视角|人称|叙事者|结构|章节|段落|镜头|主导|双线|pov|perspective|structure/i },
+        { label: "世界与设定", pattern: /世界观|世界|社会|文化|历史|地理|背景|时代|生态|制度|货币|生活|人间|造物|设定|空间|宠物友好|浮游乡|饮食|world.?building|setting/i },
+        { label: "格式与输出", pattern: /格式|输出|排版|字数|长度|标签|标记|思维链|cot|截断|状态栏|挂件|界面|摘要|顶部|底部|footer|watermark|markdown|format|output|template|layout/i },
+    ];
+    const titleMatch = titleRules.find(rule => rule.pattern.test(title));
+    if (titleMatch) return titleMatch.label;
+    // 正文只使用高辨识度短语兜底，避免「角色」「描写」等常见词把大量条目误归到同一组。
+    const bodyRules: Array<{ label: string; pattern: RegExp }> = [
+        { label: "核心规则", pattern: /核心规则|总则|必须遵守|禁止事项|系统指令|最高优先级|system prompt/i },
+        { label: "叙事逻辑", pattern: /因果链|时间线|剧情推进|情节演进|叙事构建|故事推进|连续性守恒|plot progression/i },
+        { label: "人物塑造", pattern: /人物塑造|角色塑造|性格连续性|心理呈现|人物关系|人物主体|character development/i },
+        { label: "文风与修辞", pattern: /文风|语言风格|写作风格|修辞|句式|文学性|writing style|prose style/i },
+        { label: "描写增强", pattern: /感官描写|五感|环境描写|动作描写|场景描写|细节描写|sensory detail/i },
+        { label: "视角与结构", pattern: /第一人称|第二人称|第三人称|叙事视角|叙事者|叙事结构|point of view/i },
+        { label: "世界与设定", pattern: /世界观|世界设定|社会肌理|历史设定|worldbuilding/i },
+        { label: "格式与输出", pattern: /输出格式|排版规则|字数限制|字数设置|markdown template|output format/i },
+    ];
+    return bodyRules.find(rule => rule.pattern.test(body))?.label ?? "其他";
+}
 /** SillyTavern preset export converter (flat prompt list + character-scoped prompt_order). */
 export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒馆预设"): PresetConfig | null {
     try {
@@ -366,23 +395,58 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
         if (typeof source.wi_format === "string") preset.wi_format = source.wi_format;
         if (typeof source.scenario_format === "string") preset.scenario_format = source.scenario_format;
         if (typeof source.personality_format === "string") preset.personality_format = source.personality_format;
-        preset.prompts = (source.prompts as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item))).map((p, index) => {
+        const sourcePrompts = (source.prompts as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+        // SillyTavern marker entries are insertion slots (chat history, character fields,
+        // world-info slots, examples, etc.), not actual prompt content. Float owns these
+        // runtime slots, so importing empty markers would create duplicate/dead entries.
+        // Keep every content-bearing prompt, including disabled style alternatives.
+        const skippedEmptyMarkerCount = sourcePrompts.filter(p => p.marker === true && !(typeof p.content === "string" && p.content.trim())).length;
+        preset.prompts = sourcePrompts.filter(p => !(p.marker === true && !(typeof p.content === "string" && p.content.trim()))).map((p, index) => {
             const identifier = typeof p.identifier === "string" && p.identifier ? p.identifier : "st_prompt_" + (index + 1);
-            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled !== false, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0 });
+            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled === true, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0, group: typeof p.group === "string" ? p.group : null, smartGroup: classifySillyTavernPromptGroup(typeof p.name === "string" ? p.name : identifier, typeof p.content === "string" ? p.content : "") });
         });
         const rawOrder = Array.isArray(source.prompt_order) ? source.prompt_order : [];
-        const scopedOrder = rawOrder.find((entry) => Boolean(entry && typeof entry === "object" && Array.isArray((entry as Record<string, unknown>).order))) as Record<string, unknown> | undefined;
-        const orderSource = scopedOrder && Array.isArray(scopedOrder.order) ? scopedOrder.order : rawOrder;
+        // ST may export several character-scoped order lists. Choose the one that covers
+        // the most source prompt identifiers; the first list can be only a short marker/runtime list.
+        const sourcePromptIds = new Set(sourcePrompts
+            .map(prompt => typeof prompt.identifier === "string" && prompt.identifier ? prompt.identifier : null)
+            .filter((identifier): identifier is string => identifier !== null));
+        let orderSource: unknown[] = rawOrder;
+        let bestOrderOverlap = 0;
+        for (const entry of rawOrder) {
+            if (!entry || typeof entry !== "object" || !Array.isArray((entry as Record<string, unknown>).order)) continue;
+            const candidateOrder = (entry as Record<string, unknown>).order as unknown[];
+            const overlap = candidateOrder.filter(candidate => Boolean(candidate && typeof candidate === "object"
+                && typeof (candidate as Record<string, unknown>).identifier === "string"
+                && sourcePromptIds.has(String((candidate as Record<string, unknown>).identifier)))).length;
+            if (overlap > bestOrderOverlap) {
+                bestOrderOverlap = overlap;
+                orderSource = candidateOrder;
+            }
+        }
         const validIds = new Set(preset.prompts.map(prompt => prompt.identifier));
         const seen = new Set<string>();
         preset.prompt_order = (orderSource as unknown[]).filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).identifier === "string")).flatMap(entry => {
             const identifier = String(entry.identifier);
             if (!validIds.has(identifier) || seen.has(identifier)) return [];
             seen.add(identifier);
-            return [{ identifier, enabled: entry.enabled !== false }];
+            return [{ identifier, enabled: entry.enabled === true }];
         });
-        for (const prompt of preset.prompts) if (!seen.has(prompt.identifier)) preset.prompt_order.push({ identifier: prompt.identifier, enabled: prompt.enabled });
-        preset.description = "从 SillyTavern 导入的主线下预设";
+        for (const prompt of preset.prompts) {
+            if (!seen.has(prompt.identifier)) {
+                // When ST omits an order entry, fall back to the prompt's own explicit state.
+                preset.prompt_order.push({ identifier: prompt.identifier, enabled: prompt.enabled === true });
+            }
+        }
+        // prompt_order is SillyTavern's effective switch state. Mirror it onto prompt.enabled
+        // so Float's editor, preview and runtime all agree (ST exports often leave this null). 
+        const enabledById = new Map(preset.prompt_order.map(entry => [entry.identifier, entry.enabled]));
+        preset.prompts = preset.prompts.map(prompt => ({
+            ...prompt,
+            enabled: enabledById.get(prompt.identifier) ?? prompt.enabled,
+        }));
+        const sourceDescription = typeof source.description === "string" ? source.description.trim() : "";
+        preset.description = [sourceDescription, `酒馆导入：已自动跳过 ${skippedEmptyMarkerCount} 个空插槽；保留全部有效创作提示词（包括关闭的可选条目）。`].filter(Boolean).join("\n\n");
         return preset;
     } catch { return null; }
 }

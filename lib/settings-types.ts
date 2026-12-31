@@ -74,6 +74,10 @@ export type Prompt = {
     featureTag?: string;
     /** @deprecated Use `tags: [..., "followup"]` instead. */
     followUpOnly?: boolean;
+    /** SillyTavern native source group metadata; kept separate from Float's smartGroup classification. */
+    group?: string | null;
+    /** Float's import-time semantic category, independent from SillyTavern's native group metadata. */
+    smartGroup?: string;
     /** Multi-tag filtering. Entry is included only when ALL its tags are present in the active appTags. Empty/undefined = universal. */
     tags?: string[];
 };
@@ -127,6 +131,8 @@ export type PresetConfig = SettingItemMeta & {
      *  生成时即删除，不进入消息、不进入发给模型的记录。 */
     strip_texts?: string[];
     prompt_order?: PromptOrderEntry[];
+    /** Per-smart-group snapshot of enabled prompt identifiers, used to restore individual switches after disabling a whole group. */
+    smartGroupEnableSnapshots?: Record<string, string[]>;
     prompts: Prompt[];
 };
 
