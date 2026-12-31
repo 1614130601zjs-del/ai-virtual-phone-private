@@ -41,6 +41,17 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         [bindings, characterId],
     );
 
+    // selectedModels is the current callable-model catalogue; defaultModel is read
+    // only for legacy configurations that predate the catalogue field.
+    const getModelsForApi = (apiId?: string): string[] => {
+        const api = apiConfigs.find(item => item.id === apiId);
+        return api?.selectedModels?.length
+            ? api.selectedModels
+            : api?.defaultModel
+                ? [api.defaultModel]
+                : [];
+    };
+
     const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId" | "memorySummaryModelId" | "embeddingModelId", value: string) => {
         if (!bindings) return;
         const current = getCharacterBinding(bindings, characterId);
@@ -118,7 +129,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <select className="ui-select w-full" value={chatOverride?.onlineModelId || INHERIT}
                             onChange={(event) => saveField("onlineModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.onlineModelId || "未指定"}）</option>
-                            {(apiConfigs.find(item => item.id === (resolved?.onlineApiConfigId || resolved?.apiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                            {getModelsForApi(resolved?.onlineApiConfigId || resolved?.apiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
                         </select>
                     </section>
 
@@ -138,7 +149,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <select className="ui-select w-full" value={chatOverride?.offlineModelId || INHERIT}
                             onChange={(event) => saveField("offlineModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.offlineModelId || "未指定"}）</option>
-                            {(apiConfigs.find(item => item.id === (resolved?.offlineApiConfigId || resolved?.apiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                            {getModelsForApi(resolved?.offlineApiConfigId || resolved?.apiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
                         </select>
                     </section>
 
@@ -158,7 +169,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <select className="ui-select w-full" value={chatOverride?.mcpModelId || INHERIT}
                             onChange={(event) => saveField("mcpModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.mcpModelId || "未指定"}）</option>
-                            {(apiConfigs.find(item => item.id === resolved?.mcpApiConfigId)?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                            {getModelsForApi(resolved?.mcpApiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
                         </select>
                     </section>
 
@@ -202,7 +213,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <select className="ui-select w-full" value={chatOverride?.memorySummaryModelId || INHERIT}
                             onChange={(event) => saveField("memorySummaryModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.memorySummaryModelId || "按接口默认/旧配置"}）</option>
-                            {(apiConfigs.find(item => item.id === (resolved?.memorySummaryApiConfigId || bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                            {getModelsForApi(resolved?.memorySummaryApiConfigId || bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
                         </select>
                     </section>
 
@@ -227,7 +238,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <select className="ui-select w-full" value={chatOverride?.embeddingModelId || INHERIT}
                             onChange={(event) => saveField("embeddingModelId", event.target.value)}>
                             <option value={INHERIT}>继承通用（{resolved?.embeddingModelId || "按接口默认/旧配置"}）</option>
-                            {(apiConfigs.find(item => item.id === (resolved?.embeddingApiConfigId || bindings?.embeddingApiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                            {getModelsForApi(resolved?.embeddingApiConfigId || bindings?.globalDefaults.embeddingApiConfigId || bindings?.embeddingApiConfigId).map(model => <option key={model} value={model}>{model}</option>)}
                         </select>
                     </section>
 
