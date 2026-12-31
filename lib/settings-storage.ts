@@ -1546,22 +1546,29 @@ export function resolveAuxiliaryApiConfig(
 ): ApiConfig | null {
     const config = loadBindingConfig();
     const apiConfigs = loadApiConfigs();
+    const resolvedSlot = characterId ? resolveBinding(config, characterId, appId) : config.globalDefaults;
+    const modelField = field === "memorySummaryApiConfigId"
+        ? "memorySummaryModelId"
+        : field === "embeddingApiConfigId"
+            ? "embeddingModelId"
+            : null;
 
-    // 角色 / 场景的专属配置优先，其次是全局辅助 API，最后回退到全局聊天 API。
-    const roleId = characterId
-        ? resolveBinding(config, characterId, appId)[field as "memorySummaryApiConfigId" | "embeddingApiConfigId"]
-        : undefined;
-    const candidates = [roleId, config[field], config.globalDefaults.apiConfigId];
-    for (const id of candidates) {
-        if (!id) continue;
-        const found = apiConfigs.find(item => item.id === id);
-        if (found) {
-            const modelField = field === "memorySummaryApiConfigId" ? "memorySummaryModelId" : field === "embeddingApiConfigId" ? "embeddingModelId" : null;
-            const selectedModel = modelField
-                ? (characterId ? resolveBinding(config, characterId, appId)[modelField] : config.globalDefaults[modelField])
-                : undefined;
-            return selectedModel ? { ...found, defaultModel: selectedModel } : found;
-        }
+    // 角色/场景覆盖优先；其次使用模型配置中的全局用途绑定；
+    // 兼容旧版顶层辅助 API 字段，最后才回退到旧的全局聊天 API。
+    const candidates = [
+        { id: resolvedSlot[field as "memorySummaryApiConfigId" | "embeddingApiConfigId"], useSelectedModel: true },
+        { id: config[field], useSelectedModel: false },
+        { id: config.globalDefaults.apiConfigId, useSelectedModel: false },
+    ];
+
+    for (const candidate of candidates) {
+        if (!candidate.id) continue;
+        const found = apiConfigs.find(item => item.id === candidate.id);
+        if (!found) continue;
+        const selectedModel = candidate.useSelectedModel && modelField
+            ? resolvedSlot[modelField]
+            : undefined;
+        return selectedModel ? { ...found, defaultModel: selectedModel } : found;
     }
     return null;
 }
