@@ -2150,9 +2150,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             if (lineSessionId) {
                 const lineSession = loadChatSessions().find(item => item.id === lineSessionId && item.contactId === id);
                 const lineName = lineSession?.lineName && lineSession.lineName !== "主线" ? lineSession.lineName : "";
-                map.set(lineSessionId, {
+                const memberKey = lineSession && !lineSession.isDefaultLine ? lineSession.id : id;
+                map.set(memberKey, {
                     ...base,
-                    id: lineSessionId,
+                    id: memberKey,
                     name: lineName ? `${base.name}（${lineName}）` : base.name,
                     avatar: groupLineAvatarUrls[lineSessionId] || base.avatar,
                 });
