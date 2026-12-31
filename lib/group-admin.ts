@@ -172,8 +172,10 @@ export function canGroupAdminAct(
         }
         case "invite": {
             // Target must be an existing character not already in the group
-            if (targetKey === GROUP_SELF_KEY) return false;
-            if ((session.participantIds || []).includes(targetKey)) return false;
+            if (targetKey === GROUP_SELF_KEY || targetKey.startsWith("user:")) return false;
+            const targetCharacterId = targetKey.startsWith("character:") ? targetKey.split(":")[1] : targetKey;
+            if (session.groupMembers?.some(member => member.id === targetKey)) return false;
+            if ((session.participantIds || []).includes(targetCharacterId)) return false;
             return true;
         }
         default:
@@ -239,7 +241,8 @@ export function getGroupMemberDisplayName(key: string, userName: string, session
             ? character?.alternateAccounts?.find(account => account.id === member.characterAccountId)?.name
             : character?.name) || character?.name || "未知";
     }
-    const char = loadCharacters().find(c => c.id === key);
+    const legacyCharacterId = key.startsWith("character:") ? key.split(":")[1] : key;
+    const char = loadCharacters().find(c => c.id === legacyCharacterId);
     return char?.name || "未知";
 }
 
