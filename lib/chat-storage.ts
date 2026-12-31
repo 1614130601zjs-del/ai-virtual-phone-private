@@ -1393,6 +1393,36 @@ export function renameChatLineSession(sessionId: string, lineName: string): Chat
     return updated;
 }
 
+/** 读取群成员的统一身份列表；旧群按旧字段即时兼容，不要求一次性迁移历史数据。 */
+export function getGroupMemberIdentities(session: Pick<ChatSession,
+    "groupMembers" | "participantIds" | "participantLineSessionIds" | "userIdentityIds" | "isSpectator"
+>): GroupMemberIdentity[] {
+    if (session.groupMembers?.length) return session.groupMembers;
+    const characters: GroupMemberIdentity[] = (session.participantIds || []).map((characterId, index) => ({
+        id: `character:${characterId}:${session.participantLineSessionIds?.[index] || "main"}`,
+        type: "character",
+        characterId,
+        ...(session.participantLineSessionIds?.[index] ? { lineSessionId: session.participantLineSessionIds[index]! } : {}),
+    }));
+    const users: GroupMemberIdentity[] = session.isSpectator ? [] : (session.userIdentityIds || []).map(userIdentityId => ({
+        id: `user:${userIdentityId}`,
+        type: "user",
+        userIdentityId,
+    }));
+    return [...characters, ...users];
+}
+
+/** 读取固定群主；老群默认由用户主身份/首个 User 身份持有，围观群沿用首位角色。 */
+export function getGroupOwnerIdentity(session: Pick<ChatSession,
+    "groupOwnerIdentity" | "groupMembers" | "participantIds" | "participantLineSessionIds" | "userIdentityIds" | "isSpectator"
+>): GroupOwnerIdentity | undefined {
+    if (session.groupOwnerIdentity) return session.groupOwnerIdentity;
+    const members = getGroupMemberIdentities(session);
+    return session.isSpectator
+        ? members.find(member => member.type === "character")
+        : members.find(member => member.type === "user") || members.find(member => member.type === "character");
+}
+
 export function createGroupSession(groupName: string, participantIds: string[], options?: {
     isSpectator?: boolean;
     userIdentityIds?: string[];
