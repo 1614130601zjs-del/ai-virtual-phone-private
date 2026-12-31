@@ -1048,6 +1048,36 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         : openaiPresets[0].id;
     const activeOpenAiPreset = openaiPresets.find(preset => preset.id === activeOpenAiPresetId) || openaiPresets[0];
 
+    // API credentials used to live inside image presets. Migrate them into a reusable
+    // connection library while retaining the legacy fields for safe rollback compatibility.
+    const rawConnections = Array.isArray(settings?.imageApiConnections) ? settings.imageApiConnections : [];
+    const imageApiConnections: import("./settings-types").ImageApiConnection[] = rawConnections
+        .filter((item: any) => item && typeof item.id === "string" && (item.provider === "openai" || item.provider === "novelai"))
+        .map((item: any) => ({
+            id: item.id,
+            name: typeof item.name === "string" && item.name.trim() ? item.name : (item.provider === "novelai" ? "NovelAI 接口" : "OpenAI 生图接口"),
+            provider: item.provider,
+            requestMode: item.requestMode === "server" ? "server" : "direct",
+            apiKey: typeof item.apiKey === "string" ? item.apiKey : "",
+            baseUrl: typeof item.baseUrl === "string" ? item.baseUrl : (item.provider === "openai" ? DEFAULT_IMAGE_GENERATION_SETTINGS.baseUrl : ""),
+        }));
+    const ensureConnection = (provider: "openai" | "novelai", id: string, name: string, apiKey: string, baseUrl: string, mode: "server" | "direct") => {
+        if (imageApiConnections.some(item => item.id === id)) return;
+        imageApiConnections.push({ id, name, provider, apiKey, baseUrl, requestMode: mode });
+    };
+    for (const preset of openaiPresets) {
+        ensureConnection("openai", `image_api_openai_${preset.id}`, preset.name || "OpenAI 生图接口", preset.apiKey, preset.baseUrl, preset.requestMode);
+    }
+    const legacyNai = settings?.novelai;
+    ensureConnection("novelai", "image_api_novelai_default", "NovelAI 接口",
+        typeof legacyNai?.apiKey === "string" ? legacyNai.apiKey : "",
+        typeof legacyNai?.baseUrl === "string" ? legacyNai.baseUrl : "",
+        "direct");
+    const requestedConnectionId = typeof settings?.activeImageApiConnectionId === "string" ? settings.activeImageApiConnectionId : "";
+    const activeImageApiConnectionId = imageApiConnections.some(item => item.id === requestedConnectionId && item.provider === provider)
+        ? requestedConnectionId
+        : (imageApiConnections.find(item => item.provider === provider)?.id || "");
+
     const rawNai = settings?.novelai;
     let naiPresets = Array.isArray(rawNai?.presets) && rawNai.presets.length > 0
         ? rawNai.presets.map((p, idx) => normalizeNovelAiPreset(p, idx))
@@ -1167,6 +1197,8 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
         extraPrompt: activeOpenAiPreset.extraPrompt,
         openaiPresets,
         activeOpenAiPresetId,
+        imageApiConnections,
+        activeImageApiConnectionId,
         novelai,
         characterReferences: refs,
         imageHosting: {
