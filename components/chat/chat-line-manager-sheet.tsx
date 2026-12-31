@@ -94,7 +94,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     id: `offline_import_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`,
                     sessionId: session.id,
                 })),
-            ] as ReturnType<typeof loadChatOfflineTurns>);
+            ] as unknown as ReturnType<typeof loadChatOfflineTurns>);
             window.alert(`已导入 ${count} 条线上消息和 ${offlineTurns.length} 条线下记录到「${session.lineName || "主线"}」。`);
             refresh();
         } catch (error) {
