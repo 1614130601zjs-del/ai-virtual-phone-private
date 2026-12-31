@@ -32,9 +32,8 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
     const [dedicatedWorldBook, setDedicatedWorldBook] = useState(true);
     const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
-    const [avatarCrop, setAvatarCrop] = useState<{ sessionId: string; file: File } | null>(null);
+    const [avatarCropSessionId, setAvatarCropSessionId] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
-    const avatarFileRef = useRef<HTMLInputElement>(null);
     const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
     const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
 
@@ -97,24 +96,6 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
             refresh();
         } catch (error) {
             window.alert(error instanceof Error ? error.message : "修改名称失败");
-        }
-    };
-
-    const changeAvatar = async (item: ChatSession, file?: File) => {
-        if (!file) return;
-        if (!file.type.startsWith("image/")) {
-            window.alert("请选择图片文件");
-            return;
-        }
-        try {
-            const avatarId = await saveChatImageToIndexedDB(file);
-            setChatLineAvatar(item.id, avatarId);
-            if (item.id === session.id) Object.assign(session, { avatarOverrides: { ...(session.avatarOverrides || {}), [session.contactId]: avatarId } });
-            refresh();
-        } catch (error) {
-            window.alert(error instanceof Error ? error.message : "头像保存失败");
-        } finally {
-            if (avatarFileRef.current) avatarFileRef.current.value = "";
         }
     };
 
@@ -220,7 +201,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                         <span className="w-full h-full flex items-center justify-center text-xs text-[var(--c-icon)]">原图</span>
                                     )}
                                 </div>
-                                <button type="button" className="ui-bare-btn" onClick={() => { avatarFileRef.current?.setAttribute("data-target-session", item.id); avatarFileRef.current?.click(); }} aria-label="更换这条支线的头像"><ImagePlus size={17} /></button>
+                                <button type="button" className="ui-bare-btn" onClick={() => setAvatarCropSessionId(item.id)} aria-label="更换这条支线的头像"><ImagePlus size={17} /></button>
                                 {item.avatarOverrides?.[item.contactId] && <button type="button" className="ui-bare-btn" onClick={() => resetAvatar(item)} aria-label="恢复角色原头像"><RotateCcw size={16} /></button>}
                             </div>
                             {renamingId === item.id ? (
@@ -238,28 +219,30 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     ))}
                 </div>
 
-                <input ref={avatarFileRef} type="file" accept="image/*" className="hidden" onChange={event => {
-                    const targetId = event.currentTarget.getAttribute("data-target-session");
-                    const file = event.currentTarget.files?.[0];
-                    if (file && file.type.startsWith("image/")) {
-                        setAvatarCrop({ sessionId: targetId || session.id, file });
-                    } else if (file) {
-                        window.alert("请选择图片文件");
-                    }
-                }} />
-                {avatarCrop && (
+                {avatarCropSessionId && (
                     <AvatarCropDialog
+                        key={avatarCropSessionId}
                         title="调整支线头像"
-                        currentUrl={avatarPreviews[avatarCrop.sessionId] || null}
+                        currentUrl={avatarPreviews[avatarCropSessionId] || null}
                         canReset={false}
-                        initialFile={avatarCrop.file}
-                        onClose={() => setAvatarCrop(null)}
+                        onClose={() => setAvatarCropSessionId(null)}
                         onSave={async blob => {
-                            const cropped = new File([blob], "chat-line-avatar.webp", { type: blob.type || "image/webp" });
-                            const target = lines.find(item => item.id === avatarCrop.sessionId);
-                            if (!target) throw new Error("找不到对应支线，请重新选择图片");
-                            await changeAvatar(target, cropped);
-                            setAvatarCrop(null);
+                            const target = lines.find(item => item.id === avatarCropSessionId);
+                            if (!target) throw new Error("找不到对应支线，请重新打开裁剪窗口");
+                            try {
+                                // 支线头像只允许保存裁剪器导出的结果，绝不回退保存原图。
+                                const avatarId = await saveChatImageToIndexedDB(blob);
+                                setChatLineAvatar(target.id, avatarId);
+                                if (target.id === session.id) {
+                                    Object.assign(session, {
+                                        avatarOverrides: { ...(session.avatarOverrides || {}), [session.contactId]: avatarId },
+                                    });
+                                }
+                                setAvatarCropSessionId(null);
+                                refresh();
+                            } catch (error) {
+                                throw new Error(error instanceof Error ? error.message : "头像保存失败");
+                            }
                         }}
                     />
                 )}
