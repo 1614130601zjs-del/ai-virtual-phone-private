@@ -1299,19 +1299,17 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                         {renderGlobalSlotCards()}
                     </section>
 
-                    {!modelOnly && (
-                        <section className="flex flex-col gap-3">
-                            <p className="settings-menu-section-title">Auxiliary API</p>
-                            <div className="flex flex-col gap-3">
-                                {renderAuxSelect("memorySummaryApiConfigId", "记忆总结 API")}
-                                {renderAuxSelect("embeddingApiConfigId", "向量召回 API")}
-                                {renderAuxSelect("mixologyApiConfigId", "独家特调 API")}
-                                {renderAuxSelect("mascotApiConfigId", "小卷助手 API")}
-                                {renderAuxSelect("qaApiConfigId", "工坊 API")}
-                                {renderAuxSelect("reasoningTranslateApiConfigId", "思维链翻译 API")}
-                            </div>
-                        </section>
-                    )}
+                    <section className="flex flex-col gap-3">
+                        <p className="settings-menu-section-title">辅助用途 API</p>
+                        <div className="flex flex-col gap-3">
+                            {renderAuxSelect("memorySummaryApiConfigId", "记忆总结 API")}
+                            {renderAuxSelect("embeddingApiConfigId", "向量召回 API")}
+                            {renderAuxSelect("mixologyApiConfigId", "独家特调 API")}
+                            {renderAuxSelect("mascotApiConfigId", "小卷助手 API")}
+                            {renderAuxSelect("qaApiConfigId", "工坊 API")}
+                            {renderAuxSelect("reasoningTranslateApiConfigId", "思维链翻译 API")}
+                        </div>
+                    </section>
                 </>
             )}
             {renderGlobalPickerSheet()}
