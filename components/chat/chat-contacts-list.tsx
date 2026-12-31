@@ -406,7 +406,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
             )}
 
             {/* Friend Request Detail Modal */}
-            {selectedRequest && (() => {
+            {selectedRequest && typeof document !== "undefined" && createPortal((() => {
                 const char = getCharForRequest(selectedRequest);
                 return (
                     <div className="modal-overlay" onClick={() => !isProcessing && setSelectedRequest(null)}>
@@ -452,7 +452,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                         </div>
                     </div>
                 );
-            })()}
+            })(), document.body)}
 
             </PageShell>
 
