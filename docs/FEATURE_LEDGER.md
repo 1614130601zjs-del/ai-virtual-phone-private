@@ -61,3 +61,4 @@
 
 - 2027-01-01 辅助用途 API/模型选择统一：此前记忆总结、Embedding、小卷助手、思维链翻译、工坊、独家特调只选择 API 渠道，无法指定渠道内的具体模型。现改为统一显示「[API 配置名] 模型」，选项来自每条 API 已配置的模型列表，保存时同时写入 API ID 与模型 ID；旧顶层 API 字段继续兼容，并将具体模型写入全局绑定槽位。绑定解析支持六类辅助用途的 API/模型成对读取，角色/应用层覆盖切换 API 时清除不匹配的继承模型，避免旧顶层模型回退到另一渠道；旧版只绑定 API 的数据仍保留兼容读取。涉及 `components/settings/binding-manager.tsx`、`lib/settings-types.ts`、`lib/settings-storage.ts`。待构建、部署及各辅助用途实际调用验收。
 - 2027-01-01 聊天角色贴表情独立开关：在具体聊天设置中增加「允许角色贴表情」，按会话保存，旧会话缺省为开启；关闭时不再向提示词提供角色可用回应表情，并在回复解析阶段拦截角色输出的 reaction 消息。用户给角色贴表情的入口、保存和展示逻辑保持不变。涉及 `lib/chat-storage.ts`、`lib/chat-reactions.ts`、`lib/chat-engine.ts`、`components/chat/chat-settings-panel.tsx`、`components/chat/chat-room.tsx`。代码已提交，待构建、预览及线上/线下实际聊天验收。
+- 2027-01-01 默认头像框移除：`DEFAULT_AVATAR_FRAME` 从内置 cute 渐变环改为 `preset: "none"`，因此未单独配置头像框的用户与角色头像默认保持原样；头像框工坊重置也回到无头像框。读取旧存储时，仅将完全未调整过的历史自动默认 cute 配置迁移为无框，保留图片/CSS/参数已自定义的头像框，以及角色单独配置、聊天参与者单独配置和头像框预设库。涉及 `lib/avatar-frame-storage.ts`。已提交，待构建、预览和已有自定义头像框回归验收。
