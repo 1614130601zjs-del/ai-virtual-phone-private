@@ -556,7 +556,7 @@ async function buildGroupChatPromptMessages(
     );
     const groupRoster = buildGroupRosterMacro(
         session,
-        members.map(m => ({ id: m.character.id, name: m.character.name })),
+        members.map(m => ({ id: m.memberIdentityId || m.character.id, name: m.character.name })),
         groupUserIdentities.length > 1 ? groupUserIdentities.map(identity => identity.name).join("、") : userName,
     );
 
@@ -909,7 +909,7 @@ export async function generateGroupChatCompletion(
     history: ChatMessage[],
     callbacks?: ChatCompletionCallbacks,
     options?: GroupChatPromptBuildOptions & { signal?: AbortSignal; skipMemorySummarization?: boolean },
-): Promise<{ characterId: string; characterName: string; responseText: string }[]> {
+): Promise<{ characterId: string; characterName: string; responseText: string; characterAccountId?: string; memberIdentityId?: string }[]> {
     const { llmMessages, config, preset, regexes, nameToId, nameToAccountId, nameToMemberIdentityId, memberNames, enabledTools, userName, appTags } = await buildGroupChatPromptMessages(session, history, {
         appTags: options?.appTags,
         disableTools: options?.disableTools,
