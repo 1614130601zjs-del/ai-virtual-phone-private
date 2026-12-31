@@ -1464,6 +1464,7 @@ export function resolveBinding(
         memorySummaryApiConfigId: global.memorySummaryApiConfigId,
         embeddingApiConfigId: global.embeddingApiConfigId,
         presetId: global.presetId,
+        offlinePresetId: global.offlinePresetId,
         userIdentityId: global.userIdentityId,
         userIdentityIds: global.userIdentityIds && global.userIdentityIds.length > 1 ? [...global.userIdentityIds] : undefined,
         worldBookIds: global.worldBookIds ? [...global.worldBookIds] : undefined,
@@ -1507,6 +1508,7 @@ export function resolveBinding(
         if (slot.memorySummaryApiConfigId) resolved.memorySummaryApiConfigId = slot.memorySummaryApiConfigId;
         if (slot.embeddingApiConfigId) resolved.embeddingApiConfigId = slot.embeddingApiConfigId;
         if (slot.presetId) resolved.presetId = slot.presetId;
+        if (slot.offlinePresetId) resolved.offlinePresetId = slot.offlinePresetId;
         if (slot.userIdentityId) {
             resolved.userIdentityId = slot.userIdentityId;
             // 绑了好几个身份就整组换上；只绑一个时把上一层的多选也盖掉
