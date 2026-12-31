@@ -940,6 +940,8 @@ export async function generateGroupChatCompletion(
             preset,
             regexes,
             nameToId,
+            nameToAccountId,
+            nameToMemberIdentityId,
             memberNames,
             enabledTools,
             userName,
