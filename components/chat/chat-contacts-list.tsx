@@ -62,6 +62,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
     const [firstChatCharacter, setFirstChatCharacter] = useState<Character | null>(null);
     const [firstChatAccountId, setFirstChatAccountId] = useState<string | undefined>(undefined);
+    const [firstChatUserIdentityId, setFirstChatUserIdentityId] = useState<string | undefined>(undefined);
     const [firstChatGreetingIndex, setFirstChatGreetingIndex] = useState(0);
     const [firstChatGreetingOnline, setFirstChatGreetingOnline] = useState(false);
     useEffect(() => {
@@ -182,7 +183,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
         try {
             const hasExistingArchive = getChatLineSessions(firstChatCharacter.id).length > 0;
             const newSession = createOrGetSession(firstChatCharacter.id);
-            newSession.activeUserIdentityId = identity?.id;
+            newSession.activeUserIdentityId = firstChatUserIdentityId || identity?.id;
             newSession.activeCharacterAccountId = firstChatAccountId;
             newSession.isRemovedFromHome = false;
             newSession.isHiddenFromList = false;
@@ -203,6 +204,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
             }
             setFirstChatCharacter(null);
             setFirstChatAccountId(undefined);
+            setFirstChatUserIdentityId(undefined);
             onSelectSession(newSession);
         } catch (error) {
             window.alert(error instanceof Error ? error.message : "创建聊天窗口失败");
@@ -351,6 +353,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                                 if (getChatLineSessions(char.id).length === 0) {
                                                     setFirstChatCharacter(char);
                                                     setFirstChatAccountId(c.characterAccountId);
+                                                    setFirstChatUserIdentityId(c.userIdentityId || identity?.id);
                                                     setFirstChatGreetingIndex(char.greetings?.length ? 0 : -1);
                                                     setFirstChatGreetingOnline(false);
                                                     return;
@@ -728,7 +731,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                             <div className="w-full max-w-lg rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-4 shadow-xl flex flex-col gap-3" onClick={event => event.stopPropagation()}>
                                 <div className="flex items-center justify-between gap-3">
                                     <span className="font-semibold text-[var(--c-text)]">首次聊天设置 · {firstChatCharacter.name || "角色"}</span>
-                                    <button type="button" className="ui-bare-btn" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); }} aria-label="取消">×</button>
+                                    <button type="button" className="ui-bare-btn" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); setFirstChatUserIdentityId(undefined); }} aria-label="取消">×</button>
                                 </div>
                                 <div className="flex flex-col gap-2">
                                     <label className="text-sm font-medium text-[var(--c-text)]">选择开场白</label>
