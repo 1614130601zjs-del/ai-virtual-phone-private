@@ -303,17 +303,20 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                 next.embeddingApiConfigId = undefined;
                 dirty = true;
             }
-            if (prev.mascotApiConfigId && !validSets.api.has(prev.mascotApiConfigId)) {
-                next.mascotApiConfigId = undefined;
-                dirty = true;
-            }
-            if (prev.qaApiConfigId && !validSets.api.has(prev.qaApiConfigId)) {
-                next.qaApiConfigId = undefined;
-                dirty = true;
-            }
-            if (prev.mixologyApiConfigId && !validSets.api.has(prev.mixologyApiConfigId)) {
-                next.mixologyApiConfigId = undefined;
-                dirty = true;
+            for (const [apiField, modelField] of [
+                ["memorySummaryApiConfigId", "memorySummaryModelId"],
+                ["embeddingApiConfigId", "embeddingModelId"],
+                ["mascotApiConfigId", "mascotModelId"],
+                ["reasoningTranslateApiConfigId", "reasoningTranslateModelId"],
+                ["qaApiConfigId", "qaModelId"],
+                ["mixologyApiConfigId", "mixologyModelId"],
+            ] as const) {
+                const apiId = prev[apiField];
+                if (apiId && !validSets.api.has(apiId)) {
+                    (next as unknown as Record<string, unknown>)[apiField] = undefined;
+                    (next as unknown as Record<string, unknown>)[modelField] = undefined;
+                    dirty = true;
+                }
             }
             if (dirty) {
                 saveBindingConfig(next);
@@ -607,12 +610,12 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
 
     const getAuxFieldLabel = (field: AuxBindingField): string => {
         switch (field) {
-            case "memorySummaryApiConfigId": return "记忆总结 API";
-            case "embeddingApiConfigId": return "向量召回 API";
-            case "mascotApiConfigId": return "小卷助手 API";
-            case "reasoningTranslateApiConfigId": return "思维链翻译 API";
-            case "qaApiConfigId": return "工坊 API";
-            case "mixologyApiConfigId": return "独家特调 API";
+            case "memorySummaryApiConfigId": return "记忆总结模型";
+            case "embeddingApiConfigId": return "向量召回模型";
+            case "mascotApiConfigId": return "小卷助手模型";
+            case "reasoningTranslateApiConfigId": return "思维链翻译模型";
+            case "qaApiConfigId": return "工坊模型";
+            case "mixologyApiConfigId": return "独家特调模型";
         }
     };
 
