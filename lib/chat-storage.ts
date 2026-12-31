@@ -126,6 +126,8 @@ export type ChatSession = {
     quickReactions?: string[];
     /** 角色能贴的表情（不限数量，和快捷回应分开）；空 = 💗❕💦 */
     charReactions?: string[];
+    /** 是否允许角色主动给用户消息贴表情；默认开启，按会话独立保存。 */
+    charReactionEnabled?: boolean;
     /** 回应小方框里显示数量（💗 1）；默认不显示 */
     showReactionCount?: boolean;
     bilingualTranslationPrompt?: string;
