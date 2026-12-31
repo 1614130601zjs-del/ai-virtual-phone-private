@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChatSession, ChatMessage, createGroupSession, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, getChatSessionAccountPairKey, isCharacterBlockingUser, isUserBlockingCharacter, setCharacterBlockingUser, setUserBlockingCharacter } from "@/lib/chat-storage";
+import { ChatSession, ChatMessage, createGroupSession, getGroupMemberIdentities, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, getChatSessionAccountPairKey, isCharacterBlockingUser, isUserBlockingCharacter, setCharacterBlockingUser, setUserBlockingCharacter } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
 import { parseStateValues, mergeStateValues } from "@/lib/state-value-parser";
@@ -5573,14 +5573,51 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             const stateCutoff = storedMessages[firstRoundIndex];
 
             const nameToId = new Map<string, string>();
-            groupCharacters.forEach((groupCharacter) => {
-                nameToId.set(groupCharacter.name, groupCharacter.id);
+            const nameToAccountId = new Map<string, string>();
+            const nameToMemberIdentityId = new Map<string, string>();
+            const charactersForEdit = loadCharacters();
+            const sessionsForEdit = loadChatSessions();
+            const editMembers = getGroupMemberIdentities(session).flatMap(member => {
+                if (member.type !== "character") return [];
+                const character = charactersForEdit.find(item => item.id === member.characterId);
+                if (!character) return [];
+                const account = member.characterAccountId
+                    ? character.alternateAccounts?.find(item => item.id === member.characterAccountId)
+                    : undefined;
+                const line = member.lineSessionId
+                    ? sessionsForEdit.find(item => item.id === member.lineSessionId && !item.isGroup)
+                    : undefined;
+                const accountName = account?.name || character.name;
+                const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
+                return [{
+                    member,
+                    name: lineName ? `${accountName}（${lineName}）` : accountName,
+                    senderCharacterId: member.characterAccountId
+                        ? member.characterId
+                        : line && !line.isDefaultLine ? line.id : member.characterId,
+                    hasBranchLine: Boolean(line && !line.isDefaultLine),
+                }];
             });
+            const editNameCounts = new Map<string, number>();
+            editMembers.forEach(item => editNameCounts.set(item.name, (editNameCounts.get(item.name) || 0) + 1));
+            const editNameIndexes = new Map<string, number>();
+            for (const item of editMembers) {
+                const count = editNameCounts.get(item.name) || 0;
+                const index = (editNameIndexes.get(item.name) || 0) + 1;
+                editNameIndexes.set(item.name, index);
+                const identityLabel = item.member.characterAccountId
+                    ? `小号${index}`
+                    : item.hasBranchLine ? `支线${index}` : "主号";
+                const speakerName = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
+                nameToId.set(speakerName, item.senderCharacterId);
+                if (item.member.characterAccountId) nameToAccountId.set(speakerName, item.member.characterAccountId);
+                nameToMemberIdentityId.set(speakerName, item.member.id);
+            }
             if (!hasKnownGroupSenderPrefix(editedResponseContent)) {
                 showChatToast("群聊编辑内容需要保留 [角色名]: 前缀");
                 return;
             }
-            const segments = parseGroupChatResponse(editedResponseContent, nameToId);
+            const segments = parseGroupChatResponse(editedResponseContent, nameToId, nameToAccountId, nameToMemberIdentityId);
             if (segments.length === 0) {
                 showChatToast("没有识别到可编辑的群聊成员前缀");
                 return;
@@ -5598,6 +5635,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 stateValues?: StateValue[];
                 freshStateValues?: StateValue[];
                 senderCharacterId?: string;
+                senderCharacterAccountId?: string;
+                senderGroupMemberIdentityId?: string;
                 senderName?: string;
             }> = [];
 
@@ -5633,6 +5672,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         stateValues: attachHere && stateValues.length > 0 ? stateValues : undefined,
                         freshStateValues: attachHere ? freshStateValues : undefined,
                         senderCharacterId: segment.characterId,
+                        ...(segment.characterAccountId ? { senderCharacterAccountId: segment.characterAccountId } : {}),
+                        ...(segment.memberIdentityId ? { senderGroupMemberIdentityId: segment.memberIdentityId } : {}),
                         senderName: segment.characterName,
                     });
                     if (attachHere) attachedState = true;
@@ -5648,6 +5689,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         stateValues: stateValues.length > 0 ? stateValues : undefined,
                         freshStateValues,
                         senderCharacterId: segment.characterId,
+                        ...(segment.characterAccountId ? { senderCharacterAccountId: segment.characterAccountId } : {}),
+                        ...(segment.memberIdentityId ? { senderGroupMemberIdentityId: segment.memberIdentityId } : {}),
                         senderName: segment.characterName,
                     });
                     attachedState = true;
@@ -5659,6 +5702,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         mediaType: "tool_call",
                         responseBatchId,
                         senderCharacterId: segment.characterId,
+                        ...(segment.characterAccountId ? { senderCharacterAccountId: segment.characterAccountId } : {}),
+                        ...(segment.memberIdentityId ? { senderGroupMemberIdentityId: segment.memberIdentityId } : {}),
                         senderName: segment.characterName,
                     });
                 }
