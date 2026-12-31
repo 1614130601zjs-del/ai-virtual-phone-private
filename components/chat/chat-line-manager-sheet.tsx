@@ -203,7 +203,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 <div className="flex items-center gap-2">
                                     <span className="font-medium text-[var(--c-text)] truncate">{item.lineName || "主线"}</span>
                                     {item.id === session.id && <span className="text-[11px] text-[var(--c-accent)]">当前</span>}
-                                    {item.isDefaultLine && <span className="text-[11px] text-[var(--c-icon)]">主展示</span>}
+                                    {item.isDefaultLine && <span className="text-[11px] text-[var(--c-icon)]">主展示中</span>}
                                     {!item.isDefaultLine && isChatSessionShownOnHome(item) && <span className="text-[11px] text-[var(--c-icon)]">已展开</span>}
                                 </div>
                                 <div className="text-xs text-[var(--c-icon)] mt-1 truncate">{item.lastMessagePreview || "还没有聊天记录"}</div>
@@ -211,7 +211,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             <div className="flex items-center gap-1">
                                 {!item.isDefaultLine && (
                                     <>
-                                        <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => promoteToMain(item)} aria-label="设为主展示" title="设为主展示"><Star size={14} />主展示</button>
+                                        <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => promoteToMain(item)} aria-label="设为主展示" title="设为主展示"><Star size={14} />设为主展示</button>
                                         <button type="button" className="ui-bare-btn" onClick={() => toggleHomeDisplay(item)} aria-label={isChatSessionShownOnHome(item) ? "收纳到存档" : "展开到聊天主页"} title={isChatSessionShownOnHome(item) ? "收纳" : "展开"}>
                                             {isChatSessionShownOnHome(item) ? <EyeOff size={16} /> : <Eye size={16} />}
                                         </button>
