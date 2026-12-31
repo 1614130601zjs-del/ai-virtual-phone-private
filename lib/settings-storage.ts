@@ -1581,7 +1581,8 @@ export function resolveAuxiliaryApiConfig(
     const selectedModelId = resolvedSlot[modelField];
     if (!selectedApiId || !selectedModelId) return null;
     const found = apiConfigs.find(item => item.id === selectedApiId);
-    return found ? { ...found, defaultModel: selectedModelId } : null;
+    if (!found?.selectedModels?.includes(selectedModelId)) return null;
+    return { ...found, defaultModel: selectedModelId };
 }
 
 // --- Migration from legacy CharacterSettingsOverride ---
