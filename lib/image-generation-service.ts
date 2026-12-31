@@ -1069,8 +1069,14 @@ export function isImageGenerationConfigured(settings: ImageGenerationSettings = 
     if (openAiPreset) {
       effective.activeOpenAiPresetId = openAiPreset.id;
       effective.provider = "openai";
-    } else if (novelAiPreset) {
-      effective.novelai = { ...settings.novelai, activeStylePresetId: novelAiPreset.id };
+    } else if (novelAiPreset && settings.novelai) {
+      effective.novelai = {
+        ...settings.novelai,
+        apiKey: settings.novelai.apiKey ?? "",
+        activePresetId: settings.novelai.activePresetId ?? "",
+        presets: settings.novelai.presets ?? [],
+        activeStylePresetId: novelAiPreset.id,
+      };
       effective.provider = "novelai";
     }
   }
