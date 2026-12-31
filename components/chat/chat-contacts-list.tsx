@@ -6,6 +6,7 @@ import { loadChatContacts, ChatContact, createOrGetSession, createGroupSession, 
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import { loadCharacters } from "@/lib/character-storage";
+import { addCharacterContact } from "@/lib/character-contact-storage";
 import { Character } from "@/lib/character-types";
 import { loadMomentPosts } from "@/lib/moments-storage";
 import {
@@ -597,6 +598,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                 <button
                                     onClick={() => {
                                         addChatContact(addResult.id, identity?.id);
+                                        if (identity?.id) addCharacterContact(addResult.id, identity.id);
                                         clearRequestsForCharacter(addResult.id, identity?.id, undefined);
                                         dispatchFriendRequestUpdated();
                                         const newSession = createOrGetSession(addResult.id);
