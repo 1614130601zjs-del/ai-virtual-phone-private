@@ -618,7 +618,6 @@ export function BindingManager() {
                 return [
                     ...(image.openaiPresets || []).map(preset => ({ id: preset.id, name: `OpenAI · ${preset.name}` })),
                     ...(image.novelai?.stylePresets || []).map(preset => ({ id: preset.id, name: `NovelAI · ${preset.name}` })),
-                    ...(image.novelai?.presets || []).map(preset => ({ id: preset.id, name: `NovelAI 参数 · ${preset.name}` })),
                 ];
             }
             case "voiceConfigId":
