@@ -761,7 +761,7 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
     };
 
     const getAuxModelOptions = () => apiConfigs.flatMap(api => {
-        const models = api.selectedModels?.length ? api.selectedModels : (api.defaultModel ? [api.defaultModel] : []);
+        const models = api.selectedModels || [];
         return models.map(model => ({
             id: `${api.id}::${model}`,
             name: `[${api.name || api.provider}] ${model}`,
