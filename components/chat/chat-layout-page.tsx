@@ -70,7 +70,7 @@ export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLa
                 border: "1px solid var(--c-card-border)",
                 borderRadius: `${avatarRadiusPercent ?? 50}%`,
             }}
-        >{src ? <img src={src} alt="" className="w-full h-full object-cover rounded-full" /> : letter}</div>
+        >{src ? <img src={src} alt="" className="w-full h-full object-cover rounded-full" style={{ borderRadius: `${avatarRadiusPercent ?? 50}%` }} /> : letter}</div>
     );
 
     return (
