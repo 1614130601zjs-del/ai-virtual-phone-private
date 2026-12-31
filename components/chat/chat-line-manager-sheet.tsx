@@ -9,6 +9,8 @@ import {
     getChatLineSessions,
     importChatLine,
     renameChatLineSession,
+    setChatLineAvatar,
+    deleteChatSession,
 } from "@/lib/chat-storage";
 import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
 import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
