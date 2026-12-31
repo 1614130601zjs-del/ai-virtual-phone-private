@@ -1674,7 +1674,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                     else delete snapshots[groupLabel];
                                                     const enabledSet = new Set(enabledIds);
                                                     const nextPrompts = preset.prompts.map(item => item.smartGroup === groupLabel
-                                                        ? { ...item, enabled: enabledSet.has(item.identifier) }
+                                                        ? { ...item, enabled: !isEnabled && enabledSet.has(item.identifier) }
                                                         : item);
                                                     const nextOrder = (preset.prompt_order || buildDisplayedPrompts(preset).map(item => ({ identifier: item.identifier, enabled: item.enabled })))
                                                         .map(entry => groupPrompts.some(item => item.identifier === entry.identifier)
