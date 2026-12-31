@@ -52,6 +52,7 @@ export function AvatarCropDialog({
     onClose: () => void;
 }) {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const previewCanvasRef = useRef<HTMLCanvasElement>(null);
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
     const [saving, setSaving] = useState(false);
@@ -62,6 +63,28 @@ export function AvatarCropDialog({
     viewRef.current = view;
 
     const base = loaded ? Math.max(stage / loaded.width, stage / loaded.height) : 1;
+
+    // 预览画布与最终导出的裁剪区域使用同一套坐标，确保看到的就是保存后的内容。
+    useEffect(() => {
+        if (!loaded || !previewCanvasRef.current) return;
+        const canvas = previewCanvasRef.current;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const scale = base * view.z;
+        ctx.clearRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(
+            loaded.img,
+            -view.x / scale,
+            -view.y / scale,
+            stage / scale,
+            stage / scale,
+            0,
+            0,
+            OUTPUT_SIZE,
+            OUTPUT_SIZE,
+        );
+    }, [base, loaded, stage, view]);
 
     useEffect(() => () => {
         if (loaded) URL.revokeObjectURL(loaded.url);
@@ -210,6 +233,15 @@ export function AvatarCropDialog({
                                     }}
                                 />
                                 <div className="chat-avatar-crop-mask" aria-hidden="true" />
+                            </div>
+                            <div className="chat-avatar-crop-preview-row">
+                                <div className="chat-avatar-crop-preview">
+                                    <canvas ref={previewCanvasRef} width={OUTPUT_SIZE} height={OUTPUT_SIZE} aria-label="最终头像裁剪预览" />
+                                </div>
+                                <div className="chat-avatar-crop-preview-copy">
+                                    <strong>最终头像预览</strong>
+                                    <span>框内区域就是保存后显示的范围</span>
+                                </div>
                             </div>
                             <input
                                 type="range"
