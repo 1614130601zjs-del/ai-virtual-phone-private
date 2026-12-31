@@ -52,3 +52,5 @@
 - 2027-01-01 本轮补齐角色页模型选择器：线上/线下/MCP/记忆总结/Embedding 五项均改为单个 `[API 配置名] 模型` 下拉，选择时同时保存 API ID 与模型 ID；选择「继承通用」时同时清除角色级 API/模型覆盖，模型选项来自全部 API 配置，不再拆成两行。提交：`5877d43d66277c79d9402fd4cb884fca5b2bd0bf`。待构建及角色页实际交互验收。
 
 - 2027-01-01 聊天头像交互与刷新修正：移除消息气泡两侧头像的点击上传入口及对应不完整裁剪弹窗流程；角色头像双击「拍一拍」保留。角色档案保存时广播 `characters-updated`，打开的聊天页重新读取角色资料；User 身份头像保存后通过既有 `user-identity-changed` / `user-identities-updated` 事件触发当前聊天身份资料刷新。保留 AI 回复触发的聊天内头像变更、头像引用持久化及头像框逻辑。相关文件：`components/chat/chat-room.tsx`、`lib/character-storage.ts`。提交：`d51059f77aa360fb0b32cfb1ca98659837d34118`、`897d6cb2312503c5ceea6df7372e57307b27c96d`、`b50614ce8edb5aa00f6816896caf58b784d5893b`。代码级检查已确认聊天消息头像不再有点击上传入口；待 CI 构建、预览部署及真实页面刷新验证。
+
+- 2027-01-01 补充：身份设置页的头像裁剪保存路径原先只写入身份存储，没有通知已打开的聊天页；现于头像保存成功后派发 `user-identity-changed`，由聊天页重新解析当前绑定身份。相关文件增加 `components/settings/user-identity.tsx`。提交：`135131bd854f4cab89933dc8a1fb1756292da5dd`。待预览交互验证。
