@@ -241,18 +241,18 @@ export function resolveGroupMemberKeyByName(
     if (!trimmed) return null;
     const members = getGroupMemberIdentities(session);
     const activeId = session.activeUserIdentityId || session.userIdentityIds?.[0];
-    if (trimmed === "你") return activeId ? \`user:${activeId}\` : GROUP_SELF_KEY;
+    if (trimmed === "你") return activeId ? `user:${activeId}` : GROUP_SELF_KEY;
 
     const matchedKeys = new Set<string>();
     const userIdentities = getGroupUserIdentities(session);
     for (const identity of userIdentities) {
         if (getGroupUserIdentityLabel(session, identity.id) === trimmed) {
-            matchedKeys.add(\`user:${identity.id}\`);
+            matchedKeys.add(`user:${identity.id}`);
         }
     }
     // 旧群没有显式 User 成员时，才使用原始 userName 作为兼容标签。
     if (userIdentities.length === 0 && trimmed === userName) {
-        matchedKeys.add(activeId ? \`user:${activeId}\` : GROUP_SELF_KEY);
+        matchedKeys.add(activeId ? `user:${activeId}` : GROUP_SELF_KEY);
     }
 
     const chars = loadCharacters();
@@ -266,7 +266,7 @@ export function resolveGroupMemberKeyByName(
         const lineName = line?.lineName && line.lineName !== "主线" ? line.lineName : "";
         return {
             member,
-            name: lineName ? \`${accountName}（${lineName}）\` : accountName,
+            name: lineName ? `${accountName}（${lineName}）` : accountName,
             isBranch: Boolean(line && !line.isDefaultLine),
         };
     });
@@ -278,25 +278,25 @@ export function resolveGroupMemberKeyByName(
         const count = counts.get(item.name) || 0;
         const index = (seen.get(item.name) || 0) + 1;
         seen.set(item.name, index);
-        const identityLabel = item.member.characterAccountId ? \`小号${index}\` : item.isBranch ? \`支线${index}\` : "主号";
-        const label = count > 1 ? \`${item.name}（${identityLabel}）\` : item.name;
+        const identityLabel = item.member.characterAccountId ? `小号${index}` : item.isBranch ? `支线${index}` : "主号";
+        const label = count > 1 ? `${item.name}（${identityLabel}）` : item.name;
         if (trimmed === label) matchedKeys.add(item.member.id);
     }
 
     if (options?.includeOutsiders) {
         const groupUserIds = new Set(userIdentities.map(identity => identity.id));
         for (const identity of loadUserIdentities()) {
-            if (!groupUserIds.has(identity.id) && identity.name === trimmed) matchedKeys.add(\`user:${identity.id}\`);
+            if (!groupUserIds.has(identity.id) && identity.name === trimmed) matchedKeys.add(`user:${identity.id}`);
         }
         const groupCharacterKeys = new Set(characterMembers.map(member => member.id));
         for (const character of chars) {
             if (character.name === trimmed) {
-                const key = \`character:${character.id}:main\`;
+                const key = `character:${character.id}:main`;
                 if (!groupCharacterKeys.has(key)) matchedKeys.add(key);
             }
             for (const account of character.alternateAccounts || []) {
                 if (account.name === trimmed) {
-                    const key = \`character:${character.id}:${account.id}\`;
+                    const key = `character:${character.id}:${account.id}`;
                     if (!groupCharacterKeys.has(key)) matchedKeys.add(key);
                 }
             }
