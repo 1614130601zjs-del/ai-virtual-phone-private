@@ -210,7 +210,7 @@ function buildPromptRenderItems(
         return tagGroups.find(group => group.tags[0] === tag)?.label || tag;
     };
 
-    if (filterMode !== "collapse" && filterMode !== "group-collapse") {
+    if (filterMode !== "collapse" && filterMode !== "group-collapse" && filterMode !== "smart-group") {
         return allPrompts.map(prompt => ({ type: "item", prompt }));
     }
 
