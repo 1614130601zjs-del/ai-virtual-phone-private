@@ -165,7 +165,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
             item.isDefaultLine
                 ? (fallback ? `「${fallback.lineName || "其他存档"}」将自动成为新的主展示。` : "删除后该角色将暂时没有聊天存档，下次进入聊天时会新建主线。")
                 : "",
-        ].filter(Boolean).join("\\n");
+        ].filter(Boolean).join("\n");
         if (!window.confirm(message)) return;
 
         // 删除当前主展示前，先把另一条存档提升为主展示，避免留下无主线状态。
