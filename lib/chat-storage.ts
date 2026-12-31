@@ -151,7 +151,7 @@ export type ChatSession = {
     groupOwnerIdentity?: GroupOwnerIdentity;
     groupName?: string;
     participantIds?: string[]; // characterId array; duplicates are allowed for distinct storyline identities
-    participantLineSessionIds?: (string | null)[]; // 同索引支线身份 ID
+    participantLineSessionIds?: (string | null)[]; // 同索引存档会话 ID
     groupVideoBackgrounds?: Record<string, string>; // characterId|"self" → image ID
     // Group admin fields ("self" = the user)
     groupOwnerId?: string; // 兼容旧群；新群与群主转让后保存 GroupMemberIdentity.id
@@ -372,7 +372,7 @@ export type ChatMessage = {
     senderName?: string; // cached display name to avoid repeated lookups
     /** 单聊角色账号身份；历史消息显示当时使用的角色小号。 */
     senderCharacterAccountId?: string;
-    /** 群聊中精确的成员身份 ID；区分同一角色的主号、小号与支线。 */
+    /** 群聊中精确的成员身份 ID；区分同一角色的主号、小号及不同存档会话。 */
     senderGroupMemberIdentityId?: string;
     senderIdentityId?: string; // 双 user 群：{{user}} 这条是哪个身份（面具 id）发的；没有 = 主身份
     /** 被角色拉黑期间发送的消息仅保留在 User 本地记录，不进入该账号组合的角色上下文。 */
@@ -875,7 +875,7 @@ function normalizeChatSessions(sessions: ChatSession[]): NormalizedSessionList {
         }
     }
 
-    // 只按 session id 去重。相同角色可以拥有多条独立支线，绝不能再按 contactId 合并。
+    // 只按 session id 去重。相同角色可以拥有多个独立存档，绝不能再按 contactId 合并。
     const normalized: ChatSession[] = [];
     for (const id of idOrder) {
         const session = byId.get(id);
@@ -884,7 +884,7 @@ function normalizeChatSessions(sessions: ChatSession[]): NormalizedSessionList {
             normalized.push(session);
             continue;
         }
-        // 兼容升级前的会话：没有支线标记的旧记录就是原始主线。
+        // 兼容升级前的会话：旧记录没有默认展示标记时，按默认展示存档兼容。
         if (session.isDefaultLine === undefined || !session.lineName) {
             normalized.push({
                 ...session,
@@ -1341,7 +1341,7 @@ export function createOrGetSession(contactId: string): ChatSession {
         || sessions.find(s => !s.isGroup && s.contactId === contactId);
     if (existing) {
         if (existing.isDefaultLine === undefined || !existing.lineName) {
-            const migrated = { ...existing, isDefaultLine: true, lineName: existing.lineName || "主线" };
+            const migrated = { ...existing, isDefaultLine: true, lineName: existing.lineName || "存档" };
             saveChatSessions(sessions.map(item => item.id === existing.id ? migrated : item));
             return migrated;
         }
@@ -1567,7 +1567,7 @@ export type ChatLineExport = {
 /** 导出单个存档；只读取指定 sessionId 的消息，不会夹带同角色其他存档。 */
 export function exportChatLine(sessionId: string): ChatLineExport {
     const session = loadChatSessions().find(item => item.id === sessionId && !item.isGroup);
-    if (!session) throw new Error("找不到要导出的聊天支线");
+    if (!session) throw new Error("找不到要导出的存档");
     return {
         format: "float-chat-line", version: 1, exportedAt: new Date().toISOString(),
         lineName: session.lineName || "存档", contactId: session.contactId,
