@@ -76,6 +76,7 @@ type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfi
 type MultiBindingField = "worldBookIds" | "regexIds";
 type BindingField = SingleBindingField | MultiBindingField;
 type AuxBindingField = "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId" | "mixologyApiConfigId";
+type AuxModelField = "memorySummaryModelId" | "embeddingModelId" | "mascotModelId" | "reasoningTranslateModelId" | "qaModelId" | "mixologyModelId";
 
 const BINDING_FIELD_VISUALS: Record<BindingField, { icon: LucideIcon; color: string }> = {
     apiConfigId: { icon: Code2, color: BINDING_ACCENTS.api },
@@ -230,6 +231,10 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                 ["mcpApiConfigId", "mcpModelId"],
                 ["memorySummaryApiConfigId", "memorySummaryModelId"],
                 ["embeddingApiConfigId", "embeddingModelId"],
+                ["mascotApiConfigId", "mascotModelId"],
+                ["reasoningTranslateApiConfigId", "reasoningTranslateModelId"],
+                ["qaApiConfigId", "qaModelId"],
+                ["mixologyApiConfigId", "mixologyModelId"],
             ] as const;
             for (const [apiField, modelField] of apiModelPairs) {
                 if (s[apiField] && !validSets.api.has(s[apiField]!)) {
@@ -743,18 +748,57 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         );
     };
 
-    const updateAuxField = (field: AuxBindingField, value: string | undefined) => {
-        const nextGlobalDefaults = { ...config.globalDefaults, [field]: value || undefined };
-        persist({ ...config, globalDefaults: nextGlobalDefaults, [field]: value || undefined });
+    const auxModelField = (field: AuxBindingField): AuxModelField => ({
+        memorySummaryApiConfigId: "memorySummaryModelId",
+        embeddingApiConfigId: "embeddingModelId",
+        mascotApiConfigId: "mascotModelId",
+        reasoningTranslateApiConfigId: "reasoningTranslateModelId",
+        qaApiConfigId: "qaModelId",
+        mixologyApiConfigId: "mixologyModelId",
+    })[field];
+
+    const getAuxChoiceValue = (field: AuxBindingField): string | undefined => {
+        const modelField = auxModelField(field);
+        const apiId = config.globalDefaults[field] || config[field];
+        const modelId = config.globalDefaults[modelField] || config[modelField];
+        return apiId && modelId ? `${apiId}::${modelId}` : undefined;
+    };
+
+    const getAuxModelOptions = () => apiConfigs.flatMap(api => {
+        const models = api.selectedModels?.length ? api.selectedModels : (api.defaultModel ? [api.defaultModel] : []);
+        return models.map(model => ({
+            id: `${api.id}::${model}`,
+            name: `[${api.name || api.provider}] ${model}`,
+            folderId: api.folderId,
+            pinned: api.pinned,
+        }));
+    });
+
+    const updateAuxField = (field: AuxBindingField, choiceId: string | undefined) => {
+        const separator = choiceId?.indexOf("::") ?? -1;
+        const apiId = separator > 0 ? choiceId!.slice(0, separator) : undefined;
+        const modelId = separator > 0 ? choiceId!.slice(separator + 2) : undefined;
+        const modelField = auxModelField(field);
+        const nextGlobalDefaults = {
+            ...config.globalDefaults,
+            [field]: apiId,
+            [modelField]: modelId,
+        };
+        persist({
+            ...config,
+            globalDefaults: nextGlobalDefaults,
+            [field]: apiId,
+            [modelField]: modelId,
+        });
     };
 
     const renderAuxSelect = (
         field: AuxBindingField,
         label: string,
     ) => {
-        const currentValue = config[field];
-        // 所有 API 配置都可绑定到任意辅助用途；用途由绑定槽位决定。
-        const options = apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
+        const currentValue = getAuxChoiceValue(field);
+        // 辅助用途和聊天/MCP 一样，统一选择「[API 名称] 模型」并成对保存。
+        const options = getAuxModelOptions();
         const selectedOption = options.find(o => o.id === currentValue);
         const displayValue = selectedOption ? selectedOption.name : "继承全局";
 
@@ -1195,7 +1239,8 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         if (!activeAuxSheetField) return null;
         const field = activeAuxSheetField;
         const label = getAuxFieldLabel(field);
-        const selectedValue = config[field];
+        const selectedValue = getAuxChoiceValue(field);
+        const options = getAuxModelOptions();
 
         return (
             <div className="modal-overlay" data-ui="modal" onClick={() => setActiveAuxSheetField(null)}>
@@ -1220,27 +1265,33 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                     </div>
                     <div className="binding-picker-body">
                         <div className="binding-sheet-list">
-                            {renderFolderPickerOptions(
-                                "aux",
-                                id => selectedValue === id,
-                                id => {
+                            <BindingSheetFolderOptions
+                                items={options}
+                                folders={apiConfigFolders}
+                                rootOrder={loadApiConfigRootOrder()}
+                                openFolderId={pickerFolderId}
+                                onOpenFolder={setPickerFolderId}
+                                isSelected={id => selectedValue === id}
+                                onPick={id => {
                                     updateAuxField(field, id);
                                     setActiveAuxSheetField(null);
-                                },
-                                <button
-                                    type="button"
-                                    className="binding-sheet-option"
-                                    data-selected={!selectedValue}
-                                    onClick={() => {
-                                        updateAuxField(field, undefined);
-                                        setActiveAuxSheetField(null);
-                                    }}
-                                >
-                                    <span className="binding-sheet-check">{!selectedValue && <Check size={15} />}</span>
-                                    <span className="binding-sheet-option-text">继承全局</span>
-                                </button>,
-                                <div className="binding-sheet-empty">暂无可选 API 配置，请先在 API 设置页面创建。</div>,
-                            )}
+                                }}
+                                unsetRow={(
+                                    <button
+                                        type="button"
+                                        className="binding-sheet-option"
+                                        data-selected={!selectedValue}
+                                        onClick={() => {
+                                            updateAuxField(field, undefined);
+                                            setActiveAuxSheetField(null);
+                                        }}
+                                    >
+                                        <span className="binding-sheet-check">{!selectedValue && <Check size={15} />}</span>
+                                        <span className="binding-sheet-option-text">继承全局</span>
+                                    </button>
+                                )}
+                                emptyRow={<div className="binding-sheet-empty">暂无可选模型，请先在 API 设置页面配置并拉取模型。</div>}
+                            />
                         </div>
                     </div>
                 </div>
