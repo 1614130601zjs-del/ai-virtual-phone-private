@@ -471,7 +471,9 @@ export function BindingManager() {
         if (slot.onlineModelId) count++;
         if (slot.offlineModelId) count++;
         if (slot.mcpModelId) count++;
+        if (slot.memorySummaryApiConfigId) count++;
         if (slot.memorySummaryModelId) count++;
+        if (slot.embeddingApiConfigId) count++;
         if (slot.embeddingModelId) count++;
         if (slot.imageApiConfigId) count++;
         if (slot.imagePresetId) count++;
@@ -494,6 +496,12 @@ export function BindingManager() {
             binding.defaults.onlineModelId ||
             binding.defaults.offlineModelId ||
             binding.defaults.mcpModelId ||
+            binding.defaults.memorySummaryApiConfigId ||
+            binding.defaults.memorySummaryModelId ||
+            binding.defaults.embeddingApiConfigId ||
+            binding.defaults.embeddingModelId ||
+            binding.defaults.imageApiConfigId ||
+            binding.defaults.imagePresetId ||
             binding.defaults.voiceConfigId ||
             binding.defaults.presetId ||
             binding.defaults.userIdentityId ||
