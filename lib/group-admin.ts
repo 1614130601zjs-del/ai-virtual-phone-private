@@ -64,7 +64,8 @@ export function getGroupRole(session: ChatSession, key: string): GroupRole {
 export function isGroupMemberKey(session: ChatSession, key: string): boolean {
     const members = getGroupMemberIdentities(session);
     if (members.some(member => member.id === key)) return true;
-    if (key === GROUP_SELF_KEY) return !session.isSpectator;
+    // "self" is only a valid legacy key when the group has no explicit User identities.
+    if (key === GROUP_SELF_KEY) return !session.isSpectator && !session.groupMembers?.length && !session.userIdentityIds?.length;
     return (session.participantIds || []).includes(key);
 }
 
