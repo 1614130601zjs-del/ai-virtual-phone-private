@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ChatLayoutConfig } from "@/lib/chat-storage";
+import { loadChatAppSettings, saveChatAppSettings, type ChatLayoutConfig } from "@/lib/chat-storage";
 
 type Props = {
     value?: ChatLayoutConfig;
@@ -47,6 +47,15 @@ function RangeControl({ label, value, min, max, unit, onChange }: {
 export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLabel = "保存全局样式", userAvatar, charAvatar, userName = "You", charName = "Character", onBack, onSave }: Props) {
     const [layout, setLayout] = useState<ChatLayoutConfig>({ ...DEFAULT_LAYOUT, ...value, manualFields: value?.manualFields || [] });
     const [css, setCss] = useState(customCSS);
+    const [avatarRadiusPercent, setAvatarRadiusPercent] = useState<number | null>(() => {
+        const saved = loadChatAppSettings().avatarRadiusPercent;
+        return typeof saved === "number" && Number.isFinite(saved) ? Math.max(0, Math.min(50, saved)) : null;
+    });
+    const updateAvatarRadius = (value: number | null) => {
+        setAvatarRadiusPercent(value);
+        const settings = loadChatAppSettings();
+        saveChatAppSettings({ ...settings, avatarRadiusPercent: value === null ? undefined : value });
+    };
     const patch = (updates: Partial<ChatLayoutConfig>) => setLayout(current => ({
         ...current, ...updates,
         manualFields: [...new Set([...(current.manualFields || []), ...Object.keys(updates)])],
@@ -59,6 +68,7 @@ export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLa
                 width: size, height: size, fontSize: Math.max(12, size * 0.38),
                 background: side === "user" ? "var(--c-input)" : "var(--c-card-border)",
                 border: "1px solid var(--c-card-border)",
+                borderRadius: `${avatarRadiusPercent ?? 50}%`,
             }}
         >{src ? <img src={src} alt="" className="w-full h-full object-cover rounded-full" /> : letter}</div>
     );
@@ -107,6 +117,27 @@ export function ChatLayoutPage({ value, customCSS = "", embedded = false, saveLa
                     <RangeControl label="Char 头像大小" value={layout.charAvatarSize} min={24} max={72} unit=" px" onChange={charAvatarSize => patch({ charAvatarSize })} />
                     <RangeControl label="头像与气泡距离" value={layout.avatarGap} min={0} max={32} unit=" px" onChange={avatarGap => patch({ avatarGap })} />
                     <RangeControl label="气泡最大宽度" value={layout.bubbleMaxWidth} min={45} max={95} unit="%" onChange={bubbleMaxWidth => patch({ bubbleMaxWidth })} />
+                </section>
+
+                <section className="rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card-bg)] px-4">
+                    <div className="py-3 border-b border-[var(--c-card-border)]">
+                        <div className="ts-14 font-semibold text-[var(--c-text)]">全局头像圆角</div>
+                        <div className="ts-11 text-[var(--c-text-muted)] mt-1">统一调整主页、联系人、聊天列表、消息气泡与群聊头像；不修改头像图片本身。</div>
+                    </div>
+                    <label className="block py-3">
+                        <div className="flex items-center justify-between mb-2">
+                            <span className="ts-13 text-[var(--c-text)]">方形 — 圆形</span>
+                            <span className="ts-12 text-[var(--c-text-muted)] tabular-nums">{avatarRadiusPercent === null ? "原样式" : `${avatarRadiusPercent}%`}</span>
+                        </div>
+                        <input type="range" min={0} max={50} step={1} value={avatarRadiusPercent ?? 50}
+                            onChange={event => updateAvatarRadius(Number(event.target.value))}
+                            className="w-full accent-[var(--c-icon-active)]" aria-label="全局头像圆角" />
+                        <div className="flex justify-between ts-11 text-[var(--c-text-muted)] mt-1"><span>方形</span><span>圆形</span></div>
+                    </label>
+                    <div className="flex items-center justify-between pb-3">
+                        <span className="ts-11 text-[var(--c-text-muted)]">预览会即时更新，设置自动保存</span>
+                        <button type="button" className="ts-12 text-[var(--c-text-muted)]" onClick={() => updateAvatarRadius(null)}>恢复各处原样式</button>
+                    </div>
                 </section>
 
                 <section className="rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card-bg)] px-4">
