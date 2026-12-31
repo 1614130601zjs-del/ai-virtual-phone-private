@@ -3141,6 +3141,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         responseRoundId,
                         editableResponseText,
                         senderCharacterId: r.characterId,
+                        ...(r.memberIdentityId ? { senderGroupMemberIdentityId: r.memberIdentityId } : {}),
                         senderName: r.characterName,
                     });
                     savedAnyPart = true;
@@ -3239,6 +3240,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     stateValues: stateValues.length > 0 ? stateValues : undefined,
                     freshStateValues,
                     senderCharacterId: r.characterId,
+                    ...(r.memberIdentityId ? { senderGroupMemberIdentityId: r.memberIdentityId } : {}),
                     senderName: r.characterName,
                 });
                 msgsSetter(prev => [...prev, msg]);
