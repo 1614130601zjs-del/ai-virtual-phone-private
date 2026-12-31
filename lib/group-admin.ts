@@ -31,10 +31,13 @@ export function getGroupOwnerKey(session: ChatSession): string {
         const exact = members.find(member => member.id === session.groupOwnerId);
         if (exact) return exact.id;
         if (session.groupOwnerId === GROUP_SELF_KEY) {
-            const user = members.find(member => member.type === "user");
+            const primaryId = session.userIdentityIds?.[0];
+            const user = members.find(member => member.type === "user" && member.userIdentityId === primaryId)
+                || members.find(member => member.type === "user");
             return user?.id || GROUP_SELF_KEY;
         }
-        const character = members.find(member => member.type === "character" && member.characterId === session.groupOwnerId);
+        const character = members.find(member => member.type === "character" && member.characterId === session.groupOwnerId && !member.characterAccountId)
+            || members.find(member => member.type === "character" && member.characterId === session.groupOwnerId);
         return character?.id || session.groupOwnerId;
     }
     const owner = getGroupOwnerIdentity(session);
