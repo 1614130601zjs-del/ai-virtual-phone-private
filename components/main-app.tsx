@@ -17,6 +17,7 @@ import { loadSplashLibrary, splashBootImage, splashBootPlan, syncSplashMirror, t
 import { getThemeAssetMap, readThemeProfile } from "@/lib/theme-storage";
 import { resolveActiveIconSkins, type ThemeProfile } from "@/lib/theme-types";
 import { hasPendingMcpOAuthCallback } from "@/lib/tool-executor";
+import { CHAT_APP_SETTINGS_UPDATED_EVENT, loadChatAppSettings } from "@/lib/chat-storage";
 
 const TEXT = {
   loading: "\u52A0\u8F7D\u4E2D...",
@@ -312,6 +313,21 @@ export function MainApp() {
       cancelled = true;
     };
   }, [initAttempt]);
+
+  // 全局头像圆角在 KV 水合后应用，并跟随设置变更实时更新。
+  useEffect(() => {
+    if (!hydrated) return;
+    const applyAvatarRadius = () => {
+      const configured = loadChatAppSettings().avatarRadius;
+      const radius = typeof configured === "number" && Number.isFinite(configured)
+        ? Math.max(0, Math.min(50, Math.round(configured)))
+        : 50;
+      document.documentElement.style.setProperty("--float-avatar-radius", `${radius}%`);
+    };
+    applyAvatarRadius();
+    window.addEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, applyAvatarRadius);
+    return () => window.removeEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, applyAvatarRadius);
+  }, [hydrated]);
 
   if (kvHydrateFailed) {
     return (
