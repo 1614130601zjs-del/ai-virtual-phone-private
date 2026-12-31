@@ -6037,3 +6037,27 @@
   color: color-mix(in srgb, var(--c-text, #6b7280) 65%, transparent);
   font-weight: 400;
 }
+
+
+/* 线上/线下聊天预设：窄屏时将选择框放到说明文字下方，避免中文逐字竖排。 */
+@media (max-width: 480px) {
+  .chat-preset-binding-item {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .chat-preset-binding-item > .menu-label-group {
+    flex: 1 1 calc(100% - 52px);
+    min-width: 0;
+  }
+  .chat-preset-binding-item > .chat-preset-binding-select {
+    flex: 1 1 100%;
+    width: calc(100% - 48px);
+    margin-left: 48px;
+    min-width: 0;
+  }
+  .chat-preset-binding-item .chat-preset-binding-control {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+}
