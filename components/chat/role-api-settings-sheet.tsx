@@ -41,7 +41,7 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         [bindings, characterId],
     );
 
-    const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId", value: string) => {
+    const saveField = (field: "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId" | "memorySummaryModelId" | "embeddingModelId", value: string) => {
         if (!bindings) return;
         const current = getCharacterBinding(bindings, characterId);
         const chatOverride: BindingSlot = { ...(current.appOverrides.chat ?? {}) };
@@ -53,6 +53,8 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
         if (field === "onlineApiConfigId") delete chatOverride.onlineModelId;
         if (field === "offlineApiConfigId") delete chatOverride.offlineModelId;
         if (field === "mcpApiConfigId") delete chatOverride.mcpModelId;
+        if (field === "memorySummaryApiConfigId") delete chatOverride.memorySummaryModelId;
+        if (field === "embeddingApiConfigId") delete chatOverride.embeddingModelId;
         const nextOverrides = { ...current.appOverrides };
         if (Object.keys(chatOverride).length === 0) delete nextOverrides.chat;
         else nextOverrides.chat = chatOverride;
@@ -193,6 +195,12 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <p className="menu-desc !mt-0">
                             当前生效：{apiConfigs.find(item => item.id === (resolved?.memorySummaryApiConfigId || bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
                         </p>
+                        <label className="menu-desc">记忆总结具体模型</label>
+                        <select className="ui-select w-full" value={chatOverride?.memorySummaryModelId || INHERIT}
+                            onChange={(event) => saveField("memorySummaryModelId", event.target.value)}>
+                            <option value={INHERIT}>继承通用（{resolved?.memorySummaryModelId || "按接口默认/旧配置"}）</option>
+                            {(apiConfigs.find(item => item.id === (resolved?.memorySummaryApiConfigId || bindings?.globalDefaults.memorySummaryApiConfigId || bindings?.memorySummaryApiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                        </select>
                     </section>
 
                     <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
@@ -212,6 +220,12 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                         <p className="menu-desc !mt-0">
                             当前生效：{apiConfigs.find(item => item.id === (resolved?.embeddingApiConfigId || bindings?.embeddingApiConfigId || bindings?.globalDefaults.apiConfigId))?.name || "回退到全局聊天 API"}
                         </p>
+                        <label className="menu-desc">Embedding 具体模型</label>
+                        <select className="ui-select w-full" value={chatOverride?.embeddingModelId || INHERIT}
+                            onChange={(event) => saveField("embeddingModelId", event.target.value)}>
+                            <option value={INHERIT}>继承通用（{resolved?.embeddingModelId || "按接口默认/旧配置"}）</option>
+                            {(apiConfigs.find(item => item.id === (resolved?.embeddingApiConfigId || bindings?.embeddingApiConfigId))?.selectedModels || []).map(model => <option key={model} value={model}>{model}</option>)}
+                        </select>
                     </section>
 
                     <section className="rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-3 flex flex-col gap-2">
