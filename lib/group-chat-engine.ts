@@ -319,6 +319,8 @@ async function buildGroupChatPromptMessages(
     const chars = loadCharacters();
     const charMap = new Map(chars.map(c => [c.id, c]));
     const participantIds = session.participantIds || [];
+    const participantLineSessionIds = session.participantLineSessionIds || [];
+    const allSessions = loadChatSessions();
 
     const bindings = loadBindingConfig();
     const activeSlot = resolveBinding(bindings, undefined, "group_chat");
@@ -362,17 +364,31 @@ async function buildGroupChatPromptMessages(
 
     const now = new Date();
     const memberTimeContexts: Record<string, ReturnType<typeof buildCharacterTimeContext>> = {};
-    const memberDataPromises = participantIds.map(async (charId): Promise<GroupMemberData | null> => {
-        const character = charMap.get(charId);
-        if (!character) return null;
-        const memberTimeContext = buildCharacterTimeContext(character.timeZone, now);
+    const memberDataPromises = participantIds.map(async (charId, memberIndex): Promise<GroupMemberData | null> => {
+        const baseCharacter = charMap.get(charId);
+        if (!baseCharacter) return null;
+        const lineSessionId = participantLineSessionIds[memberIndex] || undefined;
+        const lineSession = lineSessionId
+            ? allSessions.find(item => item.id === lineSessionId && !item.isGroup && item.contactId === charId)
+            : undefined;
+        // 同一角色的不同支线在群聊中作为独立成员显示；提示词仍使用同一份角色基础资料。
+        const lineLabel = lineSession?.lineName && lineSession.lineName !== "主线" ? lineSession.lineName : "";
+        const character = lineSession
+            ? { ...baseCharacter, id: lineSession.id, name: lineLabel ? `${baseCharacter.name}（${lineLabel}）` : baseCharacter.name }
+            : baseCharacter;
+        const memberTimeContext = buildCharacterTimeContext(baseCharacter.timeZone, now);
         memberTimeContexts[charId] = memberTimeContext;
         const scheduleSummary = buildCalendarScheduleMarker("character", charId, getWeekStartIso(now));
         const currentSchedule = getCurrentCalendarScheduleForPrompt("character", charId, now);
         const charSlot = resolveBinding(bindings, charId, "group_chat");
+        const lineWorldBook = lineSession?.lineWorldBookId
+            ? allWorldBooks.find(book => book.id === lineSession.lineWorldBookId)
+            : undefined;
         const worldBooks = promptProfile?.enableWorldBooks === false
             ? []
-            : (charSlot.worldBookIds || []).map(id => allWorldBooks.find(w => w.id === id)).filter(Boolean) as typeof allWorldBooks;
+            : lineWorldBook
+                ? [lineWorldBook]
+                : (charSlot.worldBookIds || []).map(id => allWorldBooks.find(w => w.id === id)).filter(Boolean) as typeof allWorldBooks;
         const { wbActivationContext } = prepareShortTermContext(charId, "group_chat", {
             userName,
             excludeGroupSessionId: isOfflineMode ? undefined : session.id,
