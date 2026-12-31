@@ -11,6 +11,8 @@ import {
     resolveUserIdentity,
     loadUserIdentities,
     saveUserIdentities,
+    loadBindingConfig,
+    saveBindingConfig,
 } from "@/lib/settings-storage";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
 import type { UserIdentity, UserIdentityAccount } from "@/components/settings/user-identity";
@@ -550,6 +552,14 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 <UserAccountSheet
                     identity={identity}
                     activeAccountId={undefined}
+                    identityOptions={loadUserIdentities()}
+                    onSelectIdentity={(identityId) => {
+                        const config = loadBindingConfig();
+                        config.globalDefaults = { ...config.globalDefaults, userIdentityId: identityId };
+                        saveBindingConfig(config);
+                        window.dispatchEvent(new CustomEvent("user-identity-updated"));
+                        setIdentity(resolveUserIdentity());
+                    }}
                     onSelect={() => {}}
                     onSave={(accounts: UserIdentityAccount[]) => {
                         const all = loadUserIdentities();
@@ -559,6 +569,16 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         all[index] = updated;
                         saveUserIdentities(all);
                         setIdentity(updated);
+                        window.dispatchEvent(new CustomEvent("user-identity-updated"));
+                    }}
+                    onSavePrimary={(updated: Partial<UserIdentity>) => {
+                        const all = loadUserIdentities();
+                        const index = all.findIndex(item => item.id === identity.id);
+                        if (index < 0) return;
+                        all[index] = { ...all[index], ...updated };
+                        saveUserIdentities(all);
+                        setIdentity(all[index]);
+                        window.dispatchEvent(new CustomEvent("user-identity-updated"));
                     }}
                     onClose={() => setShowUserAccounts(false)}
                 />
