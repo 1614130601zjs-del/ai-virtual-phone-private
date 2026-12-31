@@ -1305,6 +1305,24 @@ export function createChatLineSession(contactId: string, lineName: string, optio
     return session;
 }
 
+/** 设置单条支线的角色头像。avatarId 为空时恢复继承角色头像。 */
+export function setChatLineAvatar(sessionId: string, avatarId?: string): ChatSession {
+    const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId && !item.isGroup);
+    if (!target) throw new Error("找不到这条聊天支线");
+    const overrides = { ...(target.avatarOverrides || {}) };
+    if (avatarId) overrides[target.contactId] = avatarId;
+    else delete overrides[target.contactId];
+    const updated = { ...target, avatarOverrides: Object.keys(overrides).length ? overrides : undefined };
+    saveChatSessions(sessions.map(item => item.id === sessionId ? updated : item));
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, {
+            detail: { sessionId, avatarOverrides: updated.avatarOverrides },
+        }));
+    }
+    return updated;
+}
+
 export function renameChatLineSession(sessionId: string, lineName: string): ChatSession {
     const name = lineName.trim();
     if (!name) throw new Error("支线名称不能为空");
