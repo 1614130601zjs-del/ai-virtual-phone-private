@@ -72,7 +72,7 @@ import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 
 type Level = "global" | "character" | "app";
-type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "presetId" | "userIdentityId";
+type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "memorySummaryModelId" | "embeddingModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "presetId" | "userIdentityId";
 type MultiBindingField = "worldBookIds" | "regexIds";
 type BindingField = SingleBindingField | MultiBindingField;
 type AuxBindingField = "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId" | "mixologyApiConfigId";
@@ -85,6 +85,8 @@ const BINDING_FIELD_VISUALS: Record<BindingField, { icon: LucideIcon; color: str
     onlineModelId: { icon: Code2, color: BINDING_ACCENTS.api },
     offlineModelId: { icon: Code2, color: BINDING_ACCENTS.api },
     mcpModelId: { icon: Code2, color: BINDING_ACCENTS.api },
+    memorySummaryModelId: { icon: Brain, color: BINDING_ACCENTS.memory },
+    embeddingModelId: { icon: Box, color: BINDING_ACCENTS.embedding },
     imageApiConfigId: { icon: Image, color: BINDING_ACCENTS.api },
     imagePresetId: { icon: Layers, color: BINDING_ACCENTS.preset },
     voiceConfigId: { icon: Mic, color: BINDING_ACCENTS.voice },
@@ -517,6 +519,8 @@ export function BindingManager() {
             case "onlineModelId": return "线上模型";
             case "offlineModelId": return "线下模型";
             case "mcpModelId": return "MCP 模型";
+            case "memorySummaryModelId": return "记忆总结模型";
+            case "embeddingModelId": return "向量模型";
             case "imageApiConfigId": return "生图 API";
             case "imagePresetId": return "生图预设";
             case "voiceConfigId": return "语音 API";
@@ -536,6 +540,8 @@ export function BindingManager() {
             case "onlineModelId": return "从线上 API 的可调用模型中选择";
             case "offlineModelId": return "从线下 API 的可调用模型中选择";
             case "mcpModelId": return "从 MCP API 的可调用模型中选择";
+            case "memorySummaryModelId": return "从记忆总结 API 的模型列表中选择";
+            case "embeddingModelId": return "从 Embedding API 的模型列表中选择";
             case "imageApiConfigId": return "从生图模型库中选择独立 API 接入";
             case "imagePresetId": return "选择 OpenAI 或 NovelAI 的参数/画师串预设";
             case "voiceConfigId": return "全局语音合成接口";
@@ -570,14 +576,18 @@ export function BindingManager() {
 
     /** hint：名字后面浅灰色括号里的那部分（同名人设靠它分） */
     const getBindingFieldOptions = (field: BindingField, slot: BindingSlot = getCurrentSlot()): { id: string; name: string; hint?: string | null }[] => {
-        if (field === "onlineModelId" || field === "offlineModelId" || field === "mcpModelId") {
+        if (field === "onlineModelId" || field === "offlineModelId" || field === "mcpModelId" || field === "memorySummaryModelId" || field === "embeddingModelId") {
             const inherited = level === "global" ? {} : getInheritedSlot();
             const merged = { ...inherited, ...slot };
             const apiId = field === "onlineModelId"
                 ? (merged.onlineApiConfigId || merged.apiConfigId)
                 : field === "offlineModelId"
                     ? (merged.offlineApiConfigId || merged.apiConfigId)
-                    : merged.mcpApiConfigId;
+                    : field === "mcpModelId"
+                        ? merged.mcpApiConfigId
+                        : field === "memorySummaryModelId"
+                            ? (merged.memorySummaryApiConfigId || config.memorySummaryApiConfigId)
+                            : (merged.embeddingApiConfigId || config.embeddingApiConfigId);
             const api = apiConfigs.find(item => item.id === apiId);
             const models = api?.selectedModels?.length ? api.selectedModels : (api?.defaultModel ? [api.defaultModel] : []);
             return models.map(model => ({ id: model, name: model }));
@@ -726,8 +736,8 @@ export function BindingManager() {
     ) => {
         const primaryFields: BindingField[] = ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "imageApiConfigId", "imagePresetId", "voiceConfigId"];
         const compactFields: BindingField[] = options?.includeRegex === false
-            ? ["onlineModelId", "offlineModelId", "mcpModelId", "presetId", "worldBookIds"]
-            : ["onlineModelId", "offlineModelId", "mcpModelId", "presetId", "worldBookIds", "regexIds"];
+            ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds"]
+            : ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds", "regexIds"];
         const renderBindingCard = (field: BindingField, variant: "large" | "small" | "wide") => {
             const display = getSlotFieldDisplay(slot, field, emptyText);
             const valueClassName = [
