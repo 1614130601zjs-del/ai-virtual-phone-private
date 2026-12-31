@@ -45,6 +45,7 @@ import type {
     RegexConfig,
 } from "@/lib/settings-types";
 import { CONTENT_APP_IDS, CONTENT_APP_LABELS } from "@/lib/settings-types";
+import { loadImageGenerationSettings } from "@/lib/settings-storage";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import {
     loadBindingConfig,
@@ -70,7 +71,7 @@ import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 
 type Level = "global" | "character" | "app";
-type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "voiceConfigId" | "presetId" | "userIdentityId";
+type SingleBindingField = "apiConfigId" | "onlineApiConfigId" | "offlineApiConfigId" | "mcpApiConfigId" | "onlineModelId" | "offlineModelId" | "mcpModelId" | "imageApiConfigId" | "imagePresetId" | "voiceConfigId" | "presetId" | "userIdentityId";
 type MultiBindingField = "worldBookIds" | "regexIds";
 type BindingField = SingleBindingField | MultiBindingField;
 type AuxBindingField = "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId" | "mixologyApiConfigId";
@@ -83,6 +84,8 @@ const BINDING_FIELD_VISUALS: Record<BindingField, { icon: LucideIcon; color: str
     onlineModelId: { icon: Code2, color: BINDING_ACCENTS.api },
     offlineModelId: { icon: Code2, color: BINDING_ACCENTS.api },
     mcpModelId: { icon: Code2, color: BINDING_ACCENTS.api },
+    imageApiConfigId: { icon: Image, color: BINDING_ACCENTS.api },
+    imagePresetId: { icon: Layers, color: BINDING_ACCENTS.preset },
     voiceConfigId: { icon: Mic, color: BINDING_ACCENTS.voice },
     presetId: { icon: Layers, color: BINDING_ACCENTS.preset },
     worldBookIds: { icon: BookOpen, color: BINDING_ACCENTS.worldBook },
@@ -513,6 +516,8 @@ export function BindingManager() {
             case "onlineModelId": return "线上模型";
             case "offlineModelId": return "线下模型";
             case "mcpModelId": return "MCP 模型";
+            case "imageApiConfigId": return "生图 API";
+            case "imagePresetId": return "生图预设";
             case "voiceConfigId": return "语音 API";
             case "presetId": return "预设";
             case "userIdentityId": return "用户身份";
@@ -530,6 +535,8 @@ export function BindingManager() {
             case "onlineModelId": return "从线上 API 的可调用模型中选择";
             case "offlineModelId": return "从线下 API 的可调用模型中选择";
             case "mcpModelId": return "从 MCP API 的可调用模型中选择";
+            case "imageApiConfigId": return "从生图模型库中选择独立 API 接入";
+            case "imagePresetId": return "选择 OpenAI 或 NovelAI 的参数/画师串预设";
             case "voiceConfigId": return "全局语音合成接口";
             case "presetId": return "全局提示词预设";
             case "userIdentityId": return "全局用户身份";
@@ -580,6 +587,16 @@ export function BindingManager() {
             case "offlineApiConfigId":
             case "mcpApiConfigId":
                 return apiConfigs.filter(c => !c.usageTypes || c.usageTypes.includes("chat")).map(c => ({ id: c.id, name: c.name || c.provider }));
+            case "imageApiConfigId":
+                return (loadImageGenerationSettings().imageApiConnections || []).map(connection => ({ id: connection.id, name: connection.name }));
+            case "imagePresetId": {
+                const image = loadImageGenerationSettings();
+                return [
+                    ...(image.openaiPresets || []).map(preset => ({ id: preset.id, name: `OpenAI · ${preset.name}` })),
+                    ...(image.novelai?.stylePresets || []).map(preset => ({ id: preset.id, name: `NovelAI · ${preset.name}` })),
+                    ...(image.novelai?.presets || []).map(preset => ({ id: preset.id, name: `NovelAI 参数 · ${preset.name}` })),
+                ];
+            }
             case "voiceConfigId":
                 return voiceConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
             case "presetId":
@@ -657,7 +674,8 @@ export function BindingManager() {
     };
 
     const updateAuxField = (field: AuxBindingField, value: string | undefined) => {
-        persist({ ...config, [field]: value || undefined });
+        const nextGlobalDefaults = { ...config.globalDefaults, [field]: value || undefined };
+        persist({ ...config, globalDefaults: nextGlobalDefaults, [field]: value || undefined });
     };
 
     const renderAuxSelect = (
@@ -705,7 +723,7 @@ export function BindingManager() {
         onOpenField: (field: BindingField) => void,
         options?: { includeRegex?: boolean },
     ) => {
-        const primaryFields: BindingField[] = ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "voiceConfigId"];
+        const primaryFields: BindingField[] = ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "imageApiConfigId", "imagePresetId", "voiceConfigId"];
         const compactFields: BindingField[] = options?.includeRegex === false
             ? ["onlineModelId", "offlineModelId", "mcpModelId", "presetId", "worldBookIds"]
             : ["onlineModelId", "offlineModelId", "mcpModelId", "presetId", "worldBookIds", "regexIds"];
