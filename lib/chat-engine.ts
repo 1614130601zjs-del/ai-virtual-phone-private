@@ -1972,7 +1972,12 @@ export async function buildChatPromptMessages(
     const attachedImages = config.enableImageRecognition === true ? options?.attachedImages : undefined;
     const currentAccountPairKey = getChatSessionAccountPairKey(session);
     // 被角色拉黑期间的消息只留在用户端；即使之后解除拉黑，也不会倒灌进角色历史。
-    const visibleHistory = history.filter(message => message.hiddenFromCharacterAccountPair !== currentAccountPairKey);
+    // 酒馆开场白默认仅作为本地聊天记录展示；只有用户显式选择线上注入时才进入普通线上上下文。
+    // 线下生成模式仍可读取这些记录，保持本地剧情连续性。
+    const visibleHistory = history.filter(message =>
+        message.hiddenFromCharacterAccountPair !== currentAccountPairKey
+        && (message.localOnly !== true || options?.appTags?.includes("offline") === true),
+    );
     const historyForPrompt: ChatMessage[] = attachedImages?.length
         ? [
             ...visibleHistory,
