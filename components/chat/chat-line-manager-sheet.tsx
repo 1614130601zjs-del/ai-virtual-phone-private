@@ -39,6 +39,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [useGreeting, setUseGreeting] = useState(true);
     const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
     const [customGreeting, setCustomGreeting] = useState("");
+    const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
     const [avatarPreviews, setAvatarPreviews] = useState<Record<string, string>>({});
     const [avatarCropSessionId, setAvatarCropSessionId] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -100,6 +101,19 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
             setNewName("");
             setCustomGreeting("");
             refresh();
+            if (dedicatedWorldBook && lineWorldBookId) {
+                const shouldOpenWorldBook = window.confirm("专属世界书已复制完成。现在跳转到这本世界书，调整它的条目吗？");
+                if (shouldOpenWorldBook) {
+                    sessionStorage.setItem("float-open-worldbook-id", lineWorldBookId);
+                    window.dispatchEvent(new CustomEvent("open-app", { detail: { appId: "settings" } }));
+                    window.setTimeout(() => {
+                        window.dispatchEvent(new CustomEvent("settings-navigate", { detail: { page: "worldbook" } }));
+                        window.dispatchEvent(new CustomEvent("worldbook-open-book", { detail: { bookId: lineWorldBookId } }));
+                    }, 250);
+                    onClose();
+                    return;
+                }
+            }
             switchTo(created.id);
         } catch (error) {
             window.alert(error instanceof Error ? error.message : "创建存档失败");
@@ -299,6 +313,11 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                     <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\s+/g, " ").slice(0, 48)}</option>
                                 ))}
                             </select>
+                            {customGreeting.trim() || (selectedGreetingIndex >= 0 && characterGreetings[selectedGreetingIndex]) ? (
+                                <button type="button" className="ui-btn ui-btn-outline w-full" onClick={() => setPreviewGreeting(customGreeting.trim() || characterGreetings[selectedGreetingIndex] || "")}>
+                                    查看完整开场白
+                                </button>
+                            ) : null}
                             {characterGreetings.length === 0 && (
                                 <p className="text-xs text-[var(--c-icon)]">当前角色尚未保存酒馆开场白。重新导入这张酒馆卡后，这里会列出默认开场和全部备用开场；也可以直接填写本存档专属开场白。</p>
                             )}
@@ -307,6 +326,17 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     )}
                 </div>
 
+                {previewGreeting !== null && (
+                    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4" onClick={() => setPreviewGreeting(null)}>
+                        <div className="w-full max-w-lg max-h-[80vh] overflow-hidden rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] shadow-xl" onClick={event => event.stopPropagation()}>
+                            <div className="flex items-center justify-between border-b border-[var(--c-border)] px-4 py-3">
+                                <span className="font-semibold text-[var(--c-text)]">完整开场白</span>
+                                <button type="button" className="ui-bare-btn" onClick={() => setPreviewGreeting(null)} aria-label="关闭">×</button>
+                            </div>
+                            <div className="max-h-[65vh] overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 text-sm leading-6 text-[var(--c-text)]">{previewGreeting}</div>
+                        </div>
+                    </div>
+                )}
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
                     <div className="text-sm font-medium text-[var(--c-text)]">导入聊天记录到当前存档</div>
                     <div className="flex items-center gap-2">
