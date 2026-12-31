@@ -159,9 +159,12 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
         const refreshSessions = () => setSessions(loadChatSessions());
         window.addEventListener("weixin-messages-updated", refreshSessions);
         window.addEventListener("chat-messages-updated", refreshSessions);
+        // 切换当前 User 后立即重算「当前」范围的会话列表。
+        window.addEventListener("user-identity-changed", refreshSessions);
         return () => {
             window.removeEventListener("weixin-messages-updated", refreshSessions);
             window.removeEventListener("chat-messages-updated", refreshSessions);
+            window.removeEventListener("user-identity-changed", refreshSessions);
         };
     }, []);
 
