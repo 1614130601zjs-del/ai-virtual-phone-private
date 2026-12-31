@@ -9,9 +9,12 @@ import {
     saveFollowUpConfig,
     getDefaultFollowUpConfig,
     resolveUserIdentity,
+    loadUserIdentities,
+    saveUserIdentities,
 } from "@/lib/settings-storage";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
-import type { UserIdentity } from "@/components/settings/user-identity";
+import type { UserIdentity, UserIdentityAccount } from "@/components/settings/user-identity";
+import { UserAccountSheet } from "./user-account-sheet";
 import { getApiLogs, clearApiLogs, type DebugInfo } from "@/lib/chat-engine";
 import type { FollowUpConfig } from "@/lib/settings-storage";
 import { PageShell } from "@/components/ui/page-shell";
@@ -166,6 +169,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
     const [showMomentsSettings, setShowMomentsSettings] = useState(false);
     const [showWalletPanel, setShowWalletPanel] = useState(false);
     const [identity, setIdentity] = useState<UserIdentity | null>(null);
+    const [showUserAccounts, setShowUserAccounts] = useState(false);
     // 主页网名：点名字设置；设了就在这里显示它，朋友圈开了「朋友圈显示网名」时顶上也用它
     const [homeNickname, setHomeNickname] = useState(() => loadChatHomeNickname());
     const [homeNicknameDraft, setHomeNicknameDraft] = useState<string | null>(null);
@@ -391,10 +395,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     <button
                         type="button"
                         className="mx-4 mb-4 rounded-2xl border border-[var(--c-card-border)] bg-[var(--c-card)] px-4 py-3.5 flex items-center gap-3 text-left"
-                        onClick={() => {
-                            window.dispatchEvent(new CustomEvent("mascot-navigate", { detail: { app: "settings", mode: "identity" } }));
-                            onClose();
-                        }}
+                        onClick={() => setShowUserAccounts(true)}
                     >
                         <div className="w-10 h-10 rounded-xl bg-[var(--c-page-body-bg)] flex items-center justify-center shrink-0">
                             <User size={20} className="text-[var(--c-icon)]" />
@@ -544,6 +545,24 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     </div>
                 </div>
             </PageShell>
+
+            {showUserAccounts && identity && (
+                <UserAccountSheet
+                    identity={identity}
+                    activeAccountId={undefined}
+                    onSelect={() => {}}
+                    onSave={(accounts: UserIdentityAccount[]) => {
+                        const all = loadUserIdentities();
+                        const index = all.findIndex(item => item.id === identity.id);
+                        if (index < 0) return;
+                        const updated = { ...all[index], alternateAccounts: accounts };
+                        all[index] = updated;
+                        saveUserIdentities(all);
+                        setIdentity(updated);
+                    }}
+                    onClose={() => setShowUserAccounts(false)}
+                />
+            )}
 
             {/* 主页网名：点上面的名字打开 */}
             {homeNicknameDraft !== null && (
