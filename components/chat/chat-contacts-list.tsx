@@ -352,7 +352,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
             </div>
 
             {/* Friend Request List Modal */}
-            {showRequestList && typeof document !== "undefined" && createPortal((
+            {showRequestList && typeof document !== "undefined" && createPortal(
                 <div className="modal-overlay" onClick={() => setShowRequestList(false)}>
                     <div className="modal-dialog freq-dialog" onClick={e => e.stopPropagation()}>
                         <div className="ts-17 font-semibold text-center text-[var(--c-text-title)]">
@@ -379,7 +379,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                                     <div className="freq-avatar-fallback">
                                                         {display.name[0]}
                                                     </div>
-                                                ), document.body)}
+                                                )}
                                             </div>
                                             <div className="flex-1 overflow-hidden">
                                                 <div className="menu-label font-medium truncate">
@@ -401,7 +401,8 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                             关闭
                         </button>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* Friend Request Detail Modal */}
