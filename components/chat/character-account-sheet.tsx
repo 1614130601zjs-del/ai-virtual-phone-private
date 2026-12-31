@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { AvatarCropDialog } from "@/components/chat/avatar-crop-dialog";
 import { BottomSheet } from "@/components/ui/modal";
 import type { Character, CharacterAccount } from "@/lib/character-types";
 
@@ -15,6 +16,7 @@ type Props = {
 };
 
 const newId = () => `char_account_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result as string); reader.onerror = () => reject(new Error("图片读取失败")); reader.readAsDataURL(blob); });
 
 const actionButtonStyle = {
   border: "1px solid var(--c-border, rgba(30, 41, 59, .12))",
@@ -36,6 +38,8 @@ export function CharacterAccountSheet({ character, activeAccountId, onSelect, on
   const [persona, setPersona] = useState("");
   const [personality, setPersonality] = useState("");
   const [profile, setProfile] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
 
   const startEdit = (account?: CharacterAccount) => {
     setEditingId(account?.id || newId());
@@ -150,7 +154,7 @@ export function CharacterAccountSheet({ character, activeAccountId, onSelect, on
               <span style={{ color: "var(--c-text-secondary, #9299a3)", fontSize: 11 }}>信息可随时修改</span>
             </div>
             <input style={fieldStyle} value={name} onChange={event => setName(event.target.value)} placeholder="账号昵称（必填）" />
-            <input style={fieldStyle} value={avatar} onChange={event => setAvatar(event.target.value)} placeholder="头像 URL（可留空）" />
+            <div style={{ display: "grid", gap: 8 }}><div style={{ display: "flex", alignItems: "center", gap: 10 }}>{avatar ? <img src={avatar} alt="头像预览" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "cover" }} /> : <span style={{ width: 52, height: 52, borderRadius: 14, display: "grid", placeItems: "center", background: "var(--c-page-body-bg, #eef0f3)", color: "var(--c-text-secondary, #64748b)", fontSize: 12 }}>头像</span>}<button type="button" onClick={() => fileInputRef.current?.click()} style={actionButtonStyle}>上传并裁剪</button></div><input ref={fileInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={event => { const file = event.target.files?.[0]; if (file) setCropFile(file); event.target.value = ""; }} /><input style={fieldStyle} value={avatar} onChange={event => setAvatar(event.target.value)} placeholder="或粘贴头像 URL（可留空）" /></div>
             <input style={fieldStyle} value={profile} onChange={event => setProfile(event.target.value)} placeholder="对外简介（可留空）" />
             <textarea style={{ ...fieldStyle, minHeight: 88, resize: "vertical" }} value={persona} onChange={event => setPersona(event.target.value)} placeholder="小号人设（留空则继承主号）" rows={4} />
             <textarea style={{ ...fieldStyle, minHeight: 72, resize: "vertical" }} value={personality} onChange={event => setPersonality(event.target.value)} placeholder="说话风格 / 性格（留空则继承主号）" rows={3} />
