@@ -120,7 +120,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
 
         setPendingRequests(getPendingFriendRequests());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userScope]);
+    }, [userScope, identity?.id]);
 
     useEffect(() => {
         refresh();
