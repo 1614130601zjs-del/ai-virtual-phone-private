@@ -35,6 +35,7 @@ import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
 import { loadKeepAlive, saveKeepAlive } from "@/lib/weixin-storage";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import { readPwaDisplayPreference, writePwaDisplayPreference } from "@/lib/pwa-display-mode";
+import { AvatarShapeSettings } from "@/components/chat/avatar-shape-settings";
 
 export const SettingsContext = createContext<{
     setSubpageTitle: (title: string | null) => void;
@@ -330,10 +331,15 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         switch (currentPage) {
             case "chatAppearance": {
                 const style = loadGlobalChatStyle();
-                return <ChatLayoutPage embedded value={style.layout} customCSS={style.css} onBack={() => {}} onSave={(layout, css) => {
-                    saveGlobalChatStyle({ layout, css });
-                    onNotice("全局聊天排版已保存");
-                }} />;
+                return (
+                    <div className="flex flex-col gap-4">
+                        <AvatarShapeSettings />
+                        <ChatLayoutPage embedded value={style.layout} customCSS={style.css} onBack={() => {}} onSave={(layout, css) => {
+                            saveGlobalChatStyle({ layout, css });
+                            onNotice("全局聊天排版已保存");
+                        }} />
+                    </div>
+                );
             }
             case "models":
                 return (
