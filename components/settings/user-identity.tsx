@@ -233,7 +233,14 @@ export function UserIdentitySettings() {
             const groupMutes = { ...(session.groupMutes || {}) };
             delete groupMutes[memberKey];
             if (wasPrimary) delete groupMutes.self;
-            const groupAdminIds = (session.groupAdminIds || []).filter(key => key !== memberKey && !(wasPrimary && key === "self"));
+            const nextOwnerLegacyKey = nextOwner?.type === "user"
+                ? (nextOwner.userIdentityId === remainingUserIds[0] ? "self" : undefined)
+                : nextOwner?.type === "character" && !nextOwner.characterAccountId ? nextOwner.characterId : undefined;
+            const groupAdminIds = (session.groupAdminIds || []).filter(key =>
+                key !== memberKey
+                && !(wasPrimary && key === "self")
+                && !(ownerRemoved && nextOwner && (key === nextOwner.id || key === nextOwnerLegacyKey))
+            );
             const userIdentityNicknames = { ...(session.userIdentityNicknames || {}) };
             delete userIdentityNicknames[id];
 
