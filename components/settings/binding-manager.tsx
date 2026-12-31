@@ -750,7 +750,7 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         reasoningTranslateApiConfigId: "reasoningTranslateModelId",
         qaApiConfigId: "qaModelId",
         mixologyApiConfigId: "mixologyModelId",
-    })[field];
+    } as const)[field];
 
     const getAuxChoiceValue = (field: AuxBindingField): string | undefined => {
         const modelField = auxModelField(field);
