@@ -226,13 +226,11 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             </button>
                             <div className="flex flex-wrap items-center justify-end gap-1 w-full">
                                 {!item.isDefaultLine && (
-                                    <>
-                                        <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => promoteToMain(item)} aria-label="设为主展示" title="设为主展示"><Star size={14} />设为主展示</button>
-                                        <button type="button" className="ui-bare-btn" onClick={() => toggleHomeDisplay(item)} aria-label={isChatSessionShownOnHome(item) ? "收纳到存档" : "展开到聊天主页"} title={isChatSessionShownOnHome(item) ? "收纳" : "展开"}>
-                                            {isChatSessionShownOnHome(item) ? <EyeOff size={16} /> : <Eye size={16} />}
-                                        </button>
-                                    </>
+                                    <button type="button" className="ui-btn ui-btn-outline text-xs px-2 py-1" onClick={() => promoteToMain(item)} aria-label="设为主展示" title="设为主展示"><Star size={14} />设为主展示</button>
                                 )}
+                                <button type="button" className="ui-bare-btn" onClick={() => toggleHomeDisplay(item)} aria-label={isChatSessionShownOnHome(item) ? "从聊天主页收纳" : "展开到聊天主页"} title={isChatSessionShownOnHome(item) ? "从主页收纳" : "展开到主页"}>
+                                    {isChatSessionShownOnHome(item) ? <EyeOff size={16} /> : <Eye size={16} />}
+                                </button>
                                 <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--c-input)] shrink-0 border border-[var(--c-border)]">
                                     {avatarPreviews[item.id] || (item.id === session.id ? avatarUrls[item.contactId] : "") ? (
                                         <img src={avatarPreviews[item.id] || avatarUrls[item.contactId]} alt="" className="w-full h-full object-cover" />
