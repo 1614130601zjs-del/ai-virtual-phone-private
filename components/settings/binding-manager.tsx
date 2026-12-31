@@ -614,20 +614,16 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
     /** hint：名字后面浅灰色括号里的那部分（同名人设靠它分） */
     const getBindingFieldOptions = (field: BindingField, slot: BindingSlot = getCurrentSlot()): { id: string; name: string; hint?: string | null }[] => {
         if (field === "onlineModelId" || field === "offlineModelId" || field === "mcpModelId" || field === "memorySummaryModelId" || field === "embeddingModelId") {
-            const inherited = level === "global" ? {} : getInheritedSlot();
-            const merged = { ...inherited, ...slot };
-            const apiId = field === "onlineModelId"
-                ? (merged.onlineApiConfigId || merged.apiConfigId)
-                : field === "offlineModelId"
-                    ? (merged.offlineApiConfigId || merged.apiConfigId)
-                    : field === "mcpModelId"
-                        ? merged.mcpApiConfigId
-                        : field === "memorySummaryModelId"
-                            ? (merged.memorySummaryApiConfigId || config.memorySummaryApiConfigId)
-                            : (merged.embeddingApiConfigId || config.embeddingApiConfigId);
-            const api = apiConfigs.find(item => item.id === apiId);
-            const models = api?.selectedModels?.length ? api.selectedModels : (api?.defaultModel ? [api.defaultModel] : []);
-            return models.map(model => ({ id: model, name: model }));
+            const usageByField = {
+                onlineModelId: "chat", offlineModelId: "chat", mcpModelId: "chat",
+                memorySummaryModelId: "memorySummary", embeddingModelId: "embedding",
+            } as const;
+            return apiConfigs
+                .filter(api => !api.usageTypes || api.usageTypes.includes(usageByField[field]))
+                .flatMap(api => {
+                    const models = api.selectedModels?.length ? api.selectedModels : (api.defaultModel ? [api.defaultModel] : []);
+                    return models.map(model => ({ id: `${api.id}::${model}`, name: `[${api.name || api.provider}] ${model}` }));
+                });
         }
         switch (field) {
             case "apiConfigId":
@@ -668,6 +664,35 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
             : slot.userIdentityId ? [slot.userIdentityId] : []
     );
 
+    const isModelBindingField = (field: BindingField): field is "onlineModelId" | "offlineModelId" | "mcpModelId" | "memorySummaryModelId" | "embeddingModelId" =>
+        field === "onlineModelId" || field === "offlineModelId" || field === "mcpModelId" || field === "memorySummaryModelId" || field === "embeddingModelId";
+
+    const modelApiField = (field: "onlineModelId" | "offlineModelId" | "mcpModelId" | "memorySummaryModelId" | "embeddingModelId"): keyof BindingSlot =>
+        field === "onlineModelId" ? "onlineApiConfigId"
+            : field === "offlineModelId" ? "offlineApiConfigId"
+                : field === "mcpModelId" ? "mcpApiConfigId"
+                    : field === "memorySummaryModelId" ? "memorySummaryApiConfigId" : "embeddingApiConfigId";
+
+    const modelChoiceValue = (slot: BindingSlot, field: "onlineModelId" | "offlineModelId" | "mcpModelId" | "memorySummaryModelId" | "embeddingModelId"): string | undefined => {
+        const apiField = modelApiField(field);
+        const apiId = slot[apiField] as string | undefined;
+        const modelId = slot[field];
+        return apiId && modelId ? `${apiId}::${modelId}` : undefined;
+    };
+
+    const selectModelChoice = (field: BindingField, choiceId: string) => {
+        if (!isModelBindingField(field)) {
+            handleUpdate(field, choiceId);
+            return;
+        }
+        const separator = choiceId.indexOf("::");
+        if (separator < 1) return;
+        const apiId = choiceId.slice(0, separator);
+        const modelId = choiceId.slice(separator + 2);
+        const patch = { [modelApiField(field)]: apiId, [field]: modelId } as Partial<BindingSlot>;
+        handleUpdatePatch(patch);
+    };
+
     const getSlotFieldValueDisplay = (slot: BindingSlot, field: BindingField): { text: string; isEmpty: boolean } => {
         const options = getBindingFieldOptions(field, slot);
         if (field === "userIdentityId") {
@@ -684,7 +709,7 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
             }
             return { text: `${selectedIds.length} 项已选`, isEmpty: false };
         }
-        const value = slot[field];
+        const value = isModelBindingField(field) ? modelChoiceValue(slot, field) : slot[field];
         const selected = options.find(item => item.id === value);
         if (!selected) return { text: "", isEmpty: true };
         return { text: selected.hint ? `${selected.name}（${selected.hint}）` : selected.name, isEmpty: false };
@@ -774,10 +799,10 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         options?: { includeRegex?: boolean },
     ) => {
         const primaryFields: BindingField[] = modelOnly
-            ? ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "imageApiConfigId", "imagePresetId"]
+            ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "imageApiConfigId", "imagePresetId"]
             : ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "imageApiConfigId", "imagePresetId", "voiceConfigId"];
         const compactFields: BindingField[] = modelOnly
-            ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId"]
+            ? []
             : options?.includeRegex === false
                 ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds"]
                 : ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds", "regexIds"];
@@ -908,7 +933,7 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         const isMulti = isMultiBindingField(field);
         const hideUnsetOption = isRequiredGlobalField(field);
         const selectedIds = isMulti ? (config.globalDefaults[field] || []).filter(id => options.some(item => item.id === id)) : [];
-        const selectedValue = !isMulti ? config.globalDefaults[field] : undefined;
+        const selectedValue = !isMulti ? (isModelBindingField(field) ? modelChoiceValue(config.globalDefaults, field) : config.globalDefaults[field]) : undefined;
 
         const clearSelection = () => {
             updateGlobalSlot(field, undefined);
@@ -1036,7 +1061,7 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         const options = getBindingFieldOptions(field);
         const isMulti = isMultiBindingField(field);
         const selectedIds = isMulti ? ((currentSlot[field as MultiBindingField] || []).filter(id => options.some(item => item.id === id))) : [];
-        const selectedValue = !isMulti ? currentSlot[field as SingleBindingField] : undefined;
+        const selectedValue = !isMulti ? (isModelBindingField(field) ? modelChoiceValue(currentSlot, field) : currentSlot[field as SingleBindingField]) : undefined;
         const emptyLabel = level === "global" ? "未设置" : getInheritedFieldLabel(field, inheritLabel);
         // 角色 / 应用层的身份可以多选：一个角色绑好几个面具，先点的那个是主身份
         const isIdentityMulti = field === "userIdentityId" && level !== "global";
