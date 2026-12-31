@@ -62,7 +62,7 @@ export function getGroupRole(session: ChatSession, key: string): GroupRole {
 /** Group permissions are keyed by exact member identity; legacy keys remain readable. */
 export function isGroupMemberKey(session: ChatSession, key: string): boolean {
     const members = getGroupMemberIdentities(session);
-    if (session.groupMembers?.length) return members.some(member => member.id === key);
+    if (members.some(member => member.id === key)) return true;
     if (key === GROUP_SELF_KEY) return !session.isSpectator;
     return (session.participantIds || []).includes(key);
 }
@@ -435,9 +435,9 @@ export function buildGroupRosterMacro(
     };
     const ownerKey = getGroupOwnerKey(session);
     const adminKeys = (session.groupAdminIds || []).filter(key => key !== ownerKey && isGroupMemberKey(session, key));
-    const exactMembers = session.groupMembers?.length ? session.groupMembers.map(member => member.id) : [];
-    const allKeys: string[] = exactMembers.length
-        ? exactMembers
+    const identityMembers = getGroupMemberIdentities(session);
+    const allKeys: string[] = identityMembers.length
+        ? identityMembers.map(member => member.id)
         : [...(session.isSpectator ? [] : [GROUP_SELF_KEY]), ...memberNames.map(m => m.id)];
     const plainKeys = allKeys.filter(key => key !== ownerKey && !adminKeys.includes(key));
 
