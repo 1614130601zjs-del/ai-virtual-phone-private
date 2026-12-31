@@ -1251,16 +1251,6 @@ export function ChatSettingsPanel({
                         </div>
                     </div>
                     {!session.isGroup && (
-                        <button className="menu-item" onClick={() => setShowChatApiPicker(true)}>
-                            <ChatInfoIcon icon={Code} color={BINDING_ACCENTS.api} />
-                            <div className="menu-label-group"><span className="menu-label">聊天 API</span></div>
-                            <div className="menu-right">
-                                <span className="menu-desc mr-1">{chatApiLabel}</span>
-                                <ChevronRight size={16} />
-                            </div>
-                        </button>
-                    )}
-                    {!session.isGroup && (
                         <button className="menu-item" onClick={() => setShowChatWorldBookPicker(true)}>
                             <ChatInfoIcon icon={BookOpen} color={BINDING_ACCENTS.worldBook} />
                             <div className="menu-label-group"><span className="menu-label">聊天世界书</span></div>
