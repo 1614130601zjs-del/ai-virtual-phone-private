@@ -1054,10 +1054,30 @@ function getActiveImageApiConnection(settings: ImageGenerationSettings) {
 
 export function isImageGenerationConfigured(settings: ImageGenerationSettings = loadImageGenerationSettings()): boolean {
   if (!settings.enabled) return false;
-  const connection = getActiveImageApiConnection(settings);
-  if (settings.provider === "novelai") return Boolean((connection?.apiKey || settings.novelai?.apiKey)?.trim());
-  const preset = settings.openaiPresets?.find(item => item.id === settings.activeOpenAiPresetId) || settings.openaiPresets?.[0];
-  const active = preset ? { ...settings, ...preset } : settings;
+  const binding = resolveBinding(loadBindingConfig(), undefined, "chat");
+  const effective = { ...settings };
+  if (binding.imageApiConfigId) {
+    const selected = settings.imageApiConnections?.find(item => item.id === binding.imageApiConfigId);
+    if (selected) {
+      effective.activeImageApiConnectionId = selected.id;
+      effective.provider = selected.provider;
+    }
+  }
+  if (binding.imagePresetId) {
+    const openAiPreset = settings.openaiPresets?.find(item => item.id === binding.imagePresetId);
+    const novelAiPreset = settings.novelai?.stylePresets?.find(item => item.id === binding.imagePresetId);
+    if (openAiPreset) {
+      effective.activeOpenAiPresetId = openAiPreset.id;
+      effective.provider = "openai";
+    } else if (novelAiPreset) {
+      effective.novelai = { ...settings.novelai, activeStylePresetId: novelAiPreset.id };
+      effective.provider = "novelai";
+    }
+  }
+  const connection = getActiveImageApiConnection(effective);
+  if (effective.provider === "novelai") return Boolean((connection?.apiKey || effective.novelai?.apiKey)?.trim());
+  const preset = effective.openaiPresets?.find(item => item.id === effective.activeOpenAiPresetId) || effective.openaiPresets?.[0];
+  const active = preset ? { ...effective, ...preset } : effective;
   return Boolean((connection?.apiKey || active.apiKey).trim() && (connection?.baseUrl || active.baseUrl).trim() && active.model.trim());
 }
 
@@ -1069,35 +1089,35 @@ export async function generateImageFromConfiguredApi(params: {
   signal?: AbortSignal;
 }): Promise<ImageGenerationResult | null> {
   let settings = params.settings ?? loadImageGenerationSettings();
-  if (params.characterId) {
-    const binding = resolveBinding(loadBindingConfig(), params.characterId, "chat");
-    const next = { ...settings };
-    if (binding.imageApiConfigId) {
-      const selectedConnection = settings.imageApiConnections?.find(item => item.id === binding.imageApiConfigId);
-      if (selectedConnection) {
-        next.activeImageApiConnectionId = selectedConnection.id;
-        next.provider = selectedConnection.provider;
-      }
+  const binding = resolveBinding(loadBindingConfig(), params.characterId, "chat");
+  const next = { ...settings };
+  if (binding.imageApiConfigId) {
+    const selectedConnection = settings.imageApiConnections?.find(item => item.id === binding.imageApiConfigId);
+    if (selectedConnection) {
+      next.activeImageApiConnectionId = selectedConnection.id;
+      next.provider = selectedConnection.provider;
     }
-    if (binding.imagePresetId) {
-      if (settings.openaiPresets?.some(item => item.id === binding.imagePresetId)) {
-        next.activeOpenAiPresetId = binding.imagePresetId;
-        next.provider = "openai";
-      }
-      if (settings.novelai?.stylePresets?.some(item => item.id === binding.imagePresetId)) {
-        next.novelai = {
-          ...settings.novelai,
-          activeStylePresetId: binding.imagePresetId,
-          characterStylePresetBindings: {
-            ...(settings.novelai.characterStylePresetBindings || {}),
-            [params.characterId]: binding.imagePresetId,
-          },
-        };
-        next.provider = "novelai";
-      }
-    }
-    settings = next;
   }
+  if (binding.imagePresetId) {
+    if (settings.openaiPresets?.some(item => item.id === binding.imagePresetId)) {
+      next.activeOpenAiPresetId = binding.imagePresetId;
+      next.provider = "openai";
+    }
+    if (settings.novelai?.stylePresets?.some(item => item.id === binding.imagePresetId)) {
+      next.novelai = {
+        ...settings.novelai,
+        activeStylePresetId: binding.imagePresetId,
+        characterStylePresetBindings: params.characterId
+          ? {
+              ...(settings.novelai.characterStylePresetBindings || {}),
+              [params.characterId]: binding.imagePresetId,
+            }
+          : settings.novelai.characterStylePresetBindings,
+      };
+      next.provider = "novelai";
+    }
+  }
+  settings = next;
   if (!settings.enabled) return null;
 
   const description = params.description.trim();
