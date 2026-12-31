@@ -10,6 +10,7 @@ import {
     ChevronRight,
     Code2,
     Languages,
+    Image,
     Layers,
     Martini,
     Mic,
