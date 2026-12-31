@@ -232,6 +232,7 @@ function buildPromptRenderItems(
         }
         const byGroup = new Map<string, Prompt[]>();
         for (const prompt of allPrompts) {
+            if (!participates(prompt)) continue;
             const groupKey = prompt.group?.trim() || "其他";
             const group = byGroup.get(groupKey) || [];
             group.push(prompt);
@@ -240,6 +241,10 @@ function buildPromptRenderItems(
         const result: PromptRenderItem[] = [];
         const seenGroups = new Set<string>();
         for (const prompt of allPrompts) {
+            if (!participates(prompt)) {
+                result.push({ type: "item", prompt });
+                continue;
+            }
             const groupKey = prompt.group?.trim() || "其他";
             if (seenGroups.has(groupKey)) continue;
             seenGroups.add(groupKey);
