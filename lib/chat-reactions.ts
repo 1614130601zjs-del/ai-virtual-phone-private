@@ -43,7 +43,8 @@ export function getCharReactions(session: Pick<ChatSession, "charReactions"> | n
 }
 
 /** {{quickReactions}} 宏：角色能贴的表情「💗、❕、💦」（宏名沿用，内容是 TA 的回应表情，不是双击用的快捷回应） */
-export function formatQuickReactionsForPrompt(session: Pick<ChatSession, "charReactions"> | null | undefined): string {
+export function formatQuickReactionsForPrompt(session: Pick<ChatSession, "charReactions" | "charReactionEnabled"> | null | undefined): string {
+    if (session?.charReactionEnabled === false) return "";
     return getCharReactions(session).join("、");
 }
 
