@@ -130,7 +130,7 @@ function buildDisplayedPrompts(preset: PresetConfig): Prompt[] {
     return out;
 }
 
-type AppFilterMode = "highlight" | "only-show" | "collapse" | "group-collapse";
+type AppFilterMode = "highlight" | "only-show" | "collapse" | "group-collapse" | "smart-group";
 
 const GENERATION_PARAMETER_OPTIONS: Array<{ key: GenerationParameterKey; label: string; title: string }> = [
     { key: "temperature", label: "Temperature", title: "Temperature" },
@@ -225,6 +225,33 @@ function buildPromptRenderItems(
     };
     const participates = (prompt: Prompt): boolean => !hasFilter || matchesFilter(prompt);
 
+    if (filterMode === "smart-group") {
+        // 只有带有导入分类元数据的预设才启用智能分组；普通 Float 预设保持原有平铺体验。
+        if (!allPrompts.some(prompt => typeof prompt.group === "string" && prompt.group.trim())) {
+            return allPrompts.map(prompt => ({ type: "item", prompt }));
+        }
+        const byGroup = new Map<string, Prompt[]>();
+        for (const prompt of allPrompts) {
+            const groupKey = prompt.group?.trim() || "其他";
+            const group = byGroup.get(groupKey) || [];
+            group.push(prompt);
+            byGroup.set(groupKey, group);
+        }
+        const result: PromptRenderItem[] = [];
+        const seenGroups = new Set<string>();
+        for (const prompt of allPrompts) {
+            const groupKey = prompt.group?.trim() || "其他";
+            if (seenGroups.has(groupKey)) continue;
+            seenGroups.add(groupKey);
+            const group = byGroup.get(groupKey) || [];
+            if (group.length >= 2) {
+                result.push(...makeCollapsedOrExpanded(group, "smart-" + groupKey, groupKey));
+            } else {
+                result.push({ type: "item", prompt });
+            }
+        }
+        return result;
+    }
     if (filterMode === "group-collapse") {
         const byGroup = new Map<string, Prompt[]>();
         for (const prompt of allPrompts) {
@@ -349,7 +376,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
 
     // ── 按 App 筛选（高亮/仅显示/仅折叠/同类折叠） ──
     const [appFilterOpen, setAppFilterOpen] = useState(false);
-    const [appFilterMode, setAppFilterMode] = useState<AppFilterMode>("highlight");
+    const [appFilterMode, setAppFilterMode] = useState<AppFilterMode>("smart-group");
     const [appFilterTags, setAppFilterTags] = useState<Set<string>>(new Set()); // 选中的大类 tag 集合（可多选）
     const [expandedCollapseGroups, setExpandedCollapseGroups] = useState<Set<string>>(new Set()); // 已展开的折叠组 key
 
@@ -2288,6 +2315,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                         { id: "only-show", label: "仅显示", desc: "只显示匹配条目，隐藏其它" },
                                         { id: "collapse", label: "仅折叠", desc: "相邻同类条目折叠为摘要，可点击展开/收起；再次点击退出折叠" },
                                         { id: "group-collapse", label: "同类折叠", desc: "所有同类条目折叠成一组（不管分散在哪）；再次点击退出折叠" },
+                                        { id: "smart-group", label: "智能分组", desc: "按提示词名称和正文自动归类，默认折叠；不改变实际执行顺序" },
                                     ] as const).map(opt => {
                                         const isActive = appFilterMode === opt.id;
                                         return (
@@ -2295,7 +2323,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                 key={opt.id}
                                                 type="button"
                                                 onClick={() => {
-                                                    if (isActive && (opt.id === "collapse" || opt.id === "group-collapse")) {
+                                                    if (isActive && (opt.id === "collapse" || opt.id === "group-collapse" || opt.id === "smart-group")) {
                                                         // 再次点击折叠模式 → 退出折叠（回到高亮，保留 App 选中用于高亮/仅显示）
                                                         setAppFilterMode("highlight");
                                                         setExpandedCollapseGroups(new Set());
