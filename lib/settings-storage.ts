@@ -366,7 +366,13 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
         if (typeof source.wi_format === "string") preset.wi_format = source.wi_format;
         if (typeof source.scenario_format === "string") preset.scenario_format = source.scenario_format;
         if (typeof source.personality_format === "string") preset.personality_format = source.personality_format;
-        preset.prompts = (source.prompts as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item))).map((p, index) => {
+        const sourcePrompts = (source.prompts as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+        // SillyTavern marker entries are insertion slots (chat history, character fields,
+        // world-info slots, examples, etc.), not actual prompt content. Float owns these
+        // runtime slots, so importing empty markers would create duplicate/dead entries.
+        // Keep every content-bearing prompt, including disabled style alternatives.
+        const skippedEmptyMarkerCount = sourcePrompts.filter(p => p.marker === true && !(typeof p.content === "string" && p.content.trim())).length;
+        preset.prompts = sourcePrompts.filter(p => !(p.marker === true && !(typeof p.content === "string" && p.content.trim()))).map((p, index) => {
             const identifier = typeof p.identifier === "string" && p.identifier ? p.identifier : "st_prompt_" + (index + 1);
             return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled !== false, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0 });
         });
@@ -382,7 +388,8 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
             return [{ identifier, enabled: entry.enabled !== false }];
         });
         for (const prompt of preset.prompts) if (!seen.has(prompt.identifier)) preset.prompt_order.push({ identifier: prompt.identifier, enabled: prompt.enabled });
-        preset.description = "从 SillyTavern 导入的主线下预设";
+        const sourceDescription = typeof source.description === "string" ? source.description.trim() : "";
+        preset.description = [sourceDescription, `酒馆导入：已自动跳过 ${skippedEmptyMarkerCount} 个空插槽；保留全部有效创作提示词（包括关闭的可选条目）。`].filter(Boolean).join("\\n\\n");
         return preset;
     } catch { return null; }
 }
