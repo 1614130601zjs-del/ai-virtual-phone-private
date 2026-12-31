@@ -7346,16 +7346,22 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                         const savedCharacterAccount = msg.senderCharacterAccountId
                                                             ? senderBaseCharacter?.alternateAccounts?.find(account => account.id === msg.senderCharacterAccountId)
                                                             : undefined;
-                                                        const senderChar = savedCharacterAccount && senderBaseCharacter ? {
+                                                        const senderMemberKey = session.isGroup && msg.senderCharacterId
+                                                            ? (msg.senderGroupMemberIdentityId || getCharacterGroupMemberKey(session, msg.senderCharacterId, msg.senderCharacterAccountId))
+                                                            : undefined;
+                                                        const senderChar = senderBaseCharacter ? {
                                                             ...senderBaseCharacter,
-                                                            name: savedCharacterAccount.name,
-                                                            avatar: savedCharacterAccount.avatar ?? senderBaseCharacter.avatar,
-                                                            persona: savedCharacterAccount.persona,
-                                                            personality: savedCharacterAccount.personality ?? senderBaseCharacter.personality,
+                                                            ...(savedCharacterAccount ? {
+                                                                name: savedCharacterAccount.name,
+                                                                avatar: savedCharacterAccount.avatar ?? senderBaseCharacter.avatar,
+                                                                persona: savedCharacterAccount.persona,
+                                                                personality: savedCharacterAccount.personality ?? senderBaseCharacter.personality,
+                                                            } : {}),
+                                                            ...(senderMemberKey ? { id: senderMemberKey } : {}),
                                                         } : senderBaseCharacter;
                                                         return (
                                                             <>
-                                                    <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id} sessionId={session.id} personKey={session.isGroup ? (senderChar?.id || "") : session.contactId}>
+                                                    <AvatarFrameOverlay side={session.isGroup ? "npc" : "char"} targetId={senderChar?.id} sessionId={session.id} personKey={session.isGroup ? (senderMemberKey || senderChar?.id || "") : session.contactId}>
                                                     <div onClick={() => {
                                                         if (senderChar) handleCharAvatarTap(senderChar.id);
                                                     }} onDoubleClick={() => {
