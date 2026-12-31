@@ -54,6 +54,7 @@ import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNicknam
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
 import { chatFanwaiSessionId, formatChatFanwaiEpisode, isChatFanwaiInstruction, loadChatFanwaiTemplate, parseChatFanwaiOutput, saveChatFanwaiTemplate, type ChatFanwaiItem, type ChatFanwaiTemplate } from "@/lib/chat-fanwai";
 import { ChatFanwaiTemplateSheet } from "./chat-fanwai-template-sheet";
+import { ChatLineManagerSheet } from "./chat-line-manager-sheet";
 import { StoryRoundJump } from "@/components/story/story-round-jump";
 import { appendChatOfflineTurn, deleteChatOfflineTurn, deleteChatOfflineTurnsFrom, extractThinkingTag, loadChatOfflineTurns, parseOfflineResponse, saveChatOfflineTurns, updateChatOfflineTurn, type ChatOfflineTurn } from "@/lib/chat-offline-storage";
 import { applyDisplayRegex, applyEditRegex } from "@/lib/llm-prompt-assembler";
@@ -63,7 +64,7 @@ import { cancelBailoutKey } from "@/lib/push-bailout-client";
 import { scheduleActiveContactAfterUserMessage } from "@/lib/active-contact-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import type { UserIdentity } from "@/components/settings/user-identity";
-import { AlertCircle, Blocks, Bookmark, Check, Trash2, User, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock, Eye, EyeOff, Gift, ImageDown, Languages, Loader2, MoreHorizontal, X, Bot } from "lucide-react";
+import { AlertCircle, Blocks, Bookmark, Check, Trash2, User, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock, Eye, EyeOff, Gift, ImageDown, Languages, Loader2, MoreHorizontal, X, Bot, GitBranch } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import { loadGlobalChatStyle, GLOBAL_CHAT_STYLE_UPDATED_EVENT } from "@/lib/global-chat-style-storage";
@@ -699,6 +700,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     onOpenRichModal: (modal: RichModalKind) => void;
     onOpenCustomPlusAction: (action: RegisteredCustomAppChatPlusAction) => void;
     onOpenRoleApiSettings: () => void;
+    onOpenChatLines: () => void;
     onStartVideoCall: () => void;
     onStartVoiceCall: () => void;
     onSendText: (text: string, options?: { autoReply?: boolean; thought?: string }) => boolean;
@@ -733,6 +735,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     onOpenRichModal,
     onOpenCustomPlusAction,
     onOpenRoleApiSettings,
+    onOpenChatLines,
     onStartVideoCall,
     onStartVoiceCall,
     onSendText,
@@ -836,7 +839,10 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
         { icon: <Clapperboard size={22} strokeWidth={1.5} color={fanwaiMode ? "var(--c-icon-active)" : "var(--c-text)"} />, label: "番外指令模式", active: fanwaiMode, onClick: onToggleFanwaiMode },
         { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M23 7l-7 5 7 5V7z" /><rect x="1" y="5" width="15" height="14" rx="2" ry="2" /></svg>, label: "视频通话", onClick: onStartVideoCall },
         { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="22" /></svg>, label: "语音通话", onClick: onStartVoiceCall },
-        ...(!isGroup ? [{ icon: <Bot size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "角色 API", onClick: onOpenRoleApiSettings }] : []),
+        ...(!isGroup ? [
+            { icon: <GitBranch size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "聊天存档 / 剧情支线", onClick: onOpenChatLines },
+            { icon: <Bot size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "角色 API", onClick: onOpenRoleApiSettings },
+        ] : []),
         { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>, label: "红包", onClick: () => onOpenRichModal("red_packet") },
         { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><text x="12" y="16" textAnchor="middle" fontSize="12" fill="var(--c-text)" stroke="none">¥</text></svg>, label: "转账", onClick: () => onOpenRichModal(isGroup ? "transfer_target" : "transfer") },
         { icon: <Gift size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "礼物", onClick: () => onOpenRichModal("gift") },
@@ -1397,6 +1403,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [cloudDeletePending, setCloudDeletePending] = useState<{ count: number } | null>(null);
     const [showPlusMenu, setShowPlusMenu] = useState(false);
     const [showRoleApiSettings, setShowRoleApiSettings] = useState(false);
+    const [showChatLineManager, setShowChatLineManager] = useState(false);
     const [customPlusActions, setCustomPlusActions] = useState<RegisteredCustomAppChatPlusAction[]>(() => loadCustomAppChatPlusActions());
     const [activeCustomChatPlus, setActiveCustomChatPlus] = useState<ActiveCustomChatPlus | null>(null);
     const [showSettings, setShowSettings] = useState(false);
@@ -7758,6 +7765,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 	                onOpenRichModal={(modal) => { setShowPlusMenu(false); setRichModal(modal); }}
                 onOpenCustomPlusAction={handleOpenCustomPlusAction}
                 onOpenRoleApiSettings={() => { setShowPlusMenu(false); setShowRoleApiSettings(true); }}
+                onOpenChatLines={() => { setShowPlusMenu(false); setShowChatLineManager(true); }}
                 onStartVideoCall={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVideoCall(true); }}
                 onStartVoiceCall={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVoiceCall(true); }}
                 onSendText={fanwaiMode ? (text) => handleFanwaiSend(text) : handleSendText}
@@ -8424,6 +8432,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     />
                 );
             })()}
+
+            {showChatLineManager && !session.isGroup && (
+                <ChatLineManagerSheet session={session} onClose={() => setShowChatLineManager(false)} />
+            )}
 
             {showRoleApiSettings && !session.isGroup && session.contactId && (
                 <RoleApiSettingsSheet

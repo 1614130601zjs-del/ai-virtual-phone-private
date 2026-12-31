@@ -53,6 +53,12 @@ export type ChatLayoutConfig = {
 export type ChatSession = {
     id: string;
     contactId: string;
+    /** 同一角色下独立剧情支线的显示名称；旧会话默认为主线。 */
+    lineName?: string;
+    /** 主线标记；普通旧会话在迁移时视为主线。 */
+    isDefaultLine?: boolean;
+    /** 支线专属世界书；未设置时继承角色绑定。 */
+    lineWorldBookId?: string;
     lastMessageId?: string;
     lastMessagePreview?: string;
     unreadCount: number;
@@ -837,9 +843,8 @@ function normalizeChatSessions(sessions: ChatSession[]): NormalizedSessionList {
         }
     }
 
+    // 只按 session id 去重。相同角色可以拥有多条独立支线，绝不能再按 contactId 合并。
     const normalized: ChatSession[] = [];
-    const privateIndexByContact = new Map<string, number>();
-
     for (const id of idOrder) {
         const session = byId.get(id);
         if (!session) continue;
@@ -847,21 +852,16 @@ function normalizeChatSessions(sessions: ChatSession[]): NormalizedSessionList {
             normalized.push(session);
             continue;
         }
-
-        const existingIndex = privateIndexByContact.get(session.contactId);
-        if (existingIndex === undefined) {
-            privateIndexByContact.set(session.contactId, normalized.length);
+        // 兼容升级前的会话：没有支线标记的旧记录就是原始主线。
+        if (session.isDefaultLine === undefined || !session.lineName) {
+            normalized.push({
+                ...session,
+                isDefaultLine: session.isDefaultLine ?? true,
+                lineName: session.lineName || "主线",
+            });
+            if (session.isDefaultLine === undefined || !session.lineName) changed = true;
+        } else {
             normalized.push(session);
-            continue;
-        }
-
-        changed = true;
-        if (isPreferredSession(session, normalized[existingIndex])) {
-            const previous = normalized[existingIndex];
-            if (previous.id !== session.id) redirects.set(previous.id, session.id);
-            normalized[existingIndex] = session;
-        } else if (session.id !== normalized[existingIndex].id) {
-            redirects.set(session.id, normalized[existingIndex].id);
         }
     }
 
@@ -1252,23 +1252,71 @@ export function saveChatSessions(sessions: ChatSession[]) {
     else dbPutSessions(refreshed.items);
 }
 
+export function getChatLineSessions(contactId: string): ChatSession[] {
+    return loadChatSessions()
+        .filter(item => !item.isGroup && item.contactId === contactId)
+        .sort((a, b) => Number(b.isDefaultLine === true) - Number(a.isDefaultLine === true)
+            || a.updatedAt.localeCompare(b.updatedAt));
+}
+
+function createSessionId(): string {
+    return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
 export function createOrGetSession(contactId: string): ChatSession {
     const sessions = loadChatSessions();
-    const existing = sessions.find(s => s.contactId === contactId);
-    if (existing) return existing;
+    const existing = sessions.find(s => !s.isGroup && s.contactId === contactId && s.isDefaultLine !== false)
+        || sessions.find(s => !s.isGroup && s.contactId === contactId);
+    if (existing) {
+        if (existing.isDefaultLine === undefined || !existing.lineName) {
+            const migrated = { ...existing, isDefaultLine: true, lineName: existing.lineName || "主线" };
+            saveChatSessions(sessions.map(item => item.id === existing.id ? migrated : item));
+            return migrated;
+        }
+        return existing;
+    }
 
     const newSession: ChatSession = {
-        id: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        contactId,
-        unreadCount: 0,
-        updatedAt: new Date().toISOString(),
-        isPinned: false,
-        bilingualTranslationEnabled: true,
-        collapseBilingualTranslation: true,
+        id: createSessionId(), contactId, lineName: "主线", isDefaultLine: true,
+        unreadCount: 0, updatedAt: new Date().toISOString(), isPinned: false,
+        bilingualTranslationEnabled: true, collapseBilingualTranslation: true,
         visionImagePromptLimit: DEFAULT_VISION_IMAGE_PROMPT_LIMIT,
     };
-    saveChatSessions([newSession, ...sessions]); // Prepend new session
+    saveChatSessions([newSession, ...sessions]);
     return newSession;
+}
+
+/** 创建同一角色下的新支线。每条支线使用全新的 session id，消息表天然按 sessionId 隔离。 */
+export function createChatLineSession(contactId: string, lineName: string, options?: { lineWorldBookId?: string }): ChatSession {
+    const name = lineName.trim();
+    if (!name) throw new Error("请先填写支线名称");
+    const sessions = loadChatSessions();
+    if (sessions.some(item => !item.isGroup && item.contactId === contactId && item.lineName?.trim() === name)) {
+        throw new Error("这个角色已经有同名支线了");
+    }
+    const session: ChatSession = {
+        id: createSessionId(), contactId, lineName: name, isDefaultLine: false,
+        ...(options?.lineWorldBookId ? { lineWorldBookId: options.lineWorldBookId } : {}),
+        unreadCount: 0, updatedAt: new Date().toISOString(), isPinned: false,
+        bilingualTranslationEnabled: true, collapseBilingualTranslation: true,
+        visionImagePromptLimit: DEFAULT_VISION_IMAGE_PROMPT_LIMIT,
+    };
+    saveChatSessions([session, ...sessions]);
+    return session;
+}
+
+export function renameChatLineSession(sessionId: string, lineName: string): ChatSession {
+    const name = lineName.trim();
+    if (!name) throw new Error("支线名称不能为空");
+    const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId && !item.isGroup);
+    if (!target) throw new Error("找不到这条聊天支线");
+    if (sessions.some(item => item.id !== sessionId && !item.isGroup && item.contactId === target.contactId && item.lineName?.trim() === name)) {
+        throw new Error("这个角色已经有同名支线了");
+    }
+    const updated = { ...target, lineName: name, updatedAt: new Date().toISOString() };
+    saveChatSessions(sessions.map(item => item.id === sessionId ? updated : item));
+    return updated;
 }
 
 export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; userIdentityIds?: string[] }): ChatSession {
@@ -1340,6 +1388,74 @@ export function loadChatMessages(sessionId: string, limit?: number): ChatMessage
     const all = getSortedSessionMessages(sessionId);
     if (limit && limit < all.length) return all.slice(-limit);
     return all;
+}
+
+export type ChatLineExport = {
+    format: "float-chat-line";
+    version: 1;
+    exportedAt: string;
+    lineName: string;
+    contactId: string;
+    messages: ChatMessage[];
+};
+
+/** 导出单条支线；只读取指定 sessionId 的消息，不会夹带同角色其他支线。 */
+export function exportChatLine(sessionId: string): ChatLineExport {
+    const session = loadChatSessions().find(item => item.id === sessionId && !item.isGroup);
+    if (!session) throw new Error("找不到要导出的聊天支线");
+    return {
+        format: "float-chat-line", version: 1, exportedAt: new Date().toISOString(),
+        lineName: session.lineName || "主线", contactId: session.contactId,
+        messages: loadChatMessages(sessionId).map(message => ({ ...message })),
+    };
+}
+
+/**
+ * 导入支线记录。replace 会先清空当前支线；append 会追加到当前支线。
+ * 所有导入消息都会重新分配消息 ID 和当前 sessionId，避免与现有记录或其他支线发生主键冲突。
+ */
+export function importChatLine(sessionId: string, input: unknown, mode: "replace" | "append" = "append"): number {
+    const session = loadChatSessions().find(item => item.id === sessionId && !item.isGroup);
+    if (!session) throw new Error("请先选择要导入到哪条聊天支线");
+    if (!input || typeof input !== "object") throw new Error("聊天记录文件格式不正确");
+    const payload = input as Partial<ChatLineExport>;
+    if (payload.format !== "float-chat-line" || payload.version !== 1 || !Array.isArray(payload.messages)) {
+        throw new Error("不支持的聊天记录文件格式或版本");
+    }
+    const sourceMessages = payload.messages as ChatMessage[];
+    if (sourceMessages.some(message => !message || typeof message !== "object"
+        || !["user", "assistant", "system", "tool"].includes(message.role)
+        || typeof message.content !== "string" || typeof message.createdAt !== "string")) {
+        throw new Error("聊天记录包含无效消息，未导入任何内容");
+    }
+    if (mode === "replace") clearChatSessionMessages(sessionId);
+    const existing = mode === "append" ? loadChatMessages(sessionId) : [];
+    const startOrder = existing.length;
+    const imported = sourceMessages.map((message, index) => ({
+        ...message,
+        id: `msg_import_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`,
+        sessionId,
+        order: startOrder + index,
+        status: "sent" as ChatMessageStatus,
+    }));
+    if (imported.length > 0) {
+        _messagesCache.push(...imported);
+        dbPutMessages(imported);
+    }
+    const last = imported[imported.length - 1] || existing[existing.length - 1];
+    const sessions = loadChatSessions();
+    const index = sessions.findIndex(item => item.id === sessionId);
+    if (index >= 0) {
+        sessions[index] = {
+            ...sessions[index],
+            unreadCount: 0,
+            lastMessageId: last?.id,
+            lastMessagePreview: last ? getChatMessagePreview(last) : "",
+            updatedAt: last?.createdAt || new Date().toISOString(),
+        };
+        saveChatSessions(sessions);
+    }
+    return imported.length;
 }
 
 function createMessageId(): string {
