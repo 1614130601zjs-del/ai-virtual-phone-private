@@ -200,8 +200,15 @@ export function BindingManager() {
     // Auto-clean stale binding IDs when resource lists change
     useEffect(() => {
         if (!isLoaded) return;
+        const imageSettings = loadImageGenerationSettings();
         const validSets = {
             api: new Set(apiConfigs.map(c => c.id)),
+            imageApi: new Set((imageSettings.imageApiConnections || []).map(c => c.id)),
+            imagePreset: new Set([
+                ...(imageSettings.openaiPresets || []).map(p => p.id),
+                ...(imageSettings.novelai?.presets || []).map(p => p.id),
+                ...(imageSettings.novelai?.stylePresets || []).map(p => p.id),
+            ]),
             voice: new Set(voiceConfigs.map(c => c.id)),
             preset: new Set(presets.map(p => p.id)),
             identity: new Set(identities.map(i => i.id)),
@@ -215,6 +222,8 @@ export function BindingManager() {
             for (const field of ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId"] as const) {
                 if (s[field] && !validSets.api.has(s[field]!)) { s[field] = undefined; changed = true; }
             }
+            if (s.imageApiConfigId && !validSets.imageApi.has(s.imageApiConfigId)) { s.imageApiConfigId = undefined; changed = true; }
+            if (s.imagePresetId && !validSets.imagePreset.has(s.imagePresetId)) { s.imagePresetId = undefined; changed = true; }
             if (s.voiceConfigId && !validSets.voice.has(s.voiceConfigId)) { s.voiceConfigId = undefined; changed = true; }
             if (s.presetId && !validSets.preset.has(s.presetId)) { s.presetId = undefined; changed = true; }
             if (s.userIdentityIds) {
@@ -446,6 +455,10 @@ export function BindingManager() {
         if (slot.onlineModelId) count++;
         if (slot.offlineModelId) count++;
         if (slot.mcpModelId) count++;
+        if (slot.memorySummaryModelId) count++;
+        if (slot.embeddingModelId) count++;
+        if (slot.imageApiConfigId) count++;
+        if (slot.imagePresetId) count++;
         if (slot.voiceConfigId) count++;
         if (slot.presetId) count++;
         if (slot.userIdentityId) count++;
