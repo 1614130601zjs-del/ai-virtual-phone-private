@@ -403,6 +403,8 @@ export type BindingSlot = {
     onlineModelId?: string;
     offlineModelId?: string;
     mcpModelId?: string;
+    memorySummaryModelId?: string;
+    embeddingModelId?: string;
     /** Image-generation connection and style preset are selected independently. */
     imageApiConfigId?: string;
     imagePresetId?: string;
