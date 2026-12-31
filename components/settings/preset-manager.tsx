@@ -666,13 +666,13 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 preset.updatedAt = Date.now();
                 const next = [...prev];
                 next[idx] = preset;
-                savePresets(next);
+                saveActivePresets(next);
                 return next;
             });
         };
-        window.addEventListener("mascot-fill-field", onFill);
+        if (presetTrack === "mainline") window.addEventListener("mascot-fill-field", onFill);
         return () => window.removeEventListener("mascot-fill-field", onFill);
-    }, []);
+    }, [presetTrack, saveActivePresets]);
 
     const persist = useCallback((newPresets: PresetConfig[]) => {
         setPresets(newPresets);
@@ -733,7 +733,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
             </div>
         );
         return () => setSubpageRightAction("presets", null);
-    }, [addPreset, setSubpageRightAction, viewMode]);
+    }, [addPreset, presetTrack, setSubpageRightAction, viewMode]);
 
     const updatePreset = (id: string, updates: Partial<PresetConfig>) => {
         persist(presets.map(p => p.id === id ? { ...p, ...updates, updatedAt: Date.now() } : p));
