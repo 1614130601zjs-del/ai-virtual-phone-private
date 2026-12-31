@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { loadChatContacts, ChatContact, createOrGetSession, createGroupSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
+import { loadChatContacts, ChatContact, createOrGetSession, createGroupSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions, getChatLineSessions } from "@/lib/chat-storage";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import { loadCharacters } from "@/lib/character-storage";
@@ -60,6 +60,10 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [selectedGreetingIndex, setSelectedGreetingIndex] = useState(0);
     const [greetingOnline, setGreetingOnline] = useState(false);
     const [previewGreeting, setPreviewGreeting] = useState<string | null>(null);
+    const [firstChatCharacter, setFirstChatCharacter] = useState<Character | null>(null);
+    const [firstChatAccountId, setFirstChatAccountId] = useState<string | undefined>(undefined);
+    const [firstChatGreetingIndex, setFirstChatGreetingIndex] = useState(0);
+    const [firstChatGreetingOnline, setFirstChatGreetingOnline] = useState(false);
     useEffect(() => {
         setSelectedGreetingIndex(addResult?.greetings?.length ? 0 : -1);
         setGreetingOnline(false);
@@ -172,6 +176,38 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
         return { grouped: map, indexLetters: sorted };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [contacts, deferredContactFilter]);
+
+    const openFirstChat = () => {
+        if (!firstChatCharacter) return;
+        try {
+            const hasExistingArchive = getChatLineSessions(firstChatCharacter.id).length > 0;
+            const newSession = createOrGetSession(firstChatCharacter.id);
+            newSession.activeUserIdentityId = identity?.id;
+            newSession.activeCharacterAccountId = firstChatAccountId;
+            newSession.isRemovedFromHome = false;
+            newSession.isHiddenFromList = false;
+            saveChatSessions(loadChatSessions().map(item => item.id === newSession.id ? newSession : item));
+
+            // 只有首次创建聊天窗口时写入所选开场白，已有存档不会重复注入。
+            if (!hasExistingArchive && firstChatGreetingIndex >= 0) {
+                const opening = firstChatCharacter.greetings?.[firstChatGreetingIndex];
+                if (opening?.trim()) {
+                    pushChatMessage({
+                        sessionId: newSession.id,
+                        role: "assistant",
+                        content: opening.trim(),
+                        status: "sent",
+                        localOnly: !firstChatGreetingOnline,
+                    });
+                }
+            }
+            setFirstChatCharacter(null);
+            setFirstChatAccountId(undefined);
+            onSelectSession(newSession);
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "创建聊天窗口失败");
+        }
+    };
 
     const handleAccept = async (req: FriendRequest) => {
         setIsProcessing(true);
@@ -311,6 +347,14 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                         <div
                                             key={c.id}
                                             onClick={() => {
+                                                // 第一次打开这个角色的聊天窗口时，先让用户选择酒馆开场白。
+                                                if (getChatLineSessions(char.id).length === 0) {
+                                                    setFirstChatCharacter(char);
+                                                    setFirstChatAccountId(c.characterAccountId);
+                                                    setFirstChatGreetingIndex(char.greetings?.length ? 0 : -1);
+                                                    setFirstChatGreetingOnline(false);
+                                                    return;
+                                                }
                                                 const sess = createOrGetSession(char.id);
                                                 sess.activeUserIdentityId = c.userIdentityId || identity?.id;
                                                 sess.activeCharacterAccountId = c.characterAccountId;
@@ -560,8 +604,8 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                             </div>
                             <div className="menu-group mt-3">
                                 <div className="menu-item !items-start flex-col gap-2">
-                                    <span className="menu-label">主档初始开场白</span>
-                                    <span className="menu-desc">在添加好友前选择角色第一条消息。默认只写入本地聊天记录，不发送给线上模型。</span>
+                                    <span className="menu-label">首次聊天开场白</span>
+                                    <span className="menu-desc">添加好友时为首次聊天窗口选择第一条角色消息。默认只写入本地聊天记录，不发送给线上模型。</span>
                                     <select
                                         value={selectedGreetingIndex}
                                         onChange={event => setSelectedGreetingIndex(Number(event.target.value))}
@@ -596,8 +640,8 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                             <p className="menu-group-desc mx-0">发送添加朋友申请</p>
                             <div className="menu-group">
                                 <label className="menu-item !items-start flex-col gap-2">
-                                    <span className="menu-label">初始开场白</span>
-                                    <span className="menu-desc">选择一条酒馆开场作为当前主档的第一条角色前文；选择空白则不注入开场剧情。</span>
+                                    <span className="menu-label">首次聊天开场白</span>
+                                    <span className="menu-desc">选择一条酒馆开场作为首次聊天窗口的第一条角色消息；选择空白则不注入开场剧情。</span>
                                     <select
                                         value={selectedGreetingIndex}
                                         onChange={event => setSelectedGreetingIndex(Number(event.target.value))}
@@ -676,6 +720,51 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                     className="ui-btn ui-btn-success w-full"
                                 >发送</button>
                                 <button onClick={() => setIsSendingAdd(false)} className="ui-btn ui-btn-ghost w-full">取消</button>
+                            </div>
+                        </div>
+                    )}
+                    {firstChatCharacter && (
+                        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="首次聊天设置">
+                            <div className="w-full max-w-lg rounded-2xl border border-[var(--c-border)] bg-[var(--c-card)] p-4 shadow-xl flex flex-col gap-3" onClick={event => event.stopPropagation()}>
+                                <div className="flex items-center justify-between gap-3">
+                                    <span className="font-semibold text-[var(--c-text)]">首次聊天设置 · {firstChatCharacter.name || "角色"}</span>
+                                    <button type="button" className="ui-bare-btn" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); }} aria-label="取消">×</button>
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-sm font-medium text-[var(--c-text)]">选择开场白</label>
+                                    <select
+                                        value={firstChatGreetingIndex}
+                                        onChange={event => setFirstChatGreetingIndex(Number(event.target.value))}
+                                        className="ui-select w-full"
+                                    >
+                                        <option value={-1}>不使用开场白，创建空白聊天</option>
+                                        {(firstChatCharacter.greetings || []).map((greeting, index) => (
+                                            <option key={index} value={index}>
+                                                {index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {firstChatGreetingIndex >= 0 && firstChatCharacter.greetings?.[firstChatGreetingIndex] && (
+                                        <button
+                                            type="button"
+                                            className="ui-btn ui-btn-outline w-full"
+                                            onClick={() => setPreviewGreeting(firstChatCharacter.greetings?.[firstChatGreetingIndex] || "")}
+                                        >
+                                            查看完整开场白
+                                        </button>
+                                    )}
+                                    {(!firstChatCharacter.greetings || firstChatCharacter.greetings.length === 0) && (
+                                        <p className="text-xs text-[var(--c-icon)]">这张角色卡没有已保存的酒馆开场白，可以创建空白聊天窗口。</p>
+                                    )}
+                                    <label className="flex items-start gap-2 text-xs text-[var(--c-icon)]">
+                                        <input type="checkbox" checked={firstChatGreetingOnline} onChange={event => setFirstChatGreetingOnline(event.target.checked)} className="mt-0.5" />
+                                        <span>线上注入开场白（默认关闭；关闭时只保存在本地聊天记录）</span>
+                                    </label>
+                                </div>
+                                <div className="flex gap-2">
+                                    <button type="button" className="ui-btn ui-btn-ghost flex-1" onClick={() => { setFirstChatCharacter(null); setFirstChatAccountId(undefined); }}>取消</button>
+                                    <button type="button" className="ui-btn ui-btn-success flex-1" onClick={openFirstChat}>创建聊天窗口</button>
+                                </div>
                             </div>
                         </div>
                     )}
