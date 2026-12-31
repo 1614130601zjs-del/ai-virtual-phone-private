@@ -1,7 +1,7 @@
 // lib/group-admin.ts
 // Group admin roles: owner / admin / member, mute state, permission checks,
 // action application and the {{groupRoster}} prompt macro.
-// Member keys: "self" = the user, otherwise characterId.
+// Current groups use GroupMemberIdentity.id; legacy groups still accept "self" / characterId keys.
 
 import { ChatSession, GroupMemberIdentity, getGroupMemberIdentities, getGroupOwnerIdentity, loadChatSessions, saveChatSessions } from "./chat-storage";
 import { loadCharacters } from "./character-storage";
@@ -49,6 +49,9 @@ export function getGroupRole(session: ChatSession, key: string): GroupRole {
     const legacyMatch = key === GROUP_SELF_KEY
         ? members.find(member => member.type === "user")
         : members.find(member => member.type === "character" && member.characterId === key);
+    const exactMember = members.find(member => member.id === key);
+    const legacyKey = exactMember?.type === "user" ? GROUP_SELF_KEY : exactMember?.type === "character" ? exactMember.characterId : null;
+    if (legacyKey && (session.groupAdminIds || []).includes(legacyKey)) return "admin";
     if (legacyMatch && legacyMatch.id !== key) {
         if (getGroupOwnerKey(session) === legacyMatch.id) return "owner";
         if ((session.groupAdminIds || []).includes(legacyMatch.id)) return "admin";
@@ -327,7 +330,11 @@ export function applyGroupAdminAction(
                 const characterMembers = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "character" }> => member.type === "character");
                 updates.participantIds = characterMembers.map(member => member.characterId);
                 updates.participantLineSessionIds = characterMembers.map(member => member.lineSessionId || null);
-                updates.userIdentityIds = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user").map(member => member.userIdentityId);
+                const remainingUserIds = remaining.filter((member): member is Extract<GroupMemberIdentity, { type: "user" }> => member.type === "user").map(member => member.userIdentityId);
+                updates.userIdentityIds = remainingUserIds;
+                if (session.activeUserIdentityId && !remainingUserIds.includes(session.activeUserIdentityId)) {
+                    updates.activeUserIdentityId = remainingUserIds[0];
+                }
             } else if (targetKey !== GROUP_SELF_KEY) {
                 updates.participantIds = (session.participantIds || []).filter(id => id !== targetKey);
             }
