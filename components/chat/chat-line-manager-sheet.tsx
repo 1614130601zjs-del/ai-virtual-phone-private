@@ -53,6 +53,9 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
 
     const createLine = () => {
         try {
+            if (lines.some(item => item.lineName?.trim() === newName.trim())) {
+                throw new Error("这个角色已经有同名支线了");
+            }
             let lineWorldBookId: string | undefined;
             if (dedicatedWorldBook) {
                 const books = loadWorldBooks();
@@ -123,6 +126,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
         if (item.isDefaultLine) return;
         if (!window.confirm(`确定删除「${item.lineName || "这条支线"}」及其独立聊天记录吗？${item.lineWorldBookId ? "它专属的世界书也会一并删除。" : ""}`)) return;
         deleteChatSession(item.id);
+        clearChatOfflineTurns(item.id);
         const remaining = getChatLineSessions(session.contactId);
         refresh();
         if (item.id === session.id) {
