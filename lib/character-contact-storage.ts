@@ -43,7 +43,7 @@ function writeContacts(contacts: CharacterContact[]): void {
 export function loadCharacterContacts(characterId?: string, characterAccountId?: string): CharacterContact[] {
     return readContacts().filter(contact =>
         (characterId === undefined || contact.characterId === characterId)
-        && (characterAccountId === undefined || (contact.characterAccountId || undefined) === characterAccountId)
+        && (characterId === undefined || (contact.characterAccountId || undefined) === characterAccountId)
     );
 }
 
