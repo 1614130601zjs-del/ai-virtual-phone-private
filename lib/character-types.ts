@@ -6,6 +6,8 @@ export type CharacterAccount = {
   personality?: string;
   /** 小号资料，仅作为该账号对外展示的身份信息。 */
   profile?: string;
+  /** 是否主动展开到聊天主页；身份仍然是小号。 */
+  isExpandedOnHome?: boolean;
   createdAt: string;
 };
 
