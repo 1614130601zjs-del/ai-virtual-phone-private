@@ -100,7 +100,7 @@ import {
     rollChatDiceFace,
 } from "@/lib/chat-screen-effects";
 import { abortableDelay, throwIfAborted } from "@/lib/abort-utils";
-import { GROUP_SELF_KEY, canGroupAdminAct, applyGroupAdminAction, buildGroupAdminNoticeText, getGroupMemberDisplayName, getGroupMuteRemainingMs, getGroupRole, isGroupMuted, formatMuteRemainingLabel, resolveGroupMemberKeyByName, type GroupAdminAction } from "@/lib/group-admin";
+import { GROUP_SELF_KEY, canGroupAdminAct, applyGroupAdminAction, buildGroupAdminNoticeText, getGroupMemberDisplayName, getGroupMuteRemainingMs, getGroupRole, getCharacterGroupMemberKey, getActiveGroupUserMemberKey, isGroupMuted, formatMuteRemainingLabel, resolveGroupMemberKeyByName, type GroupAdminAction } from "@/lib/group-admin";
 import { extractTextToolDirectiveText } from "@/lib/text-tool-protocol";
 import { emitChatPluginEvent, getChatPluginHookBus, runChatPluginTransform } from "@/lib/chat-plugin-hooks";
 import { CHAT_PLUGIN_TOAST_EVENT, getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
@@ -2945,19 +2945,19 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     // Group admin action from AI output: validate permission + apply.
     // Returns display fields, or null when the tag must be silently dropped.
-    const applyAIGroupAdminAction = (actorCharacterId: string, data: ChatMessage["mediaData"]) => {
+    const applyAIGroupAdminAction = (actorMemberIdentityId: string | undefined, actorCharacterId: string, data: ChatMessage["mediaData"]) => {
         if (!session.isGroup || !data?.adminAction) return null;
         const action = data.adminAction as GroupAdminAction;
         const userN = userIdentity?.name || "用户";
-        const actorKey = resolveGroupMemberKeyByName(session, data.adminActorName || "", userN);
-        // 执行人必须是输出该标签的角色本人
-        if (!actorKey || actorKey !== actorCharacterId) return null;
+        const actorKey = actorMemberIdentityId || getCharacterGroupMemberKey(session, actorCharacterId);
+        // 执行人必须是输出该标签的精确成员身份，不能借用同一角色其他小号的权限。
+        if (!actorKey || !isGroupMemberKey(session, actorKey)) return null;
         const targetKey = resolveGroupMemberKeyByName(session, data.adminTargetName || "", userN, { includeOutsiders: action === "invite" });
         if (!targetKey) return null;
         if (!canGroupAdminAct(session, actorKey, action, targetKey)) return null;
         applyGroupAdminAction(session, action, actorKey, targetKey, data.adminMuteMinutes);
-        const actorDisplay = getGroupMemberDisplayName(actorKey, userN);
-        const targetDisplay = getGroupMemberDisplayName(targetKey, userN);
+        const actorDisplay = getGroupMemberDisplayName(actorKey, userN, session);
+        const targetDisplay = getGroupMemberDisplayName(targetKey, userN, session);
         return {
             content: buildGroupAdminNoticeText(action, actorDisplay, targetDisplay, data.adminMuteMinutes),
             mediaData: {
@@ -3003,8 +3003,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         for (const r of results) {
             throwIfGenerationStopped(guard);
             // 被踢出或禁言中的角色本轮不再发声
-            if (!(session.participantIds || []).includes(r.characterId)) continue;
-            if (isGroupMuted(session, r.characterId)) continue;
+            const memberKey = r.memberIdentityId || getCharacterGroupMemberKey(session, r.characterId, r.characterAccountId);
+            if (!memberKey || !isGroupMemberKey(session, memberKey)) continue;
+            if (isGroupMuted(session, memberKey)) continue;
             const responseBatchId = createResponseBatchId();
             const { parts: rawParts, stateValues, freshStateValues, statusPanel, innerMonologue } = parseAIResponse(r.responseText, getCurrentStateForCharacter(r.characterId));
             const parts = stripInvalidStickerParts(rawParts, r.characterId);
@@ -3074,7 +3075,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 if (part.mediaType === "group_admin_notice") {
                     if (!isFirst && !revealOptions?.instantReveal) await abortableDelay(800, guard?.signal);
                     throwIfGenerationStopped(guard);
-                    const applied = applyAIGroupAdminAction(r.characterId, part.mediaData);
+                    const applied = applyAIGroupAdminAction(r.memberIdentityId, r.characterId, part.mediaData);
                     if (!applied) continue; // 无权限/名字不合法：整个标签静默丢弃
                     isFirst = false;
                     // 带上段落自己的 batch 元数据（与拍一拍同款）：
@@ -3886,10 +3887,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     };
 
     // QQ 式头衔徽标：群主/管理员，按当前群身份实时计算（被踢/卸任后旧消息不再显示）
-    const renderGroupRoleBadge = (senderCharacterId?: string) => {
+    const renderGroupRoleBadge = (senderCharacterId?: string, senderCharacterAccountId?: string) => {
         if (!session.isGroup || !senderCharacterId) return null;
-        if (!(session.participantIds || []).includes(senderCharacterId)) return null;
-        const role = getGroupRole(session, senderCharacterId);
+        const memberKey = getCharacterGroupMemberKey(session, senderCharacterId, senderCharacterAccountId);
+        if (!memberKey || !isGroupMemberKey(session, memberKey)) return null;
+        const role = getGroupRole(session, memberKey);
         if (role === "owner") return <span className="chat-role-badge chat-role-badge-owner">群主</span>;
         if (role === "admin") return <span className="chat-role-badge chat-role-badge-admin">管理员</span>;
         return null;
@@ -4601,7 +4603,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // 发完消息再点、或者围观 / 禁言时（只有这颗键能推进）照旧一下生效。
     const continueConfirmUntilRef = useRef(0);
     const handleTriggerButton = () => {
-        const canType = !session.isGroup || (!session.isSpectator && getGroupMuteRemainingMs(session, GROUP_SELF_KEY) <= 0);
+        const canType = !session.isGroup || (!session.isSpectator && getGroupMuteRemainingMs(session, getActiveGroupUserMemberKey(session)) <= 0);
         if (canType && lastSpeakerRole(session.id) === "assistant" && Date.now() > continueConfirmUntilRef.current) {
             continueConfirmUntilRef.current = Date.now() + 3000;
             showChatToast(`再点一次让${session.isGroup ? "大家" : " TA "}继续说`, 3000);
@@ -7041,7 +7043,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 <div key={gMsg.id} className={`flex ${gMsg.role === "user" ? "justify-end" : "justify-start"}`}>
                                                     <div className="flex flex-col min-w-0 max-w-[75%]">
                                                         {session.isGroup && gMsg.role !== "user" && (
-                                                            <span className="chat-group-sender-name">{gMsg.senderName || ""}{renderGroupRoleBadge(gMsg.senderCharacterId)}</span>
+                                                            <span className="chat-group-sender-name">{gMsg.senderName || ""}{renderGroupRoleBadge(gMsg.senderCharacterId, gMsg.senderCharacterAccountId)}</span>
                                                         )}
                                                         <div
                                                             onPointerDown={(e) => { e.stopPropagation(); handleMessagePointerDown(e, gMsg.id); }}
@@ -7409,7 +7411,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 )}
                                             </div>
                                             {session.isGroup && msg.role !== "user" && (
-                                                <span className="chat-group-sender-name">{msg.senderName || ""}{renderGroupRoleBadge(msg.senderCharacterId)}</span>
+                                                <span className="chat-group-sender-name">{msg.senderName || ""}{renderGroupRoleBadge(msg.senderCharacterId, msg.senderCharacterAccountId)}</span>
                                             )}
                                             {isOtherSelf && (
                                                 <span className="chat-group-sender-name">{msgUserName}</span>
@@ -7740,7 +7742,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 	                stickerCharacterIds={session.isGroup ? session.participantIds : undefined}
 	                isGroup={!!session.isGroup}
 	                isSpectator={!!session.isGroup && !!session.isSpectator}
-	                muteUntilMs={session.isGroup && session.groupMutes?.[GROUP_SELF_KEY] ? new Date(session.groupMutes[GROUP_SELF_KEY]).getTime() : 0}
+	                muteUntilMs={session.isGroup && session.groupMutes?.[getActiveGroupUserMemberKey(session)] ? new Date(session.groupMutes[getActiveGroupUserMemberKey(session)]).getTime() : 0}
 	                isGenerating={fanwaiMode ? isFanwaiGenerating : isGenerating}
 	                fanwaiMode={fanwaiMode}
 	                enterToSendEnabled={enterToSendEnabled}
