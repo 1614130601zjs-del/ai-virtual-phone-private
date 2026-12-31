@@ -467,6 +467,7 @@ export function ChatSettingsPanel({
     const [offlineSummaryRetry, setOfflineSummaryRetry] = useState(session.offlineSummaryRetry !== false);
     const [collapseBilingualTranslation, setCollapseBilingualTranslation] = useState(session.collapseBilingualTranslation !== false);
     const [discardInvalidStickers, setDiscardInvalidStickers] = useState(session.discardInvalidStickers === true);
+    const [charReactionEnabled, setCharReactionEnabled] = useState(session.charReactionEnabled !== false);
     const [sysNoticeUseAlias, setSysNoticeUseAlias] = useState(session.sysNoticeUseAlias === true);
     const [voiceTapToText, setVoiceTapToText] = useState(session.voiceTapToText === true);
     // 快捷回应：双击角色消息时的三个表情（也是角色能贴的三个）；draft 非空 = 设置面板打开着
@@ -1425,6 +1426,22 @@ export function ChatSettingsPanel({
                                     onChange={c => {
                                         setDiscardInvalidStickers(c);
                                         updateSession({ discardInvalidStickers: c });
+                                    }}
+                                />
+                            </div>
+                        </div>
+                        <div className="menu-item">
+                            <ChatInfoIcon icon={Smile} color={BINDING_ACCENTS.preset} />
+                            <div className="menu-label-group">
+                                <span className="menu-label">允许角色贴表情</span>
+                                <span className="menu-desc">关闭后，角色不再主动回应你的消息；你仍然可以给角色贴表情</span>
+                            </div>
+                            <div className="menu-right">
+                                <Toggle
+                                    checked={charReactionEnabled}
+                                    onChange={c => {
+                                        setCharReactionEnabled(c);
+                                        updateSession({ charReactionEnabled: c });
                                     }}
                                 />
                             </div>
