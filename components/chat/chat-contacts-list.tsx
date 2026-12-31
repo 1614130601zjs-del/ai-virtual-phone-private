@@ -304,6 +304,9 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                                 const sess = createOrGetSession(char.id);
                                                 sess.activeUserIdentityId = c.userIdentityId || identity?.id;
                                                 sess.activeCharacterAccountId = c.characterAccountId;
+                                                // 从联系人重新拉回聊天主页时，清除用户主动移出的状态。
+                                                sess.isRemovedFromHome = false;
+                                                sess.isHiddenFromList = false;
                                                 saveChatSessions(loadChatSessions().map(item => item.id === sess.id ? sess : item));
                                                 onSelectSession(sess);
                                             }}
