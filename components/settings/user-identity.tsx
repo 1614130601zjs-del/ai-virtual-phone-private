@@ -704,6 +704,7 @@ export function UserIdentitySettings() {
                         onSave={async (blob) => {
                             const dataUrl = await blobToDataUrl(blob);
                             updateIdentity(avatarCrop.identityId, { avatarUrl: dataUrl });
+                            window.dispatchEvent(new CustomEvent("user-identity-changed", { detail: { identityId: avatarCrop.identityId } }));
                             setAvatarCrop(null);
                         }}
                         onClose={() => setAvatarCrop(null)}
