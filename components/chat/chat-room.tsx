@@ -1436,6 +1436,17 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // 只在这个聊天里用的头像（点消息旁边的头像换）："self" 是用户，其余是角色 id
     const [avatarOverrides, setAvatarOverrides] = useState<Record<string, string> | undefined>(session.avatarOverrides);
     const avatarUrls = useChatAvatarOverrides(avatarOverrides);
+    const [groupLineAvatarRevision, setGroupLineAvatarRevision] = useState(0);
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
+            if (detail?.sessionId && session.participantLineSessionIds?.includes(detail.sessionId)) {
+                setGroupLineAvatarRevision(value => value + 1);
+            }
+        };
+        window.addEventListener(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, handler);
+        return () => window.removeEventListener(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, handler);
+    }, [session.id, session.participantLineSessionIds]);
     const groupLineAvatarOverrides = useMemo(() => {
         if (!session.isGroup) return undefined;
         const sessions = loadChatSessions();
