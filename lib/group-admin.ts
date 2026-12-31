@@ -11,6 +11,12 @@ import { getGroupUserIdentities } from "./group-user-identities";
 
 export const GROUP_SELF_KEY = "self";
 
+function getLegacyMemberKey(session: ChatSession, member?: GroupMemberIdentity): string | undefined {
+    if (member?.type === "character" && !member.characterAccountId) return member.characterId;
+    if (member?.type === "user" && member.userIdentityId === session.userIdentityIds?.[0]) return GROUP_SELF_KEY;
+    return undefined;
+}
+
 export type GroupAdminAction =
     | "transfer_owner"
     | "set_admin"
@@ -368,7 +374,8 @@ export function applyGroupAdminAction(
         case "transfer_owner": {
             updates.groupOwnerId = targetKey;
             if (targetMember) updates.groupOwnerIdentity = targetMember;
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
+            const legacyOwnerKey = getLegacyMemberKey(session, targetMember);
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== legacyOwnerKey);
             break;
         }
         case "set_admin": {
@@ -378,7 +385,8 @@ export function applyGroupAdminAction(
             break;
         }
         case "unset_admin": {
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
+            const legacyAdminKey = getLegacyMemberKey(session, targetMember);
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== legacyAdminKey);
             break;
         }
         case "kick": {
@@ -407,10 +415,12 @@ export function applyGroupAdminAction(
             } else if (targetKey !== GROUP_SELF_KEY) {
                 updates.participantIds = (session.participantIds || []).filter(id => id !== targetKey);
             }
-            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey);
-            if (session.groupMutes?.[targetKey]) {
+            const legacyTargetKey = getLegacyMemberKey(session, targetMember);
+            updates.groupAdminIds = (session.groupAdminIds || []).filter(id => id !== targetKey && id !== legacyTargetKey);
+            if (session.groupMutes?.[targetKey] || (legacyTargetKey && session.groupMutes?.[legacyTargetKey])) {
                 const mutes = { ...session.groupMutes };
                 delete mutes[targetKey];
+                if (legacyTargetKey) delete mutes[legacyTargetKey];
                 updates.groupMutes = mutes;
             }
             break;
