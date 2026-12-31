@@ -218,9 +218,25 @@ export function BindingManager() {
         const cleanSlot = (slot: BindingSlot): [BindingSlot, boolean] => {
             const s = { ...slot };
             let changed = false;
-            if (s.apiConfigId && !validSets.api.has(s.apiConfigId)) { s.apiConfigId = undefined; changed = true; }
-            for (const field of ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId"] as const) {
-                if (s[field] && !validSets.api.has(s[field]!)) { s[field] = undefined; changed = true; }
+            if (s.apiConfigId && !validSets.api.has(s.apiConfigId)) {
+                s.apiConfigId = undefined;
+                if (!s.onlineApiConfigId) s.onlineModelId = undefined;
+                if (!s.offlineApiConfigId) s.offlineModelId = undefined;
+                changed = true;
+            }
+            const apiModelPairs = [
+                ["onlineApiConfigId", "onlineModelId"],
+                ["offlineApiConfigId", "offlineModelId"],
+                ["mcpApiConfigId", "mcpModelId"],
+                ["memorySummaryApiConfigId", "memorySummaryModelId"],
+                ["embeddingApiConfigId", "embeddingModelId"],
+            ] as const;
+            for (const [apiField, modelField] of apiModelPairs) {
+                if (s[apiField] && !validSets.api.has(s[apiField]!)) {
+                    s[apiField] = undefined;
+                    s[modelField] = undefined;
+                    changed = true;
+                }
             }
             if (s.imageApiConfigId && !validSets.imageApi.has(s.imageApiConfigId)) { s.imageApiConfigId = undefined; changed = true; }
             if (s.imagePresetId && !validSets.imagePreset.has(s.imagePresetId)) { s.imagePresetId = undefined; changed = true; }
