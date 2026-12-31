@@ -1144,8 +1144,9 @@ export async function generateGroupChatCompletion(
         const { cleanText, actions } = parseActionTags(r.responseText);
         if (actions.length > 0) {
             throwIfAborted(options?.signal);
+            const lineSession = loadChatSessions().find(item => item.id === r.characterId && !item.isGroup);
             dispatchActions(actions, {
-                characterId: r.characterId,
+                characterId: lineSession?.contactId || r.characterId,
                 sessionId: session.id,
                 sourceEngine: "group_chat",
                 signal: options?.signal,
