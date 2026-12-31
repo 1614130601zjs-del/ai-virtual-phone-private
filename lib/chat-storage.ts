@@ -1432,7 +1432,12 @@ export function createGroupSession(groupName: string, participantIds: string[], 
 }): ChatSession {
     const sessions = loadChatSessions();
     const isSpectator = options?.isSpectator === true;
-    const userIdentityIds = isSpectator ? [] : (options?.userIdentityIds || []);
+    const requestedUserIdentityIds = options?.userIdentityIds || [];
+    // 非围观群默认把当前 User 身份作为成员；只有显式选择了多个身份时才采用选择列表。
+    const defaultUserIdentityId = resolveUserIdentity(undefined, "group_chat")?.id;
+    const userIdentityIds = isSpectator ? [] : (requestedUserIdentityIds.length > 0
+        ? requestedUserIdentityIds
+        : defaultUserIdentityId ? [defaultUserIdentityId] : []);
     const legacyMembers: GroupMemberIdentity[] = [
         ...participantIds.map((characterId, index): GroupMemberIdentity => ({
             id: `character:${characterId}:${options?.participantLineSessionIds?.[index] || "main"}`,
