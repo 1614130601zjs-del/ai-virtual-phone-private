@@ -58,6 +58,13 @@ export type GroupMemberIdentity =
 /** 群主身份独立于当前发言身份；只有群主身份可转授管理员权限。 */
 export type GroupOwnerIdentity = GroupMemberIdentity;
 
+/** 稳定身份键：支线会话 ID 只用于定位聊天上下文，不参与成员身份判定。 */
+export function getGroupMemberIdentityId(member: Omit<Extract<GroupMemberIdentity, { type: "character" }>, "id"> | Omit<Extract<GroupMemberIdentity, { type: "user" }>, "id">): string {
+    return member.type === "user"
+        ? `user:${member.userIdentityId}`
+        : `character:${member.characterId}:${member.characterAccountId || "main"}`;
+}
+
 export type ChatSession = {
     id: string;
     contactId: string;
@@ -1401,7 +1408,7 @@ export function getGroupMemberIdentities(session: Pick<ChatSession,
 >): GroupMemberIdentity[] {
     if (session.groupMembers?.length) return session.groupMembers;
     const characters: GroupMemberIdentity[] = (session.participantIds || []).map((characterId, index) => ({
-        id: `character:${characterId}:${session.participantLineSessionIds?.[index] || "main"}`,
+        id: `character:${characterId}:main`,
         type: "character",
         characterId,
         ...(session.participantLineSessionIds?.[index] ? { lineSessionId: session.participantLineSessionIds[index]! } : {}),
@@ -1442,7 +1449,7 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         : defaultUserIdentityId ? [defaultUserIdentityId] : []);
     const legacyMembers: GroupMemberIdentity[] = [
         ...participantIds.map((characterId, index): GroupMemberIdentity => ({
-            id: `character:${characterId}:${options?.participantLineSessionIds?.[index] || "main"}`,
+            id: `character:${characterId}:main`,
             type: "character",
             characterId,
             ...(options?.participantLineSessionIds?.[index] ? { lineSessionId: options.participantLineSessionIds[index]! } : {}),
