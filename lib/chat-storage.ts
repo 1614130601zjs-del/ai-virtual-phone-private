@@ -409,6 +409,8 @@ export type ChatAppSettings = {
     floatingDockEnabled?: boolean; // 悬浮球贴边半隐藏收拢模式（默认关）
     /** 线下模式提示词保留的最近助手轮数；0 表示不裁剪，默认 30。 */
     offlinePromptMaxFloors?: number;
+    /** 全局头像圆角百分比：0 = 方形，50 = 圆形；默认 50。 */
+    avatarRadius?: number;
 };
 
 /** 单条消息工具循环轮数上限（默认 5，夹在 1–20 之间） */
