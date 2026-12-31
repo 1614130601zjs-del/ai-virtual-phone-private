@@ -300,7 +300,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 ))}
                             </select>
                             {characterGreetings.length === 0 && (
-                                <p className="text-xs text-[var(--c-icon)]">这张角色卡目前没有可选的已导入开场白；你仍可以在下方填写本存档专属开场白。</p>
+                                <p className="text-xs text-[var(--c-icon)]">当前角色尚未保存酒馆开场白。重新导入这张酒馆卡后，这里会列出默认开场和全部备用开场；也可以直接填写本存档专属开场白。</p>
                             )}
                             <textarea value={customGreeting} onChange={event => setCustomGreeting(event.target.value)} placeholder="也可以在这里编写本存档专属开场白（留空则使用上方选择）" rows={2} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm resize-y" />
                         </div>
