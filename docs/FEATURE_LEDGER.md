@@ -26,5 +26,6 @@
 
 - 代码已进入 `main`；线上/线下/MCP 及记忆/Embedding 模型均有独立模型槽位。切换 API 来源时会清除来自上层、可能与新 API 不匹配的模型继承值。
 - 生图 API 接入库已与 OpenAI/NovelAI 预设 UI 分离；旧 OpenAI 预设凭证和 NovelAI Token 会迁移到接入库，且迁移时优先保留旧激活预设对应的接入。
-- 本轮 API/生图改造尚未完成完整构建、端到端验收和旧功能回归；预览部署仍待 GitHub Actions 完成。
+- GitHub Actions 的 Cloudflare Worker 构建通过；预览 Worker 已部署，地址为 https://ai-virtual-phone-preview.1614130601.workers.dev 。部署成功不等于交互验收完成。
+- 尚未完成真实 API 凭证下的线上/线下/MCP/记忆/生图请求验证，也未完成人工逐项检查旧语音、画师串、Vibe、角色参考图等回归。
 - 在验证通过前，本账本中的本轮功能均保持「开发中」或「待回归」。
