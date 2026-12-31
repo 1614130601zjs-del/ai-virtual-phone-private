@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Download, FileUp, Plus, Pencil, Check, X, GitBranch } from "lucide-react";
+import { Download, FileUp, Plus, Pencil, Check, X, GitBranch, ImagePlus, RotateCcw } from "lucide-react";
 import {
     type ChatSession,
     createChatLineSession,
@@ -10,7 +10,7 @@ import {
     importChatLine,
     renameChatLineSession,
 } from "@/lib/chat-storage";
-import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
+import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";\nimport { saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";\nimport { useChatAvatarOverrides } from "./use-chat-avatar-overrides";
 import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
 
 type Props = {
@@ -24,7 +24,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [renameValue, setRenameValue] = useState("");
     const [importMode, setImportMode] = useState<"append" | "replace">("append");
-    const fileRef = useRef<HTMLInputElement>(null);
+    const fileRef = useRef<HTMLInputElement>(null);\n    const avatarFileRef = useRef<HTMLInputElement>(null);\n    const avatarUrls = useChatAvatarOverrides(session.avatarOverrides);
     const lines = useMemo(() => getChatLineSessions(session.contactId), [session.contactId, revision]);
 
     const refresh = () => setRevision(value => value + 1);
@@ -53,6 +53,38 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
             refresh();
         } catch (error) {
             window.alert(error instanceof Error ? error.message : "修改名称失败");
+        }
+    };
+
+    const changeAvatar = async (item: ChatSession, file?: File) => {
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+            window.alert("请选择图片文件");
+            return;
+        }
+        try {
+            const avatarId = await saveChatImageToIndexedDB(file);
+            setChatLineAvatar(item.id, avatarId);
+            if (item.id === session.id) Object.assign(session, { avatarOverrides: { ...(session.avatarOverrides || {}), [session.contactId]: avatarId } });
+            refresh();
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "头像保存失败");
+        } finally {
+            if (avatarFileRef.current) avatarFileRef.current.value = "";
+        }
+    };
+
+    const resetAvatar = (item: ChatSession) => {
+        try {
+            setChatLineAvatar(item.id);
+            if (item.id === session.id) {
+                const next = { ...(session.avatarOverrides || {}) };
+                delete next[session.contactId];
+                Object.assign(session, { avatarOverrides: Object.keys(next).length ? next : undefined });
+            }
+            refresh();
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "恢复头像失败");
         }
     };
 
@@ -126,6 +158,19 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 </div>
                                 <div className="text-xs text-[var(--c-icon)] mt-1 truncate">{item.lastMessagePreview || "还没有聊天记录"}</div>
                             </button>
+                            <div className="flex items-center gap-1">
+                                <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--c-input)] shrink-0 border border-[var(--c-border)]">
+                                    {item.id === session.id && avatarUrls[item.contactId] ? (
+                                        <img src={avatarUrls[item.contactId]} alt="" className="w-full h-full object-cover" />
+                                    ) : item.avatarOverrides?.[item.contactId] ? (
+                                        <span className="w-full h-full flex items-center justify-center text-[10px]">已设置</span>
+                                    ) : (
+                                        <span className="w-full h-full flex items-center justify-center text-xs text-[var(--c-icon)]">原图</span>
+                                    )}
+                                </div>
+                                <button type="button" className="ui-bare-btn" onClick={() => { avatarFileRef.current?.setAttribute("data-target-session", item.id); avatarFileRef.current?.click(); }} aria-label="更换这条支线的头像"><ImagePlus size={17} /></button>
+                                {item.avatarOverrides?.[item.contactId] && <button type="button" className="ui-bare-btn" onClick={() => resetAvatar(item)} aria-label="恢复角色原头像"><RotateCcw size={16} /></button>}
+                            </div>
                             {renamingId === item.id ? (
                                 <div className="flex items-center gap-1">
                                     <input value={renameValue} onChange={event => setRenameValue(event.target.value)} className="w-24 rounded-lg bg-[var(--c-input)] px-2 py-1 text-sm" aria-label="支线名称" />
@@ -140,6 +185,11 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                     ))}
                 </div>
 
+                <input ref={avatarFileRef} type="file" accept="image/*" className="hidden" onChange={event => {
+                    const targetId = event.currentTarget.getAttribute("data-target-session");
+                    const target = lines.find(item => item.id === targetId);
+                    void changeAvatar(target || session, event.currentTarget.files?.[0]);
+                }} />
                 <div className="border-t border-[var(--c-border)] pt-3 flex flex-col gap-2">
                     <div className="text-sm font-medium text-[var(--c-text)]">新建剧情支线</div>
                     <div className="flex gap-2">
