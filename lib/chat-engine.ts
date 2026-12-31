@@ -2140,6 +2140,8 @@ export type ChatCompletionCallbacks = {
     onTextPart?: (text: string, senderInfo?: {
         characterId: string;
         characterName: string;
+        characterAccountId?: string;
+        memberIdentityId?: string;
         responseRoundId?: string;
         editableResponseText?: string;
     }, options?: {
