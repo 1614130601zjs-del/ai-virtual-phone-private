@@ -90,6 +90,7 @@ const BINDINGS_KEY = "ai_phone_bindings_v1";
 const FOLLOW_UP_CONFIG_KEY = "ai_phone_follow_up_config_v1";
 const CHAT_SEND_CONFIG_KEY = "ai_phone_chat_send_config_v1";
 const USER_IDENTITIES_KEY = "ai_phone_user_identities_v1";
+const OFFLINE_PRESETS_KEY = "ai_phone_mainline_offline_presets_v1";
 
 // Legacy key for migration
 const LEGACY_OVERRIDES_KEY = "ai_phone_char_settings_v1";
@@ -100,6 +101,7 @@ registerKvMigration(BINDINGS_KEY);
 registerKvMigration(FOLLOW_UP_CONFIG_KEY);
 registerKvMigration(CHAT_SEND_CONFIG_KEY);
 registerKvMigration(USER_IDENTITIES_KEY);
+registerKvMigration(OFFLINE_PRESETS_KEY);
 registerKvMigration(LEGACY_OVERRIDES_KEY);
 
 // --- Helpers ---
@@ -333,6 +335,57 @@ export function savePresets(presets: PresetConfig[]): void {
     window.dispatchEvent(new CustomEvent("settings-presets-updated"));
 }
 
+/** 主线下独立预设库：不与角色绑定的主线上预设混存。 */
+export function loadOfflinePresets(): PresetConfig[] {
+    if (typeof window === "undefined") return [];
+    try {
+        const raw = kvGet(OFFLINE_PRESETS_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return pinnedFirst(parsed.filter((item): item is PresetConfig => Boolean(item && typeof item === "object" && Array.isArray(item.prompts))).map(stripDeprecatedPresetFields));
+    } catch { return []; }
+}
+
+export function saveOfflinePresets(presets: PresetConfig[]): void {
+    if (typeof window === "undefined") return;
+    kvSet(OFFLINE_PRESETS_KEY, JSON.stringify(withSortIndex(presets.map(stripDeprecatedPresetFields))));
+    window.dispatchEvent(new CustomEvent("settings-offline-presets-updated"));
+}
+
+/** SillyTavern preset export converter (flat prompt list + character-scoped prompt_order). */
+export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒馆预设"): PresetConfig | null {
+    try {
+        const obj = JSON.parse(text);
+        if (!obj || typeof obj !== "object" || !Array.isArray(obj.prompts)) return null;
+        const source = obj as Record<string, unknown>;
+        const preset = createPreset(typeof source.name === "string" && source.name.trim() ? source.name.trim() : fallbackName);
+        const numericFields = ["temperature", "top_p", "top_k", "frequency_penalty", "presence_penalty", "repetition_penalty", "openai_max_tokens", "openai_max_context", "top_a", "min_p"] as const;
+        for (const key of numericFields) if (typeof source[key] === "number") (preset as unknown as Record<string, unknown>)[key] = source[key];
+        if (typeof source.story_summary_tag === "string") preset.story_summary_tag = source.story_summary_tag;
+        if (typeof source.wi_format === "string") preset.wi_format = source.wi_format;
+        if (typeof source.scenario_format === "string") preset.scenario_format = source.scenario_format;
+        if (typeof source.personality_format === "string") preset.personality_format = source.personality_format;
+        preset.prompts = (source.prompts as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item))).map((p, index) => {
+            const identifier = typeof p.identifier === "string" && p.identifier ? p.identifier : "st_prompt_" + (index + 1);
+            return normalizePresetPromptScope({ identifier, name: typeof p.name === "string" ? p.name : identifier, role: typeof p.role === "string" ? p.role : "system", content: typeof p.content === "string" ? p.content : "", injection_depth: typeof p.injection_depth === "number" ? p.injection_depth : 0, enabled: p.enabled !== false, system_prompt: p.system_prompt === true, marker: p.marker === true, forbid_overrides: p.forbid_overrides === true, injection_position: typeof p.injection_position === "number" ? p.injection_position : 0 });
+        });
+        const rawOrder = Array.isArray(source.prompt_order) ? source.prompt_order : [];
+        const scopedOrder = rawOrder.find((entry) => Boolean(entry && typeof entry === "object" && Array.isArray((entry as Record<string, unknown>).order))) as Record<string, unknown> | undefined;
+        const orderSource = scopedOrder && Array.isArray(scopedOrder.order) ? scopedOrder.order : rawOrder;
+        const validIds = new Set(preset.prompts.map(prompt => prompt.identifier));
+        const seen = new Set<string>();
+        preset.prompt_order = (orderSource as unknown[]).filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).identifier === "string")).flatMap(entry => {
+            const identifier = String(entry.identifier);
+            if (!validIds.has(identifier) || seen.has(identifier)) return [];
+            seen.add(identifier);
+            return [{ identifier, enabled: entry.enabled !== false }];
+        });
+        for (const prompt of preset.prompts) if (!seen.has(prompt.identifier)) preset.prompt_order.push({ identifier: prompt.identifier, enabled: prompt.enabled });
+        preset.description = "从 SillyTavern 导入的主线下预设";
+        return preset;
+    } catch { return null; }
+}
 export async function savePresetsAsync(presets: PresetConfig[]): Promise<void> {
     if (typeof window === "undefined") return;
     await writePresetsCacheAsync(withSortIndex(presets.map(stripDeprecatedPresetFields)));

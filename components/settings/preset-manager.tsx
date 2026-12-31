@@ -5,6 +5,9 @@ import { Plus, Upload, Download, Trash2, RotateCcw, ChevronLeft, ChevronDown, Gr
 import {
     loadPresets,
     savePresets,
+    loadOfflinePresets,
+    saveOfflinePresets,
+    parseSillyTavernPresetFromJson,
     createPreset,
     parsePresetFromJson,
     resetBuiltinPreset,
@@ -322,6 +325,9 @@ const AutoResizeTextarea = ({ value, onChange, placeholder, style, rows = 1, cla
 
 export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) {
     const [presets, setPresets] = useState<PresetConfig[]>([]);
+    const [presetTrack, setPresetTrack] = useState<"mainline" | "offline">("mainline");
+    const readActivePresets = useCallback(() => presetTrack === "offline" ? loadOfflinePresets() : loadPresets(), [presetTrack]);
+    const saveActivePresets = useCallback((items: PresetConfig[]) => presetTrack === "offline" ? saveOfflinePresets(items) : savePresets(items), [presetTrack]);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<"list" | "detail">("list");
     const [editingPromptId, setEditingPromptId] = useState<string | null>(null);
@@ -360,6 +366,12 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
 
     const { setSubpageTitle, setOverrideBack, setSubpageRightAction } = useContext(SettingsContext);
 
+    useEffect(() => {
+        setPresets(readActivePresets());
+        setEditingId(null);
+        setViewMode("list");
+    }, [presetTrack, readActivePresets]);
+
     // Initial load
     useEffect(() => {
         const loaded = loadPresets();
@@ -372,16 +384,18 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
 
     useEffect(() => {
         const refreshCustomApps = () => setCustomApps(loadInstalledCustomApps());
-        const refreshPresets = () => setPresets(loadPresets());
+        const refreshPresets = () => setPresets(readActivePresets());
         window.addEventListener(CUSTOM_APPS_UPDATED_EVENT, refreshCustomApps);
         window.addEventListener("settings-presets-updated", refreshPresets);
+        window.addEventListener("settings-offline-presets-updated", refreshPresets);
         // 上次没读出来的话这里会重读，读到了上面的事件就会刷新
         void ensureSettingsStorageHydrated();
         return () => {
             window.removeEventListener(CUSTOM_APPS_UPDATED_EVENT, refreshCustomApps);
             window.removeEventListener("settings-presets-updated", refreshPresets);
+            window.removeEventListener("settings-offline-presets-updated", refreshPresets);
         };
-    }, []);
+    }, [readActivePresets]);
 
     const tagGroups = useMemo(() => [
         ...CONTENT_SCOPE_TAG_GROUPS,
@@ -652,18 +666,18 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 preset.updatedAt = Date.now();
                 const next = [...prev];
                 next[idx] = preset;
-                savePresets(next);
+                saveActivePresets(next);
                 return next;
             });
         };
-        window.addEventListener("mascot-fill-field", onFill);
+        if (presetTrack === "mainline") window.addEventListener("mascot-fill-field", onFill);
         return () => window.removeEventListener("mascot-fill-field", onFill);
-    }, []);
+    }, [presetTrack, saveActivePresets]);
 
     const persist = useCallback((newPresets: PresetConfig[]) => {
         setPresets(newPresets);
-        savePresets(newPresets);
-    }, []);
+        saveActivePresets(newPresets);
+    }, [saveActivePresets]);
 
     // 长按卡片拖动排序：置顶的之间、其余的之间各自换位置
     const reorder = useLongPressReorder((_group, orderedIds) => persist(applyGroupOrder(presets, orderedIds)));
@@ -706,20 +720,20 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                     className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95 focus:outline-none"
                 >
                     <Upload size={15} strokeWidth={1.8} />
-                    <span>导入预设</span>
+                    <span>{presetTrack === "offline" ? "导入酒馆预设" : "导入预设"}</span>
                 </button>
-                <button
+                {presetTrack === "mainline" && <button
                     type="button"
                     onClick={addPreset}
                     className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
                 >
                     <Plus size={15} strokeWidth={1.8} />
                     <span>新建预设</span>
-                </button>
+                </button>}
             </div>
         );
         return () => setSubpageRightAction("presets", null);
-    }, [addPreset, setSubpageRightAction, viewMode]);
+    }, [addPreset, presetTrack, setSubpageRightAction, viewMode]);
 
     const updatePreset = (id: string, updates: Partial<PresetConfig>) => {
         persist(presets.map(p => p.id === id ? { ...p, ...updates, updatedAt: Date.now() } : p));
@@ -1128,7 +1142,9 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
             try {
                 const text = event.target?.result as string;
                 const fallbackName = file.name.replace(/\.json$/i, '');
-                const parsed = parsePresetFromJson(text, fallbackName);
+                const parsed = presetTrack === "offline"
+                    ? parseSillyTavernPresetFromJson(text, fallbackName)
+                    : parsePresetFromJson(text, fallbackName);
                 if (parsed) {
                     persist([parsed, ...presets]);
                 } else {
@@ -1204,7 +1220,11 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
             {viewMode === "list" ? (
                 <>
                     <div className="flex items-center">
-                        <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Presets</h2>
+                        <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">{presetTrack === "mainline" ? "主线上" : "主线下"}</h2>
+                    </div>
+                    <div className="flex rounded-xl border border-black/10 bg-black/[0.03] p-1 gap-1">
+                        <button type="button" onClick={() => { setPresetTrack("mainline"); setEditingId(null); setViewMode("list"); }} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${presetTrack === "mainline" ? "bg-white shadow-sm text-black" : "text-gray-500"}`}>主线上 · Float</button>
+                        <button type="button" onClick={() => { setPresetTrack("offline"); setEditingId(null); setViewMode("list"); }} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${presetTrack === "offline" ? "bg-white shadow-sm text-black" : "text-gray-500"}`}>主线下 · 酒馆</button>
                     </div>
 
                     {presets.length === 0 ? (
@@ -1214,12 +1234,10 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                             </div>
                             <span className="menu-label font-semibold">没有预设</span>
                             <span className="menu-desc max-w-[240px]">
-                                预设用于定义 AI 的回复风格、行为设定和核心参数。
+                                {presetTrack === "offline" ? "导入 SillyTavern 预设 JSON，作为主线下独立使用的提示词配置。" : "Float 原生预设用于主线上聊天，和主线下的酒馆预设分开保存。"}
                             </span>
                             <div className="flex gap-3">
-                                <button onClick={addPreset} className="ui-btn ui-btn-primary">
-                                    <Plus size={16} /> 新建预设
-                                </button>
+                                {presetTrack === "offline" ? <button onClick={() => fileInputRef.current?.click()} className="ui-btn ui-btn-primary"><Upload size={16} /> 导入酒馆预设</button> : <button onClick={addPreset} className="ui-btn ui-btn-primary"><Plus size={16} /> 新建预设</button>}
                             </div>
                         </div>
                     ) : (
