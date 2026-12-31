@@ -315,17 +315,6 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         onClick: () => setCurrentPage("agentComputer"),
     };
 
-    const bindingItem = SETTINGS_MENU.find(i => i.id === "binding")!;
-    const bindingFeaturedItem: FeaturedCardItem = {
-        id: bindingItem.id,
-        icon: bindingItem.icon,
-        label: bindingItem.label,
-        desc: bindingItem.desc,
-        iconColor: bindingItem.iconColor,
-        glassIcon: bindingItem.glass,
-        onClick: () => setCurrentPage("binding"),
-    };
-
     const renderSubPage = () => {
         switch (currentPage) {
             case "chatAppearance": {
@@ -473,7 +462,6 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                 <CardGrid
                                     items={SETTINGS_MENU.filter(item => ["presets", "worldbook", "regex", "data"].includes(item.id)).map(makeCardItem)}
                                 />
-                                <FeaturedCard item={bindingFeaturedItem} />
                             </div>
                         </div>
                         <div>
