@@ -50,6 +50,14 @@ export type ChatLayoutConfig = {
     manualFields?: string[];
 };
 
+/** 群聊中的精确成员身份；同一角色/用户的主号、小号分别占一个成员位。 */
+export type GroupMemberIdentity =
+    | { id: string; type: "character"; characterId: string; characterAccountId?: string; lineSessionId?: string }
+    | { id: string; type: "user"; userIdentityId: string };
+
+/** 群主身份独立于当前发言身份；只有群主身份可转授管理员权限。 */
+export type GroupOwnerIdentity = GroupMemberIdentity;
+
 export type ChatSession = {
     id: string;
     contactId: string;
@@ -128,6 +136,10 @@ export type ChatSession = {
     offlineSummaryRetry?: boolean;
     // Group chat fields
     isGroup?: boolean;
+    /** 新版精确群成员身份；旧字段保留供历史群聊迁移与兼容。 */
+    groupMembers?: GroupMemberIdentity[];
+    /** 创建群聊的身份，不随 activeUserIdentityId 切换而改变。 */
+    groupOwnerIdentity?: GroupOwnerIdentity;
     groupName?: string;
     participantIds?: string[]; // characterId array; duplicates are allowed for distinct storyline identities
     participantLineSessionIds?: (string | null)[]; // 同索引支线身份 ID
@@ -1381,10 +1393,34 @@ export function renameChatLineSession(sessionId: string, lineName: string): Chat
     return updated;
 }
 
-export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; userIdentityIds?: string[]; participantLineSessionIds?: (string | null)[] }): ChatSession {
+export function createGroupSession(groupName: string, participantIds: string[], options?: {
+    isSpectator?: boolean;
+    userIdentityIds?: string[];
+    participantLineSessionIds?: (string | null)[];
+    groupMembers?: GroupMemberIdentity[];
+    groupOwnerIdentity?: GroupOwnerIdentity;
+}): ChatSession {
     const sessions = loadChatSessions();
     const isSpectator = options?.isSpectator === true;
     const userIdentityIds = isSpectator ? [] : (options?.userIdentityIds || []);
+    const legacyMembers: GroupMemberIdentity[] = [
+        ...participantIds.map((characterId, index): GroupMemberIdentity => ({
+            id: `character:${characterId}:${options?.participantLineSessionIds?.[index] || "main"}`,
+            type: "character",
+            characterId,
+            ...(options?.participantLineSessionIds?.[index] ? { lineSessionId: options.participantLineSessionIds[index]! } : {}),
+        })),
+        ...userIdentityIds.map(userIdentityId => ({
+            id: `user:${userIdentityId}`,
+            type: "user" as const,
+            userIdentityId,
+        })),
+    ];
+    const groupMembers = options?.groupMembers || legacyMembers;
+    const groupOwnerIdentity = options?.groupOwnerIdentity
+        || (isSpectator
+            ? groupMembers.find(member => member.type === "character")
+            : groupMembers.find(member => member.type === "user"));
     const newSession: ChatSession = {
         id: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         contactId: `group_${Date.now()}`, // synthetic contactId for group
@@ -1397,6 +1433,8 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         isGroup: true,
         groupName,
         participantIds,
+        groupMembers,
+        ...(groupOwnerIdentity ? { groupOwnerIdentity } : {}),
         ...(options?.participantLineSessionIds ? { participantLineSessionIds: options.participantLineSessionIds } : {}),
         // 围观群用户不在群内，群主落在第一位成员头上
         groupOwnerId: isSpectator ? participantIds[0] : "self",
