@@ -176,8 +176,12 @@ export function canGroupAdminAct(
             // Target must be an existing character not already in the group
             if (targetKey === GROUP_SELF_KEY || targetKey.startsWith("user:")) return false;
             const targetCharacterId = targetKey.startsWith("character:") ? targetKey.split(":")[1] : targetKey;
-            if (session.groupMembers?.some(member => member.id === targetKey)) return false;
-            if ((session.participantIds || []).includes(targetCharacterId)) return false;
+            if (session.groupMembers?.length) {
+                // 同一角色的主号、小号是不同成员；只阻止重复邀请同一个身份。
+                if (session.groupMembers.some(member => member.id === targetKey)) return false;
+            } else if ((session.participantIds || []).includes(targetCharacterId)) {
+                return false;
+            }
             return true;
         }
         default:
