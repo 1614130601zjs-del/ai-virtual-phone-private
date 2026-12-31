@@ -389,7 +389,7 @@ export function parseSillyTavernPresetFromJson(text: string, fallbackName = "酒
         });
         for (const prompt of preset.prompts) if (!seen.has(prompt.identifier)) preset.prompt_order.push({ identifier: prompt.identifier, enabled: prompt.enabled });
         const sourceDescription = typeof source.description === "string" ? source.description.trim() : "";
-        preset.description = [sourceDescription, `酒馆导入：已自动跳过 ${skippedEmptyMarkerCount} 个空插槽；保留全部有效创作提示词（包括关闭的可选条目）。`].filter(Boolean).join("\\n\\n");
+        preset.description = [sourceDescription, `酒馆导入：已自动跳过 ${skippedEmptyMarkerCount} 个空插槽；保留全部有效创作提示词（包括关闭的可选条目）。`].filter(Boolean).join("\n\n");
         return preset;
     } catch { return null; }
 }
