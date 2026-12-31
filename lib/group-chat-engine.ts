@@ -48,6 +48,7 @@ import {
     loadBindingConfig,
     loadApiConfigs,
     loadPresets,
+    loadOfflinePresets,
     loadWorldBooks,
     loadRegexes,
     resolveUserIdentity,
@@ -328,9 +329,12 @@ async function buildGroupChatPromptMessages(
     const config = apiConfigs.find(c => c.id === boundConfigId);
     if (!config) throw new ChatEngineError("API Configuration not found for group chat.");
 
-    const presets = loadPresets();
-    let preset = activeSlot.presetId ? presets.find(p => p.id === activeSlot.presetId) || null : null;
-    if (!preset) preset = presets.find(p => p.builtIn) ?? null;
+    const isMainlineOffline = options?.appTags?.includes("offline") === true;
+    const presets = isMainlineOffline ? loadOfflinePresets() : loadPresets();
+    let preset = isMainlineOffline
+        ? (presets[0] ?? loadPresets().find(p => p.builtIn) ?? null)
+        : (activeSlot.presetId ? presets.find(p => p.id === activeSlot.presetId) || null : null);
+    if (!preset && !isMainlineOffline) preset = presets.find(p => p.builtIn) ?? null;
     const promptProfile = options?.promptProfile ?? undefined;
     if (preset && promptProfile) {
         preset = applyCustomPromptProfileToPreset(preset, promptProfile);
