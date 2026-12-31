@@ -28,7 +28,7 @@ import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { createPortal } from "react-dom";
 
-import { loadCharacters, saveCharacters } from "@/lib/character-storage";
+import { CHARACTERS_UPDATED_EVENT, loadCharacters, saveCharacters } from "@/lib/character-storage";
 import { Character, type CharacterAccount } from "@/lib/character-types";
 import { CharacterAccountSheet } from "./character-account-sheet";
 import { CharacterGroupCreateModal } from "./character-group-create-modal";
@@ -1335,6 +1335,14 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const chars = loadCharacters();
         return chars.find(c => c.id === session.contactId) || null;
     });
+    useEffect(() => {
+        const refreshCharacter = () => {
+            const latest = loadCharacters().find(item => item.id === session.contactId) || null;
+            setCharacter(latest);
+        };
+        window.addEventListener(CHARACTERS_UPDATED_EVENT, refreshCharacter);
+        return () => window.removeEventListener(CHARACTERS_UPDATED_EVENT, refreshCharacter);
+    }, [session.contactId]);
     const [activeCharacterAccountId, setActiveCharacterAccountId] = useState<string | undefined>(session.activeCharacterAccountId);
     const [showCharacterAccounts, setShowCharacterAccounts] = useState(false);
     const [activeUserAccountId, setActiveUserAccountId] = useState<string | undefined>(session.activeUserAccountId);
@@ -1734,6 +1742,17 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const at = freshChipAtRef.current.get(key);
         return at !== undefined && Date.now() - at < 1200;
     };
+    // User 身份资料（包括头像）在设置页保存后，刷新当前聊天正在使用的身份资料。
+    useEffect(() => {
+        const refreshUserIdentity = () => setGroupIdentityVersion(value => value + 1);
+        window.addEventListener("user-identity-changed", refreshUserIdentity);
+        window.addEventListener("user-identities-updated", refreshUserIdentity);
+        return () => {
+            window.removeEventListener("user-identity-changed", refreshUserIdentity);
+            window.removeEventListener("user-identities-updated", refreshUserIdentity);
+        };
+    }, []);
+
     // 设置里加 / 删了身份、或者切了发言身份：重新认现在是谁
     useEffect(() => {
         if (groupIdentityVersion === 0) return;
