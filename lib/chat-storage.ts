@@ -58,7 +58,7 @@ export type GroupMemberIdentity =
 /** 群主身份独立于当前发言身份；只有群主身份可转授管理员权限。 */
 export type GroupOwnerIdentity = GroupMemberIdentity;
 
-/** 稳定身份键：支线会话 ID 只用于定位聊天上下文，不参与成员身份判定。 */
+/** 稳定身份键：存档会话 ID 只用于定位聊天上下文，不参与成员身份判定。 */
 export function getGroupMemberIdentityId(member: Omit<Extract<GroupMemberIdentity, { type: "character" }>, "id"> | Omit<Extract<GroupMemberIdentity, { type: "user" }>, "id">): string {
     return member.type === "user"
         ? `user:${member.userIdentityId}`
@@ -68,13 +68,13 @@ export function getGroupMemberIdentityId(member: Omit<Extract<GroupMemberIdentit
 export type ChatSession = {
     id: string;
     contactId: string;
-    /** 同一角色下独立剧情支线的显示名称；旧会话默认为主线。 */
+    /** 同一角色下独立存档的显示名称。 */
     lineName?: string;
-    /** 当前默认剧情分类；仅影响默认收纳位置，不构成数据父子关系。 */
+    /** 兼容字段：标记当前是否为角色默认展示的存档，不代表存档之间存在层级关系。 */
     isDefaultLine?: boolean;
-    /** 主页展示覆盖：default=按主线默认规则，shown=主动展开，hidden=主动收纳。 */
+    /** 主页展示覆盖：default=按默认展示规则，shown=主动展开，hidden=主动收纳。 */
     homeDisplay?: "default" | "shown" | "hidden";
-    /** 支线专属世界书；未设置时继承角色绑定。 */
+    /** 存档专属世界书；未设置时继承角色绑定。 */
     lineWorldBookId?: string;
     lastMessageId?: string;
     lastMessagePreview?: string;
@@ -889,7 +889,7 @@ function normalizeChatSessions(sessions: ChatSession[]): NormalizedSessionList {
             normalized.push({
                 ...session,
                 isDefaultLine: session.isDefaultLine ?? true,
-                lineName: session.lineName || "主线",
+                lineName: session.lineName || "存档",
             });
             if (session.isDefaultLine === undefined || !session.lineName) changed = true;
         } else {
@@ -1294,7 +1294,7 @@ export function getChatLineSessions(contactId: string): ChatSession[] {
             || a.updatedAt.localeCompare(b.updatedAt));
 }
 
-/** 主页展示状态与主线分类分离；旧数据按原主线/支线规则自然兼容。 */
+/** 主页默认展示状态与单个存档的展开/收纳状态分离；兼容旧存档字段。 */
 export function isChatSessionShownOnHome(session: ChatSession): boolean {
     if (session.homeDisplay === "shown") return true;
     if (session.homeDisplay === "hidden") return false;
@@ -1316,14 +1316,14 @@ export function setChatSessionHomeDisplay(sessionId: string, display: "shown" | 
     return updated;
 }
 
-/** 将任意存档设为当前主线；旧主线自动收纳，其他主动展开的存档保持展示。 */
+/** 将任意存档设为角色默认展示；此前默认展示的存档自动收纳，其他主动展开的存档保持展示。 */
 export function setDefaultChatLineSession(sessionId: string): ChatSession {
     const sessions = loadChatSessions();
     const target = sessions.find(item => item.id === sessionId && !item.isGroup);
-    if (!target) throw new Error("找不到要设为主线的存档");
+    if (!target) throw new Error("找不到要设为默认展示的存档");
     const updated = sessions.map(item => {
         if (item.isGroup || item.contactId !== target.contactId) return item;
-        if (item.id === sessionId) return { ...item, isDefaultLine: true, homeDisplay: "default" as const, isRemovedFromHome: false, isHiddenFromList: false, lineName: item.lineName || "主线" };
+        if (item.id === sessionId) return { ...item, isDefaultLine: true, homeDisplay: "default" as const, isRemovedFromHome: false, isHiddenFromList: false, lineName: item.lineName || "存档" };
         if (item.isDefaultLine) return { ...item, isDefaultLine: false, homeDisplay: "hidden" as const };
         return item;
     });
@@ -1349,7 +1349,7 @@ export function createOrGetSession(contactId: string): ChatSession {
     }
 
     const newSession: ChatSession = {
-        id: createSessionId(), contactId, lineName: "主线", isDefaultLine: true,
+        id: createSessionId(), contactId, lineName: "存档", isDefaultLine: true,
         unreadCount: 0, updatedAt: new Date().toISOString(), isPinned: false,
         bilingualTranslationEnabled: true, collapseBilingualTranslation: true,
         visionImagePromptLimit: DEFAULT_VISION_IMAGE_PROMPT_LIMIT,
@@ -1358,13 +1358,13 @@ export function createOrGetSession(contactId: string): ChatSession {
     return newSession;
 }
 
-/** 创建同一角色下的新支线。每条支线使用全新的 session id，消息表天然按 sessionId 隔离。 */
+/** 创建同一角色下的新存档。每个存档使用全新的 session id，消息表天然按 sessionId 隔离。 */
 export function createChatLineSession(contactId: string, lineName: string, options?: { lineWorldBookId?: string }): ChatSession {
     const name = lineName.trim();
-    if (!name) throw new Error("请先填写支线名称");
+    if (!name) throw new Error("请先填写存档名称");
     const sessions = loadChatSessions();
     if (sessions.some(item => !item.isGroup && item.contactId === contactId && item.lineName?.trim() === name)) {
-        throw new Error("这个角色已经有同名支线了");
+        throw new Error("这个角色已经有同名存档了");
     }
     const session: ChatSession = {
         id: createSessionId(), contactId, lineName: name, isDefaultLine: false,
@@ -1377,11 +1377,11 @@ export function createChatLineSession(contactId: string, lineName: string, optio
     return session;
 }
 
-/** 设置单条支线的角色头像；清空 avatarId 时恢复角色默认头像。 */
+/** 设置单个存档的角色头像；清空 avatarId 时恢复角色默认头像。 */
 export function setChatLineAvatar(sessionId: string, avatarId?: string): ChatSession {
     const sessions = loadChatSessions();
     const target = sessions.find(item => item.id === sessionId && !item.isGroup);
-    if (!target) throw new Error("找不到这条聊天支线");
+    if (!target) throw new Error("找不到这个存档");
     const overrides = { ...(target.avatarOverrides || {}) };
     if (avatarId) overrides[target.contactId] = avatarId;
     else delete overrides[target.contactId];
@@ -1397,12 +1397,12 @@ export function setChatLineAvatar(sessionId: string, avatarId?: string): ChatSes
 
 export function renameChatLineSession(sessionId: string, lineName: string): ChatSession {
     const name = lineName.trim();
-    if (!name) throw new Error("支线名称不能为空");
+    if (!name) throw new Error("存档名称不能为空");
     const sessions = loadChatSessions();
     const target = sessions.find(item => item.id === sessionId && !item.isGroup);
-    if (!target) throw new Error("找不到这条聊天支线");
+    if (!target) throw new Error("找不到这个存档");
     if (sessions.some(item => item.id !== sessionId && !item.isGroup && item.contactId === target.contactId && item.lineName?.trim() === name)) {
-        throw new Error("这个角色已经有同名支线了");
+        throw new Error("这个角色已经有同名存档了");
     }
     const updated = { ...target, lineName: name, updatedAt: new Date().toISOString() };
     saveChatSessions(sessions.map(item => item.id === sessionId ? updated : item));
@@ -1564,24 +1564,24 @@ export type ChatLineExport = {
     messages: ChatMessage[];
 };
 
-/** 导出单条支线；只读取指定 sessionId 的消息，不会夹带同角色其他支线。 */
+/** 导出单个存档；只读取指定 sessionId 的消息，不会夹带同角色其他存档。 */
 export function exportChatLine(sessionId: string): ChatLineExport {
     const session = loadChatSessions().find(item => item.id === sessionId && !item.isGroup);
     if (!session) throw new Error("找不到要导出的聊天支线");
     return {
         format: "float-chat-line", version: 1, exportedAt: new Date().toISOString(),
-        lineName: session.lineName || "主线", contactId: session.contactId,
+        lineName: session.lineName || "存档", contactId: session.contactId,
         messages: loadChatMessages(sessionId).map(message => ({ ...message })),
     };
 }
 
 /**
- * 导入支线记录。replace 会先清空当前支线；append 会追加到当前支线。
- * 所有导入消息都会重新分配消息 ID 和当前 sessionId，避免与现有记录或其他支线发生主键冲突。
+ * 导入存档记录。replace 会先清空当前存档；append 会追加到当前存档。
+ * 所有导入消息都会重新分配消息 ID 和当前 sessionId，避免与现有记录或其他存档发生主键冲突。
  */
 export function importChatLine(sessionId: string, input: unknown, mode: "replace" | "append" = "append"): number {
     const session = loadChatSessions().find(item => item.id === sessionId && !item.isGroup);
-    if (!session) throw new Error("请先选择要导入到哪条聊天支线");
+    if (!session) throw new Error("请先选择要导入到哪个存档");
     if (!input || typeof input !== "object") throw new Error("聊天记录文件格式不正确");
     const payload = input as Partial<ChatLineExport>;
     if (payload.format !== "float-chat-line" || payload.version !== 1 || !Array.isArray(payload.messages)) {
