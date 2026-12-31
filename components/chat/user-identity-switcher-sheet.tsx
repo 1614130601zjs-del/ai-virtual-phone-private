@@ -68,7 +68,7 @@ export function UserIdentitySwitcherSheet({ currentIdentityId, onClose, onChange
     return (
         <>
         <div className="modal-overlay modal-overlay-bottom" data-ui="modal" role="dialog" aria-modal="true" aria-label="User 身份" onClick={onClose}>
-            <div className="modal-dialog w-full max-w-md" onClick={event => event.stopPropagation()} style={{ maxHeight: "82dvh", overflowY: "auto" }}>
+            <div className="modal-dialog w-full max-w-none" onClick={event => event.stopPropagation()} style={{ width: "min(560px, calc(100vw - 32px))", maxHeight: "86dvh", overflowY: "auto" }}>
                 <div className="flex items-center justify-between mb-3">
                     <div className="font-semibold text-[var(--c-text-title)]">当前 User</div>
                     <button type="button" className="ui-bare-btn" onClick={onClose} aria-label="关闭"><X size={18} /></button>
