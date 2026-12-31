@@ -174,7 +174,8 @@ export function RoleApiSettingsSheet({ characterId, characterName, onClose }: Pr
                             onChange={(event) => saveField("imagePresetId", event.target.value)}>
                             <option value={INHERIT}>继承通用（未单独指定）</option>
                             {[...(imageSettings?.openaiPresets || []).map(item => ({ id: item.id, name: `OpenAI · ${item.name}` })),
-                              ...(imageSettings?.novelai?.stylePresets || []).map(item => ({ id: item.id, name: `NovelAI · ${item.name}` }))].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                              ...(imageSettings?.novelai?.stylePresets || []).map(item => ({ id: item.id, name: `NovelAI · ${item.name}` })),
+                              ...(imageSettings?.novelai?.presets || []).map(item => ({ id: item.id, name: `NovelAI 参数 · ${item.name}` }))].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </section>
 
