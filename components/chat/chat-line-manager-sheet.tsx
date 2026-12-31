@@ -296,7 +296,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                             <select value={selectedGreetingIndex} onChange={event => setSelectedGreetingIndex(Number(event.target.value))} className="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-input)] px-3 py-2 text-sm">
                                 <option value={-1}>不使用酒馆开场白</option>
                                 {characterGreetings.map((greeting, index) => (
-                                    <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\\s+/g, " ").slice(0, 48)}</option>
+                                    <option key={index} value={index}>{index === 0 ? "默认开场" : `备用开场 ${index}`} · {greeting.replace(/\s+/g, " ").slice(0, 48)}</option>
                                 ))}
                             </select>
                             {characterGreetings.length === 0 && (
