@@ -325,7 +325,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                     if (!sessionUserIds.includes(identity.id)) return false;
                                 }
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
-                                if (!s.isGroup && !isChatSessionShownOnHome(s)) return false;
+                                if (!s.isGroup && (!isChatSessionShownOnHome(s) || s.isRemovedFromHome === true)) return false;
                                 if (s.isHiddenFromList) return false;
                                 if (!hasSessionListContent(s.id)) return false;
                                 if (listTab === "private" && s.isGroup) return false;
@@ -345,7 +345,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             .map(s => (
                                 <div key={s.id}>
                                     <SessionItem session={s} onSelect={() => onSelectSession(s)} onHide={() => {
-                                        saveChatSessions(loadChatSessions().map(item => item.id === s.id ? { ...item, isHiddenFromList: true } : item));
+                                        saveChatSessions(loadChatSessions().map(item => item.id === s.id ? { ...item, isRemovedFromHome: true } : item));
                                         setSessions(loadChatSessions());
                                     }} isPinned={!!s.isPinned} />
                                 </div>
