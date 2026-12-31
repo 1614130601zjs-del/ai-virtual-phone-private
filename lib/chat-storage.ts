@@ -7,7 +7,7 @@ import {
     dbPutMessages, dbPutSessions, dbPutContacts, dbDeleteSession,
     dbReplaceContacts, dbReplaceSessions,
 } from "./chat-db";
-import { resolveUserIdentity } from "./settings-storage";
+import { resolveUserIdentity, loadWorldBooks, saveWorldBooks } from "./settings-storage";
 import { loadCharacters } from "./character-storage";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { emitChatPluginEvent, runChatPluginTransformSync } from "./chat-plugin-hooks";
@@ -125,7 +125,7 @@ export type ChatSession = {
     // Group chat fields
     isGroup?: boolean;
     groupName?: string;
-    participantIds?: string[]; // characterId array
+    participantIds?: string[]; // characterId array; duplicates are allowed for distinct storyline identities\n    participantLineSessionIds?: (string | null)[]; // 同索引支线身份 ID
     groupVideoBackgrounds?: Record<string, string>; // characterId|"self" → image ID
     // Group admin fields ("self" = the user)
     groupOwnerId?: string; // "self" | characterId; legacy groups default to "self", spectator groups to first member
@@ -1305,6 +1305,24 @@ export function createChatLineSession(contactId: string, lineName: string, optio
     return session;
 }
 
+/** 设置单条支线的角色头像；清空 avatarId 时恢复角色默认头像。 */
+export function setChatLineAvatar(sessionId: string, avatarId?: string): ChatSession {
+    const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId && !item.isGroup);
+    if (!target) throw new Error("找不到这条聊天支线");
+    const overrides = { ...(target.avatarOverrides || {}) };
+    if (avatarId) overrides[target.contactId] = avatarId;
+    else delete overrides[target.contactId];
+    const updated = { ...target, avatarOverrides: Object.keys(overrides).length ? overrides : undefined };
+    saveChatSessions(sessions.map(item => item.id === sessionId ? updated : item));
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, {
+            detail: { sessionId, avatarOverrides: updated.avatarOverrides },
+        }));
+    }
+    return updated;
+}
+
 export function renameChatLineSession(sessionId: string, lineName: string): ChatSession {
     const name = lineName.trim();
     if (!name) throw new Error("支线名称不能为空");
@@ -1319,7 +1337,7 @@ export function renameChatLineSession(sessionId: string, lineName: string): Chat
     return updated;
 }
 
-export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; userIdentityIds?: string[] }): ChatSession {
+export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; userIdentityIds?: string[]; participantLineSessionIds?: (string | null)[] }): ChatSession {
     const sessions = loadChatSessions();
     const isSpectator = options?.isSpectator === true;
     const userIdentityIds = isSpectator ? [] : (options?.userIdentityIds || []);
@@ -1335,6 +1353,7 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         isGroup: true,
         groupName,
         participantIds,
+        ...(options?.participantLineSessionIds ? { participantLineSessionIds: options.participantLineSessionIds } : {}),
         // 围观群用户不在群内，群主落在第一位成员头上
         groupOwnerId: isSpectator ? participantIds[0] : "self",
         ...(isSpectator ? { isSpectator: true } : {}),
@@ -1349,8 +1368,12 @@ export const CHAT_FANWAI_SESSION_PREFIX = "fanwai:";
 
 export function deleteChatSession(sessionId: string) {
     const sessions = loadChatSessions();
+    const target = sessions.find(item => item.id === sessionId);
     const filtered = sessions.filter(s => s.id !== sessionId);
     saveChatSessions(filtered);
+    if (target?.lineWorldBookId && !filtered.some(item => item.lineWorldBookId === target.lineWorldBookId)) {
+        saveWorldBooks(loadWorldBooks().filter(book => book.id !== target.lineWorldBookId));
+    }
     dbDeleteSession(sessionId);
     clearChatSessionMessages(sessionId); // Cleanup associated messages
     if (_messagesCache.some(m => m.sessionId === CHAT_FANWAI_SESSION_PREFIX + sessionId)) {
