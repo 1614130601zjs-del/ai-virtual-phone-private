@@ -55,3 +55,4 @@
 
 - 2027-01-01 补充：身份设置页的头像裁剪保存路径原先只写入身份存储，没有通知已打开的聊天页；现于头像保存成功后派发 `user-identity-changed`，由聊天页重新解析当前绑定身份。相关文件增加 `components/settings/user-identity.tsx`。提交：`135131bd854f4cab89933dc8a1fb1756292da5dd`。待预览交互验证。
 - 2027-01-01 聊天发送失败修正：普通聊天生成路径在调用 `buildChatPromptMessages` 后使用了未解构的 `mcpConfig`，触发运行时 `mcpConfig is not defined`；同时构建器返回类型未声明该字段。现将 `mcpConfig: ApiConfig | null` 纳入返回类型，并在 `generateChatCompletionCore` 中正确解构，供原生工具协议判断及 MCP 请求路径使用。未改变普通聊天 API 选择逻辑或 MCP 绑定规则。相关文件：`lib/chat-engine.ts`。提交：`6584e0e29845e07e0df46ebdbe880fe011bbc9d9`。待 CI 构建、预览部署及普通正文发送/MCP 工具调用实测。
+- 2027-01-01 聊天标题输入状态与小号切换冲突修正：原身份切换入口和输入提示都使用标题下方同一绝对定位区域，且生成期间会隐藏发言身份切换入口。现将标题下方状态统一为并排子行，身份切换在生成期间仍可见，输入提示与切换入口不再重叠。覆盖角色账号切换、用户发言身份切换及线上/线下/番外生成状态展示。相关文件：`components/chat/chat-room.tsx`、`styles/chat.css`。提交：`265661a640a137e05938af080a00b1fea9f13149`、`68d242638006c45f2b0c16d031ba0a797af4f2f6`。待构建、预览及窄屏实际交互验收。
