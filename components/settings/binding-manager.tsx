@@ -122,7 +122,7 @@ const canBindRegexInApp = (appId: string | null | undefined): boolean => (
     Boolean(appId && (REGEX_BINDABLE_APP_IDS.includes(appId as ContentAppId) || isCustomAppBindingId(appId)))
 );
 
-export function BindingManager() {
+export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = {}) {
     const { setSubpageTitle, setOverrideBack } = useContext(SettingsContext);
 
     const [config, setConfig] = useState<BindingConfig>({ globalDefaults: {}, characterBindings: [] });
@@ -773,10 +773,14 @@ export function BindingManager() {
         onOpenField: (field: BindingField) => void,
         options?: { includeRegex?: boolean },
     ) => {
-        const primaryFields: BindingField[] = ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "imageApiConfigId", "imagePresetId", "voiceConfigId"];
-        const compactFields: BindingField[] = options?.includeRegex === false
-            ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds"]
-            : ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds", "regexIds"];
+        const primaryFields: BindingField[] = modelOnly
+            ? ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "imageApiConfigId", "imagePresetId"]
+            : ["onlineApiConfigId", "offlineApiConfigId", "mcpApiConfigId", "imageApiConfigId", "imagePresetId", "voiceConfigId"];
+        const compactFields: BindingField[] = modelOnly
+            ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId"]
+            : options?.includeRegex === false
+                ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds"]
+                : ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "presetId", "worldBookIds", "regexIds"];
         const renderBindingCard = (field: BindingField, variant: "large" | "small" | "wide") => {
             const display = getSlotFieldDisplay(slot, field, emptyText);
             const valueClassName = [
@@ -817,7 +821,7 @@ export function BindingManager() {
                 <div className="binding-global-compact-row" data-count={compactFields.length}>
                     {compactFields.map(field => renderBindingCard(field, "small"))}
                 </div>
-                {renderBindingCard("userIdentityId", "wide")}
+                {!modelOnly && renderBindingCard("userIdentityId", "wide")}
             </div>
         );
     };
@@ -1282,7 +1286,7 @@ export function BindingManager() {
                 <>
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-3">
-                            <p className="settings-menu-section-title min-w-0">Global Defaults</p>
+                            <p className="settings-menu-section-title min-w-0">{modelOnly ? "模型用途绑定" : "Global Defaults"}</p>
                             <button
                                 type="button"
                                 onClick={() => setShowCharacterPicker(true)}
@@ -1295,17 +1299,19 @@ export function BindingManager() {
                         {renderGlobalSlotCards()}
                     </section>
 
-                    <section className="flex flex-col gap-3">
-                        <p className="settings-menu-section-title">Auxiliary API</p>
-                        <div className="flex flex-col gap-3">
-                            {renderAuxSelect("memorySummaryApiConfigId", "记忆总结 API")}
-                            {renderAuxSelect("embeddingApiConfigId", "向量召回 API")}
-                            {renderAuxSelect("mixologyApiConfigId", "独家特调 API")}
-                            {renderAuxSelect("mascotApiConfigId", "小卷助手 API")}
-                            {renderAuxSelect("qaApiConfigId", "工坊 API")}
-                            {renderAuxSelect("reasoningTranslateApiConfigId", "思维链翻译 API")}
-                        </div>
-                    </section>
+                    {!modelOnly && (
+                        <section className="flex flex-col gap-3">
+                            <p className="settings-menu-section-title">Auxiliary API</p>
+                            <div className="flex flex-col gap-3">
+                                {renderAuxSelect("memorySummaryApiConfigId", "记忆总结 API")}
+                                {renderAuxSelect("embeddingApiConfigId", "向量召回 API")}
+                                {renderAuxSelect("mixologyApiConfigId", "独家特调 API")}
+                                {renderAuxSelect("mascotApiConfigId", "小卷助手 API")}
+                                {renderAuxSelect("qaApiConfigId", "工坊 API")}
+                                {renderAuxSelect("reasoningTranslateApiConfigId", "思维链翻译 API")}
+                            </div>
+                        </section>
+                    )}
                 </>
             )}
             {renderGlobalPickerSheet()}
@@ -1317,11 +1323,11 @@ export function BindingManager() {
             {level === "character" && (
                 <>
                     <section className="flex flex-col gap-3">
-                        <p className="settings-menu-section-title">Character Defaults</p>
+                        <p className="settings-menu-section-title">{modelOnly ? "角色模型覆盖" : "Character Defaults"}</p>
                         {renderCharacterSlotCards()}
                     </section>
 
-                    <section className="flex flex-col gap-3">
+                    {!modelOnly && <section className="flex flex-col gap-3">
                         <p className="settings-menu-section-title">App Bindings</p>
                         <div className="binding-app-grid">
                             {appOverrideEntries.map(app => {
@@ -1358,12 +1364,12 @@ export function BindingManager() {
                                 );
                             })}
                         </div>
-                    </section>
+                    </section>}
                 </>
             )}
 
             {/* Level 3: App binding */}
-            {level === "app" && (
+            {!modelOnly && level === "app" && (
                 <>
                     <section className="flex flex-col gap-3">
                         <p className="settings-menu-section-title">App Binding</p>
