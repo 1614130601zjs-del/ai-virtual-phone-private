@@ -233,6 +233,10 @@ export function resolveGroupMemberKeyByName(
     if (options?.includeOutsiders) {
         const outsider = chars.find(character => character.name === trimmed);
         if (outsider) return `character:${outsider.id}:main`;
+        for (const character of chars) {
+            const account = character.alternateAccounts?.find(item => item.name === trimmed);
+            if (account) return `character:${character.id}:${account.id}`;
+        }
     }
     return null;
 }
@@ -252,8 +256,12 @@ export function getGroupMemberDisplayName(key: string, userName: string, session
         const line = member.lineSessionId ? loadChatSessions().find(item => item.id === member.lineSessionId && !item.isGroup) : undefined;
         return line && !line.isDefaultLine ? `${name}（${line.lineName || "支线"}）` : name;
     }
-    const legacyCharacterId = key.startsWith("character:") ? key.split(":")[1] : key;
+    const keyParts = key.split(":");
+    const legacyCharacterId = key.startsWith("character:") ? keyParts[1] : key;
     const char = loadCharacters().find(c => c.id === legacyCharacterId);
+    if (key.startsWith("character:") && keyParts[2] && keyParts[2] !== "main") {
+        return char?.alternateAccounts?.find(account => account.id === keyParts[2])?.name || char?.name || "未知";
+    }
     return char?.name || "未知";
 }
 
@@ -374,9 +382,11 @@ export function applyGroupAdminAction(
         }
         case "invite": {
             if (exactMembers) {
-                const characterId = targetKey.startsWith("character:") ? targetKey.split(":")[1] : targetKey;
+                const targetParts = targetKey.split(":");
+                const characterId = targetKey.startsWith("character:") ? targetParts[1] : targetKey;
+                const characterAccountId = targetKey.startsWith("character:") && targetParts[2] && targetParts[2] !== "main" ? targetParts[2] : undefined;
                 if (!exactMembers.some(member => member.id === targetKey)) {
-                    updates.groupMembers = [...exactMembers, { id: targetKey, type: "character", characterId }];
+                    updates.groupMembers = [...exactMembers, { id: targetKey, type: "character", characterId, ...(characterAccountId ? { characterAccountId } : {}) }];
                     updates.participantIds = [...(session.participantIds || []), characterId];
                     updates.participantLineSessionIds = [...(session.participantLineSessionIds || []), null];
                 }
