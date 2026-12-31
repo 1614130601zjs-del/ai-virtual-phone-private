@@ -146,6 +146,10 @@ export function exportCharacterAsJson(char: Character): void {
     description: char.persona,
     personality: char.personality || "",
     avatar: char.avatar ?? "none",
+    ...(char.greetings?.length ? {
+      first_mes: char.greetings[0] || "",
+      alternate_greetings: char.greetings.slice(1),
+    } : {}),
     tags: char.tags || [],
     wechatID: char.wechatID || "",
     timeZone: char.timeZone || "",
