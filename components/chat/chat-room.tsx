@@ -31,7 +31,6 @@ import { createPortal } from "react-dom";
 import { loadCharacters, saveCharacters } from "@/lib/character-storage";
 import { Character, type CharacterAccount } from "@/lib/character-types";
 import { CharacterAccountSheet } from "./character-account-sheet";
-import { UserAccountSheet } from "./user-account-sheet";
 import { loadCustomAppChatPlusActions, type RegisteredCustomAppChatPlusAction } from "@/lib/custom-app-chat-directives";
 import { CUSTOM_APPS_UPDATED_EVENT, getInstalledCustomApp } from "@/lib/custom-app-storage";
 import { toCustomAppIconId, type InstalledCustomApp } from "@/lib/custom-app-types";
@@ -49,7 +48,7 @@ import { BottomSheet, ConfirmDialog, ContentDialog } from "@/components/ui/modal
 import { downloadFile } from "@/lib/download-utils";
 import { addChatMoment, type MomentChatLineDraft } from "@/lib/moment-storage";
 import { deleteWeixinCloudMessagesFromCloud, emitWeixinSyncToast, syncAllWeixinBotRuntimesToCloud } from "@/lib/weixin-cloud-sync";
-import { loadBindingConfig, loadPresets, loadOfflinePresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities, loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
+import { loadBindingConfig, loadPresets, loadOfflinePresets, loadRegexes, resolveBinding, resolveUserIdentity, resolveUserIdentities,  } from "@/lib/settings-storage";
 import { getActiveGroupUserIdentity, getGroupUserIdentities, getGroupUserNickname, groupUserAvatarKey } from "@/lib/group-user-identities";
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
 import { chatFanwaiSessionId, formatChatFanwaiEpisode, isChatFanwaiInstruction, loadChatFanwaiTemplate, parseChatFanwaiOutput, saveChatFanwaiTemplate, type ChatFanwaiItem, type ChatFanwaiTemplate } from "@/lib/chat-fanwai";
