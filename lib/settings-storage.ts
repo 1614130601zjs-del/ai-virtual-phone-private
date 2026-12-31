@@ -1453,6 +1453,8 @@ export function resolveBinding(
         onlineModelId: global.onlineModelId,
         offlineModelId: global.offlineModelId,
         mcpModelId: global.mcpModelId,
+        memorySummaryModelId: global.memorySummaryModelId,
+        embeddingModelId: global.embeddingModelId,
         voiceConfigId: global.voiceConfigId,
         memorySummaryApiConfigId: global.memorySummaryApiConfigId,
         embeddingApiConfigId: global.embeddingApiConfigId,
@@ -1478,6 +1480,8 @@ export function resolveBinding(
         if (slot.onlineModelId) resolved.onlineModelId = slot.onlineModelId;
         if (slot.offlineModelId) resolved.offlineModelId = slot.offlineModelId;
         if (slot.mcpModelId) resolved.mcpModelId = slot.mcpModelId;
+        if (slot.memorySummaryModelId) resolved.memorySummaryModelId = slot.memorySummaryModelId;
+        if (slot.embeddingModelId) resolved.embeddingModelId = slot.embeddingModelId;
         if (slot.voiceConfigId) resolved.voiceConfigId = slot.voiceConfigId;
         if (slot.memorySummaryApiConfigId) resolved.memorySummaryApiConfigId = slot.memorySummaryApiConfigId;
         if (slot.embeddingApiConfigId) resolved.embeddingApiConfigId = slot.embeddingApiConfigId;
@@ -1530,7 +1534,13 @@ export function resolveAuxiliaryApiConfig(
     for (const id of candidates) {
         if (!id) continue;
         const found = apiConfigs.find(item => item.id === id);
-        if (found) return found;
+        if (found) {
+            const modelField = field === "memorySummaryApiConfigId" ? "memorySummaryModelId" : field === "embeddingApiConfigId" ? "embeddingModelId" : null;
+            const selectedModel = modelField
+                ? (characterId ? resolveBinding(config, characterId, appId)[modelField] : config.globalDefaults[modelField])
+                : undefined;
+            return selectedModel ? { ...found, defaultModel: selectedModel } : found;
+        }
     }
     return null;
 }
