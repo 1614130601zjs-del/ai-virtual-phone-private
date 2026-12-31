@@ -125,7 +125,8 @@ export type ChatSession = {
     // Group chat fields
     isGroup?: boolean;
     groupName?: string;
-    participantIds?: string[]; // characterId array; duplicates are allowed for distinct storyline identities\n    participantLineSessionIds?: (string | null)[]; // 同索引支线身份 ID
+    participantIds?: string[]; // characterId array; duplicates are allowed for distinct storyline identities
+    participantLineSessionIds?: (string | null)[]; // 同索引支线身份 ID
     groupVideoBackgrounds?: Record<string, string>; // characterId|"self" → image ID
     // Group admin fields ("self" = the user)
     groupOwnerId?: string; // "self" | characterId; legacy groups default to "self", spectator groups to first member
