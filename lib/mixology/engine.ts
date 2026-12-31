@@ -6,7 +6,7 @@
 
 import { ChatEngineError, sendLLMRequest, sendLLMStreamRequest } from "../chat-engine";
 import { collectPresetInstructions, type LLMMessage, type PresetInstructionBlocks } from "../llm-prompt-assembler";
-import { loadApiConfigs, loadBindingConfig, loadPresets, saveBindingConfig } from "../settings-storage";
+import { loadBindingConfig, loadPresets, resolveAuxiliaryApiConfig, saveBindingConfig } from "../settings-storage";
 import type { ApiConfig, PresetConfig } from "../settings-types";
 import type { MixHookSection } from "./mechanism-protocol";
 import { applyMixMacros, assembleMixPrompt, MIX_DEFAULT_USER_NAME, MIX_ENCORE_CLOSE, MIX_ENCORE_OPEN, MIX_TICKET_CLOSE, MIX_TICKET_OPEN, mixNamedOpen, type MixAssembledPrompt } from "./assembler";
@@ -57,32 +57,31 @@ import { disposeMixTrusted, runMixTrustedHook } from "./trusted-runtime";
 export const MIX_PROMPT_APP_ID = "mixology";
 const MIX_PROMPT_TAGS = ["mixology"];
 
-/** 「独家特调 API」：设置 → 绑定里那一格，独家特调自己的「设置」里改的也是它。没选、或选的被删了就是 null */
+/** 独家特调必须使用模型配置中成对绑定的 API 与具体模型。 */
 export function loadMixDefaultApi(): ApiConfig | null {
-    const id = loadBindingConfig().mixologyApiConfigId;
-    return id ? loadApiConfigs().find((c) => c.id === id) ?? null : null;
+    return resolveAuxiliaryApiConfig("mixologyApiConfigId");
 }
 
-/** 传 undefined 就是不单独配，跟全局默认走 */
+/** 兼容旧入口：只更新 API 时清除可能不匹配的旧模型，具体模型需在模型配置中重新绑定。 */
 export function saveMixDefaultApi(id: string | undefined): void {
-    saveBindingConfig({ ...loadBindingConfig(), mixologyApiConfigId: id || undefined });
+    const binding = loadBindingConfig();
+    const currentApiId = binding.globalDefaults.mixologyApiConfigId;
+    const nextDefaults = { ...binding.globalDefaults, mixologyApiConfigId: id || undefined };
+    if (!id || id !== currentApiId) nextDefaults.mixologyModelId = undefined;
+    saveBindingConfig({
+        ...binding,
+        globalDefaults: nextDefaults,
+        mixologyApiConfigId: id || undefined,
+        mixologyModelId: nextDefaults.mixologyModelId,
+    });
 }
 
-/** 对局用的 API 配置：这一局单独选的 → 独家特调 API → 全局默认接口 → 第一条 */
+/** 对局沿用独家特调绑定；历史单局 API 覆盖只有与当前成对绑定一致时才有效。 */
 export function resolveMixApiConfig(session?: Pick<MixSession, "apiConfigId"> | null): ApiConfig | null {
-    const configs = loadApiConfigs();
-    if (session?.apiConfigId) {
-        const own = configs.find((c) => c.id === session.apiConfigId);
-        if (own) return own;
-    }
-    const mixDefault = loadMixDefaultApi();
-    if (mixDefault) return mixDefault;
-    const id = loadBindingConfig().globalDefaults.apiConfigId;
-    if (id) {
-        const found = configs.find((c) => c.id === id);
-        if (found) return found;
-    }
-    return configs[0] ?? null;
+    const bound = loadMixDefaultApi();
+    if (!bound) return null;
+    if (session?.apiConfigId && session.apiConfigId !== bound.id) return null;
+    return bound;
 }
 
 /**
