@@ -60,9 +60,8 @@ import { DEFAULT_QUICK_REACTIONS, getCharReactions, getQuickReactions, stripEmoj
 import { CHAT_SESSION_CSS_EXAMPLE } from "@/lib/css-examples";
 import { Toggle, Input } from "@/components/ui/form";
 import { PageShell } from "@/components/ui/page-shell";
-import { AppApiPickerDialog } from "@/components/settings/app-api-picker-dialog";
 import { AppWorldBookPickerDialog } from "@/components/settings/app-worldbook-picker-dialog";
-import { characterAppWorldBookLabel, inheritedCharacterAppApiLabel, loadCharacterAppApiId } from "@/lib/app-api-binding";
+
 import { ActiveContactSettings } from "@/components/chat/active-contact-settings";
 
 
@@ -325,16 +324,6 @@ export function ChatSettingsPanel({
     const [videoBackground, setVideoBackground] = useState<string>(session.videoBackground || "");
     const [voiceBackground, setVoiceBackground] = useState<string>(session.voiceBackground || "");
     const [isPinned, setIsPinned] = useState(session.isPinned || false);
-    // 这个角色聊天单独用的 API：和设置 → 绑定 → 角色 → 聊天里的是同一项
-    const [showChatApiPicker, setShowChatApiPicker] = useState(false);
-    const [chatApiRevision, setChatApiRevision] = useState(0);
-    const chatApiLabel = useMemo(() => {
-        if (session.isGroup) return "";
-        const own = loadCharacterAppApiId(session.contactId, "chat");
-        const api = own ? loadApiConfigs().find(config => config.id === own) : undefined;
-        return api ? (api.name || api.provider) : inheritedCharacterAppApiLabel(session.contactId, "chat");
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [session.isGroup, session.contactId, chatApiRevision]);
     // 这个角色聊天单独勾的世界书：也是设置 → 绑定 → 角色 → 聊天里的那一项
     const [showChatWorldBookPicker, setShowChatWorldBookPicker] = useState(false);
     const [chatWorldBookRevision, setChatWorldBookRevision] = useState(0);
@@ -2216,18 +2205,6 @@ export function ChatSettingsPanel({
                 </div>
             )}
 
-            {/* Sub-page: TA 的电脑 */}
-            {showChatApiPicker && (
-                <AppApiPickerDialog
-                    characterId={session.contactId}
-                    appId="chat"
-                    title="选择聊天 API"
-                    onClose={() => {
-                        setShowChatApiPicker(false);
-                        setChatApiRevision(value => value + 1);
-                    }}
-                />
-            )}
             {showChatWorldBookPicker && (
                 <AppWorldBookPickerDialog
                     characterId={session.contactId}
