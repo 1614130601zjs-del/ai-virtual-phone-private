@@ -422,7 +422,10 @@ async function buildGroupChatPromptMessages(
     const memberNames: string[] = [];
     for (let index = 0; index < members.length; index++) {
         const member = members[index];
-        nameToId.set(member.character.name, participantLineSessionIds[index] || member.character.id);
+        const lineSessionId = participantLineSessionIds[index];
+        const lineSession = lineSessionId ? allSessions.find(item => item.id === lineSessionId && !item.isGroup) : undefined;
+        const memberIdentityId = lineSession && !lineSession.isDefaultLine ? lineSession.id : member.character.id;
+        nameToId.set(member.character.name, memberIdentityId);
         memberNames.push(member.character.name);
     }
     const groupTimeContext = buildGroupTimeContext(
