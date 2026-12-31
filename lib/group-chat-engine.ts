@@ -758,6 +758,9 @@ async function runNativeGroupToolLoop(params: {
             reasoning: onlineThinkingEnabled ? (extractThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
+            nameToId,
+            nameToAccountId,
+            nameToMemberIdentityId,
         });
 
         const loaderCalls = result.toolCalls
