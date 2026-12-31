@@ -58,6 +58,8 @@ export type ChatSession = {
     unreadCount: number;
     updatedAt: string; // ISO date
     isPinned: boolean;
+    /** Hidden from the chat list without deleting history; restored by the next message. */
+    isHiddenFromList?: boolean;
     backgroundImage?: string; // Add support for custom background
     autoReplied?: boolean; // Whether the initial greeting auto-reply has been triggered
     alias?: string;
@@ -1401,12 +1403,16 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
     // saveChatSessions 触发全量会话预览重算（会话/消息多了以后会明显卡顿）。
     const preview = getChatMessagePreview(newMsg);
     const sessIdx = _sessionsCache.findIndex(s => s.id === msg.sessionId);
-    if (sessIdx !== -1 && isSessionPreviewCandidate(newMsg)) {
+    if (sessIdx !== -1) {
         const target = _sessionsCache[sessIdx];
-        target.lastMessageId = newMsg.id;
-        if (preview) target.lastMessagePreview = preview;
-        target.updatedAt = newMsg.createdAt;
-        dbPutSessions([target]);
+        const wasHidden = target.isHiddenFromList === true;
+        if (wasHidden) target.isHiddenFromList = false;
+        if (isSessionPreviewCandidate(newMsg)) {
+            target.lastMessageId = newMsg.id;
+            if (preview) target.lastMessagePreview = preview;
+            target.updatedAt = newMsg.createdAt;
+        }
+        if (wasHidden || isSessionPreviewCandidate(newMsg)) dbPutSessions([target]);
     } else if (sessIdx === -1) {
         // 缓存未命中（极端情况）：回退全量路径，保证列表预览仍会刷新
         const sessions = loadChatSessions();

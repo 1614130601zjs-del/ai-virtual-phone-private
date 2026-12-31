@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, useSyncExternalStore } from "react";
 import { loadChatContacts, ChatContact, createOrGetSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages, loadChatSessions, saveChatSessions } from "@/lib/chat-storage";
-import { resolveUserIdentity } from "@/lib/settings-storage";
+import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import { loadCharacters } from "@/lib/character-storage";
 import { Character } from "@/lib/character-types";
@@ -41,6 +41,7 @@ type ChatContactsListProps = {
 
 export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, pendingAddContactId, onPendingAddContactConsumed, onPendingAddContactBack }: ChatContactsListProps) {
     const [contacts, setContacts] = useState<(ChatContact & { char?: Character })[]>([]);
+    const [userScope, setUserScope] = useState<"current" | "all">("current");
     const [contactFilter, setContactFilter] = useState("");
     const [latestPost, setLatestPost] = useState<Record<string, string>>({});
     const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
@@ -58,6 +59,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const [mascotAvatarUrl, setMascotAvatarUrl] = useState(mascotSettings.avatarImage || DEFAULT_MASCOT_AVATAR);
 
     const identity = useMemo(() => resolveUserIdentity(), []);
+    const identities = useMemo(() => loadUserIdentities(), []);
     const chars = useMemo(() => loadCharacters(), []);
     const deferredContactFilter = useDeferredValue(contactFilter);
     const bodyRef = useRef<HTMLDivElement>(null);
@@ -101,7 +103,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     }
 
     const refresh = useCallback(() => {
-        const rawContacts = loadChatContacts().filter(contact => !contact.userIdentityId || contact.userIdentityId === identity?.id);
+        const rawContacts = loadChatContacts().filter(contact => userScope === "all" || !contact.userIdentityId || contact.userIdentityId === identity?.id);
         const enriched = rawContacts.map(c => ({
             ...c,
             char: chars.find(ch => ch.id === c.characterId)
@@ -118,7 +120,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
 
         setPendingRequests(getPendingFriendRequests());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [userScope]);
 
     useEffect(() => {
         refresh();
@@ -215,6 +217,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                 <div className="pt-5 pb-1">
                     <div className="flex items-center justify-between mb-4 mt-2">
                         <span className="ts-28 font-bold text-[var(--c-text-title)]">Contacts</span>
+                        <label className="flex items-center gap-1.5 text-[var(--c-icon)] ts-12 shrink-0"><span>User</span><select aria-label="联系人 User 范围" value={userScope} onChange={event => setUserScope(event.target.value as "current" | "all")} className="bg-transparent border-0 outline-none font-semibold text-[var(--c-text-title)]"><option value="current">当前</option><option value="all">所有</option></select></label>
                     </div>
                     <div className="chat-search-bar">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--c-icon)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -303,6 +306,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                                                 <div className="ts-16 font-medium text-[var(--c-text-title)] truncate">
                                                     {contactName}
                                                 </div>
+                                                {userScope === "all" && c.userIdentityId && <div className="ts-11 text-[var(--c-icon)] truncate">{identities.find(item => item.id === c.userIdentityId)?.name || "其他 User"}</div>}
                                                 <div className="ts-13 text-[var(--c-text)] opacity-80 truncate font-normal">
                                                     {latestPost[char.id] || "暂无动态"}
                                                 </div>

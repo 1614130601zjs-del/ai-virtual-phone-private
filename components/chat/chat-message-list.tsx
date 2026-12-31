@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { ChevronLeft } from "lucide-react";
-import { loadChatSessions, loadChatContacts, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview } from "@/lib/chat-storage";
+import { loadChatSessions, loadChatContacts, saveChatSessions, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { Character } from "@/lib/character-types";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
@@ -314,6 +314,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                     if (!sessionUserIds.includes(identity.id)) return false;
                                 }
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
+                                if (s.isHiddenFromList) return false;
                                 if (!hasSessionListContent(s.id)) return false;
                                 if (listTab === "private" && s.isGroup) return false;
                                 if (listTab === "group" && !s.isGroup) return false;
@@ -331,7 +332,10 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             })
                             .map(s => (
                                 <div key={s.id}>
-                                    <SessionItem session={s} onSelect={() => onSelectSession(s)} isPinned={!!s.isPinned} />
+                                    <SessionItem session={s} onSelect={() => onSelectSession(s)} onHide={() => {
+                                        saveChatSessions(loadChatSessions().map(item => item.id === s.id ? { ...item, isHiddenFromList: true } : item));
+                                        setSessions(loadChatSessions());
+                                    }} isPinned={!!s.isPinned} />
                                 </div>
                             ));
                             if (!showMascot && regularItems.length === 0) {
@@ -779,7 +783,12 @@ function ContactPicker({ onClose, onSelect }: { onClose: () => void; onSelect: (
     );
 }
 
-function SessionItem({ session, onSelect, isPinned }: { session: ChatSession, onSelect: () => void, isPinned?: boolean }) {
+function SessionItem({ session, onSelect, onHide, isPinned }: { session: ChatSession, onSelect: () => void, onHide: () => void, isPinned?: boolean }) {
+    const [showActions, setShowActions] = useState(false);
+    const holdTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const didLongPress = React.useRef(false);
+    const clearHold = () => { if (holdTimer.current) clearTimeout(holdTimer.current); holdTimer.current = null; };
+    const startHold = () => { clearHold(); didLongPress.current = false; holdTimer.current = setTimeout(() => { didLongPress.current = true; setShowActions(true); }, 520); };
     const chars = loadCharacters();
     const character = chars.find(c => c.id === session.contactId);
     // 在聊天里换过的头像（只管这个聊天）优先
@@ -818,7 +827,13 @@ function SessionItem({ session, onSelect, isPinned }: { session: ChatSession, on
     return (
         <div
             className={`minimal-list-item${isPinned ? ' chat-pinned' : ''}`}
-            onClick={onSelect}
+            onPointerDown={startHold}
+            onPointerUp={clearHold}
+            onPointerLeave={clearHold}
+            onPointerCancel={clearHold}
+            onContextMenu={event => { event.preventDefault(); clearHold(); setShowActions(true); }}
+            onClick={() => { if (didLongPress.current) { didLongPress.current = false; return; } if (!showActions) onSelect(); }}
+            style={{ position: "relative" }}
         >
             {isGroup ? (
                 <div className="minimal-avatar-wrapper grid grid-cols-2 grid-rows-2 gap-[1px] p-[2px] bg-[var(--c-card-border)] rounded-full overflow-hidden">
@@ -843,6 +858,12 @@ function SessionItem({ session, onSelect, isPinned }: { session: ChatSession, on
                         <ChatFallbackAvatar className="pointer-events-none rounded-full" />
                     )}
                     <span className="minimal-online-dot" />
+                </div>
+            )}
+            {showActions && (
+                <div className="absolute right-2 top-1/2 -translate-y-1/2 z-20 rounded-xl border border-[var(--c-card-border)] bg-[var(--c-card)] shadow-lg p-1" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+                    <button type="button" className="px-3 py-2 ts-13 whitespace-nowrap text-[var(--c-text-title)]" onClick={() => { setShowActions(false); onHide(); }}>隐藏聊天</button>
+                    <button type="button" className="px-3 py-2 ts-13 whitespace-nowrap text-[var(--c-icon)]" onClick={() => setShowActions(false)}>取消</button>
                 </div>
             )}
             <div className="flex-1 overflow-hidden h-[48px] flex flex-col justify-center gap-1">
