@@ -618,19 +618,18 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
                 onlineModelId: "chat", offlineModelId: "chat", mcpModelId: "chat",
                 memorySummaryModelId: "memorySummary", embeddingModelId: "embedding",
             } as const;
-            return apiConfigs
-                .filter(api => !api.usageTypes || api.usageTypes.includes(usageByField[field]))
-                .flatMap(api => {
-                    const models = api.selectedModels?.length ? api.selectedModels : (api.defaultModel ? [api.defaultModel] : []);
-                    return models.map(model => ({ id: `${api.id}::${model}`, name: `[${api.name || api.provider}] ${model}` }));
-                });
+            // API 库只负责保存可调用模型；具体用途由此处绑定决定，不用 usageTypes 提前过滤。
+            return apiConfigs.flatMap(api => {
+                const models = api.selectedModels?.length ? api.selectedModels : (api.defaultModel ? [api.defaultModel] : []);
+                return models.map(model => ({ id: `${api.id}::${model}`, name: `[${api.name || api.provider}] ${model}` }));
+            });
         }
         switch (field) {
             case "apiConfigId":
             case "onlineApiConfigId":
             case "offlineApiConfigId":
             case "mcpApiConfigId":
-                return apiConfigs.filter(c => !c.usageTypes || c.usageTypes.includes("chat")).map(c => ({ id: c.id, name: c.name || c.provider }));
+                return apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
             case "imageApiConfigId":
                 return (loadImageGenerationSettings().imageApiConnections || []).map(connection => ({ id: connection.id, name: connection.name }));
             case "imagePresetId": {
@@ -758,8 +757,8 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         label: string,
     ) => {
         const currentValue = config[field];
-        const usageByField: Record<AuxBindingField, NonNullable<ApiConfig["usageTypes"]>[number]> = { memorySummaryApiConfigId: "memorySummary", embeddingApiConfigId: "embedding", mascotApiConfigId: "mascot", reasoningTranslateApiConfigId: "reasoningTranslate", qaApiConfigId: "qa", mixologyApiConfigId: "mixology" };
-        const options = apiConfigs.filter(c => !c.usageTypes || c.usageTypes.includes(usageByField[field])).map(c => ({ id: c.id, name: c.name || c.provider }));
+        // 所有 API 配置都可绑定到任意辅助用途；用途由绑定槽位决定。
+        const options = apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
         const selectedOption = options.find(o => o.id === currentValue);
         const displayValue = selectedOption ? selectedOption.name : "继承全局";
 
@@ -876,14 +875,8 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         }
         if (field === "apiConfigId" || field === "onlineApiConfigId" || field === "offlineApiConfigId" || field === "mcpApiConfigId" || field === "aux") {
             return {
-                items: apiConfigs.filter(c => {
-                    if (field === "apiConfigId" || field === "onlineApiConfigId" || field === "offlineApiConfigId" || field === "mcpApiConfigId") return !c.usageTypes || c.usageTypes.includes("chat");
-                    if (field === "aux" && activeAuxSheetField) {
-                        const usageByField: Record<AuxBindingField, NonNullable<ApiConfig["usageTypes"]>[number]> = { memorySummaryApiConfigId: "memorySummary", embeddingApiConfigId: "embedding", mascotApiConfigId: "mascot", reasoningTranslateApiConfigId: "reasoningTranslate", qaApiConfigId: "qa", mixologyApiConfigId: "mixology" };
-                        return !c.usageTypes || c.usageTypes.includes(usageByField[activeAuxSheetField]);
-                    }
-                    return true;
-                }).map(c => ({ id: c.id, name: c.name || c.provider, folderId: c.folderId, pinned: c.pinned })),
+                // 文件夹选择器不按旧 usageTypes 限制 API；同一接入可供不同用途分别绑定。
+                items: apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider, folderId: c.folderId, pinned: c.pinned })),
                 folders: apiConfigFolders,
                 rootOrder: loadApiConfigRootOrder(),
             };
