@@ -1251,15 +1251,15 @@ export function ChatSettingsPanel({
                     )}
                     {!session.isGroup && chatPresetInfo && (
                         <>
-                            <div className="menu-item">
+                            <div className="menu-item chat-preset-binding-item">
                                 <ChatInfoIcon icon={SlidersHorizontal} color={BINDING_ACCENTS.preset} />
                                 <div className="menu-label-group min-w-0">
                                     <span className="menu-label">线上生效预设</span>
                                     <span className="menu-desc">当前实际使用：{chatPresetInfo.online?.name || "无可用预设"}{chatPresetInfo.onlineOverride ? " · 本角色单独设置" : " · 继承全局"}</span>
                                 </div>
-                                <div className="menu-right min-w-0">
+                                <div className="menu-right min-w-0 chat-preset-binding-select">
                                     <select
-                                        className="ui-select max-w-[150px]"
+                                        className="ui-select chat-preset-binding-control"
                                         aria-label="选择线上聊天预设"
                                         value={chatPresetInfo.onlineOverride}
                                         onChange={event => {
