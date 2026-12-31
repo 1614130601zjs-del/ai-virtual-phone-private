@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, getChatSessionAccountPairKey, isCharacterBlockingUser, isUserBlockingCharacter, setCharacterBlockingUser, setUserBlockingCharacter } from "@/lib/chat-storage";
+import { ChatSession, ChatMessage, createGroupSession, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, editableRawForResponseBatch, replaceGroupResponseRound, applyCharacterAvatarChange, CHAT_AVATAR_OVERRIDES_CHANGED_EVENT, isReadingDiscussMessage, isSystemInstructionMessage, isScreenChatNotice, formatScreenChatNotice, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, canCarryFoldedPanel, CALL_SYSTEM_TEXT_RE, getChatSessionAccountPairKey, isCharacterBlockingUser, isUserBlockingCharacter, setCharacterBlockingUser, setUserBlockingCharacter } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
 import { parseStateValues, mergeStateValues } from "@/lib/state-value-parser";
@@ -20,7 +20,7 @@ import { formatOfflineTurnXml as formatOfflineTurnXmlShared, buildOfflinePromptH
 import { getStatusRegionConfig, isCustomStatusRegionActive } from "@/lib/chat-status-region";
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { sendBrowserNotification } from "@/lib/browser-notification";
-import { dispatchChatMessageNotice } from "@/lib/chat-notification-events";
+import { CHAT_OPEN_SESSION_EVENT, dispatchChatMessageNotice } from "@/lib/chat-notification-events";
 import { shouldSendChatInputOnEnter } from "@/lib/chat-input-keyboard";
 import { useChatBottomReserve } from "./use-chat-bottom-reserve";
 import ReactMarkdown from "react-markdown";
@@ -31,6 +31,7 @@ import { createPortal } from "react-dom";
 import { loadCharacters, saveCharacters } from "@/lib/character-storage";
 import { Character, type CharacterAccount } from "@/lib/character-types";
 import { CharacterAccountSheet } from "./character-account-sheet";
+import { CharacterGroupCreateModal } from "./character-group-create-modal";
 import { loadCustomAppChatPlusActions, type RegisteredCustomAppChatPlusAction } from "@/lib/custom-app-chat-directives";
 import { CUSTOM_APPS_UPDATED_EVENT, getInstalledCustomApp } from "@/lib/custom-app-storage";
 import { toCustomAppIconId, type InstalledCustomApp } from "@/lib/custom-app-types";
@@ -1377,6 +1378,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [customPlusActions, setCustomPlusActions] = useState<RegisteredCustomAppChatPlusAction[]>(() => loadCustomAppChatPlusActions());
     const [activeCustomChatPlus, setActiveCustomChatPlus] = useState<ActiveCustomChatPlus | null>(null);
     const [showSettings, setShowSettings] = useState(false);
+    const [showCharacterGroupCreate, setShowCharacterGroupCreate] = useState(false);
     const [showVoiceCall, setShowVoiceCall] = useState(false);
     const [showVideoCall, setShowVideoCall] = useState(false);
     const [callInitiator, setCallInitiator] = useState<"user" | "character">("user");
@@ -6709,6 +6711,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         )}
                     </span>
                     <span className="page-header-right">
+                        {!session.isGroup && character && (
+                            <button className="page-back-btn" type="button" onClick={() => setShowCharacterGroupCreate(true)} aria-label="由角色建群" title="由角色建群">
+                                <Users size={20} strokeWidth={1.6} />
+                            </button>
+                        )}
                         <button className="page-back-btn" type="button" onClick={() => setShowSettings(true)} aria-label="更多">
                             <MoreHorizontal size={22} strokeWidth={1.5} />
                         </button>
@@ -8413,6 +8420,27 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
             {showChatLineManager && !session.isGroup && (
                 <ChatLineManagerSheet session={session} onClose={() => setShowChatLineManager(false)} />
+            )}
+
+            {showCharacterGroupCreate && !session.isGroup && character && (
+                <CharacterGroupCreateModal
+                    characterId={character.id}
+                    characterName={activeCharacter?.name || character.name}
+                    characterAvatar={activeCharacter?.avatar ?? character.avatar}
+                    characterAccountId={activeCharacterAccountId}
+                    lineSessionId={session.id}
+                    onClose={() => setShowCharacterGroupCreate(false)}
+                    onCreate={(groupName, groupMembers, userIdentityIds) => {
+                        const group = createGroupSession(groupName, [character.id], {
+                            userIdentityIds,
+                            participantLineSessionIds: [session.id],
+                            groupMembers,
+                            groupOwnerIdentity: groupMembers[0],
+                        });
+                        setShowCharacterGroupCreate(false);
+                        window.dispatchEvent(new CustomEvent(CHAT_OPEN_SESSION_EVENT, { detail: { sessionId: group.id } }));
+                    }}
+                />
             )}
 
             {showRoleApiSettings && !session.isGroup && session.contactId && (
