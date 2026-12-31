@@ -68,6 +68,7 @@ export function ReadingProfileDialog({ onClose, onSaved }: Props) {
     };
 
     return (
+        <>
         <ContentDialog
             title="阅读账号"
             confirmLabel={saving ? "保存中..." : "保存"}
@@ -146,5 +147,6 @@ export function ReadingProfileDialog({ onClose, onSaved }: Props) {
                 }}
             />
         )}
+        </>
     );
 }
