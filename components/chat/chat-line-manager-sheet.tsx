@@ -11,13 +11,13 @@ import {
     importChatLine,
     renameChatLineSession,
     setChatLineAvatar,
-    deleteChatSession,
     setChatSessionHomeDisplay,
     setDefaultChatLineSession,
     isChatSessionShownOnHome,
     pushChatMessage,
 } from "@/lib/chat-storage";
 import { CHAT_OPEN_SESSION_EVENT } from "@/lib/chat-notification-events";
+import { removeChatSessionCompletely } from "@/lib/chat-session-remove";
 import { clearChatOfflineTurns, loadChatOfflineTurns, saveChatOfflineTurns } from "@/lib/chat-offline-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { createWorldBook, loadBindingConfig, loadWorldBooks, resolveBinding, saveWorldBooks } from "@/lib/settings-storage";
@@ -155,15 +155,29 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
     };
 
     const deleteLine = (item: ChatSession) => {
-        if (item.isDefaultLine) return;
-        if (!window.confirm(`确定删除「${item.lineName || "这个存档"}」及其独立聊天记录吗？${item.lineWorldBookId ? "它专属的世界书也会一并删除。" : ""}`)) return;
-        deleteChatSession(item.id);
-        clearChatOfflineTurns(item.id);
+        const siblings = lines.filter(line => line.id !== item.id);
+        const fallback = item.isDefaultLine
+            ? siblings.find(line => !line.isGroup)
+            : undefined;
+        const message = [
+            `确定永久删除「${item.lineName || "这个存档"}」及其独立聊天记录吗？`,
+            item.lineWorldBookId ? "它专属的世界书也会一并删除。" : "",
+            item.isDefaultLine
+                ? (fallback ? `「${fallback.lineName || "其他存档"}」将自动成为新的主展示。` : "删除后该角色将暂时没有聊天存档，下次进入聊天时会新建主线。")
+                : "",
+        ].filter(Boolean).join("\\n");
+        if (!window.confirm(message)) return;
+
+        // 删除当前主展示前，先把另一条存档提升为主展示，避免留下无主线状态。
+        if (fallback) setDefaultChatLineSession(fallback.id);
+        // 一站式清理线上消息、线下记录及所有按 sessionId 保存的状态。
+        removeChatSessionCompletely(item.id);
+
         const remaining = getChatLineSessions(session.contactId);
         refresh();
         if (item.id === session.id) {
-            const fallback = remaining.find(line => line.isDefaultLine) || remaining[0];
-            if (fallback) switchTo(fallback.id);
+            const next = remaining.find(line => line.isDefaultLine) || remaining[0];
+            if (next) switchTo(next.id);
             else onClose();
         }
     };
@@ -266,7 +280,7 @@ export function ChatLineManagerSheet({ session, onClose }: Props) {
                                 <button type="button" className="ui-bare-btn" onClick={() => { setRenamingId(item.id); setRenameValue(item.lineName || "主线"); }} aria-label="重命名"><Pencil size={17} /></button>
                             )}
                             <button type="button" className="ui-bare-btn" onClick={() => exportLine(item)} aria-label="导出这个存档"><Download size={17} /></button>
-                            {!item.isDefaultLine && <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这个存档"><Trash2 size={17} /></button>}
+                            <button type="button" className="ui-bare-btn text-[var(--c-danger)]" onClick={() => deleteLine(item)} aria-label="删除这个存档" title="删除这个存档"><Trash2 size={17} /></button>
                         </div>
                     ))}
                 </div>
