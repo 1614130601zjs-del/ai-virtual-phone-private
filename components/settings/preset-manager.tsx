@@ -227,13 +227,13 @@ function buildPromptRenderItems(
 
     if (filterMode === "smart-group") {
         // 只有带有导入分类元数据的预设才启用智能分组；普通 Float 预设保持原有平铺体验。
-        if (!allPrompts.some(prompt => typeof prompt.group === "string" && prompt.group.trim())) {
+        if (!allPrompts.some(prompt => typeof prompt.smartGroup === "string" && prompt.smartGroup.trim())) {
             return allPrompts.map(prompt => ({ type: "item", prompt }));
         }
         const byGroup = new Map<string, Prompt[]>();
         for (const prompt of allPrompts) {
             if (!participates(prompt)) continue;
-            const groupKey = prompt.group?.trim() || "其他";
+            const groupKey = prompt.smartGroup?.trim() || "其他";
             const group = byGroup.get(groupKey) || [];
             group.push(prompt);
             byGroup.set(groupKey, group);
