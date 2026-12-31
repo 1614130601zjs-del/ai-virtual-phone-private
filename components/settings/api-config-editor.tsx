@@ -84,17 +84,19 @@ async function fetchModelNames(config: ApiConfig): Promise<string[]> {
 }
 
 async function runConnectionTest(config: ApiConfig): Promise<TestResult> {
-    if (!config.defaultModel) return { success: false, message: "请先输入或选择默认模型" };
+    const testModel = config.selectedModels?.[0] || config.defaultModel;
+    if (!testModel) return { success: false, message: "请先启用至少一个可调用模型" };
+    const testConfig = { ...config, defaultModel: testModel };
     try {
         // 向量模型配置：测 /embeddings 端点。原来一律测 /chat/completions，
         // 导致 embedding 配置永远 404「测试失败」。
-        if (isEmbeddingModelName(config.defaultModel)) {
-            const embedding = await generateEmbedding("你好", config, { throwOnError: true });
+        if (isEmbeddingModelName(testModel)) {
+            const embedding = await generateEmbedding("你好", testConfig, { throwOnError: true });
             if (!embedding) throw new Error("接口未返回向量数据");
             return { success: true, message: `测试成功! 向量模型可用，维度 ${embedding.length}` };
         }
         const result = await simpleLLMCall(
-            config,
+            testConfig,
             [{ role: "user", content: "你好" }],
             // Cap (not spend): reasoning models (deepseek-reasoner / gemini-pro 等) burn
             // tokens on hidden reasoning first, so a tiny cap leaves the visible
@@ -154,11 +156,8 @@ export function ApiConfigEditorSheet({
             setFetchedModels(names);
             const currentSelected = target.selectedModels ?? (target.defaultModel ? [target.defaultModel] : []);
             const validSelected = currentSelected.filter(name => names.includes(name));
-            if (validSelected.length === 0 && names.length > 0) {
-                onUpdate({ selectedModels: [names[0]], defaultModel: target.defaultModel && names.includes(target.defaultModel) ? target.defaultModel : names[0] });
-            } else {
-                onUpdate({ selectedModels: validSelected, defaultModel: validSelected.includes(target.defaultModel) ? target.defaultModel : validSelected[0] });
-            }
+            // 模型库只维护可调用模型清单，不从拉取结果中自动指定默认模型。
+            onUpdate({ selectedModels: validSelected });
             showResult({ success: true, message: `成功获取 ${names.length} 个模型` });
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);
@@ -171,8 +170,8 @@ export function ApiConfigEditorSheet({
     };
 
     const testConnection = async (target: ApiConfig) => {
-        if (!target.defaultModel) {
-            showResult({ success: false, message: "请先输入或选择默认模型" });
+        if (!(target.selectedModels?.length) && !target.defaultModel) {
+            showResult({ success: false, message: "请先启用至少一个可调用模型" });
             return;
         }
         setIsTesting(true);
@@ -260,10 +259,7 @@ export function ApiConfigEditorSheet({
                                                             const next = event.target.checked
                                                                 ? [...(config.selectedModels ?? []), model]
                                                                 : (config.selectedModels ?? []).filter(item => item !== model);
-                                                            onUpdate({
-                                                                selectedModels: next,
-                                                                defaultModel: next.includes(config.defaultModel) ? config.defaultModel : (next[0] ?? ""),
-                                                            });
+                                                            onUpdate({ selectedModels: next });
                                                         }}
                                                         className="h-4 w-4 accent-black"
                                                     />
@@ -275,31 +271,7 @@ export function ApiConfigEditorSheet({
                                 </div>
                             ) : null}
 
-                            <div className="flex flex-col gap-1">
-                                <label className="menu-desc ml-1">默认模型 (Default Model)</label>
-                                <div className="flex gap-2">
-                                    {fetchedModels && fetchedModels.length > 0 ? (
-                                        <select
-                                            value={config.defaultModel}
-                                            onChange={(e) => onUpdate({ defaultModel: e.target.value })}
-                                            className="ui-select flex-1"
-                                        >
-                                            <option value="">请选择默认模型...</option>
-                                            {(config.selectedModels ?? []).map(m => (
-                                                <option key={m} value={m}>{m} 模型</option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <input
-                                            type="text"
-                                            value={config.defaultModel}
-                                            onChange={(e) => onUpdate({ defaultModel: e.target.value })}
-                                            placeholder="gpt-4o, claude-3-opus..."
-                                            className="ui-input flex-1"
-                                        />
-                                    )}
-                                </div>
-                            </div>
+                            <p className="menu-desc ml-1">此处只维护可调用模型清单；具体用途和模型由「模型配置」分别指定。</p>
 
                             <div className="flex gap-3 mt-1">
                                 <button
