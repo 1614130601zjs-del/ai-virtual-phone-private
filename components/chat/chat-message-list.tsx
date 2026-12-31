@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { ChevronLeft } from "lucide-react";
-import { loadChatSessions, loadChatContacts, saveChatSessions, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview } from "@/lib/chat-storage";
+import { loadChatSessions, loadChatContacts, saveChatSessions, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview, isChatSessionShownOnHome } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { Character } from "@/lib/character-types";
 import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage";
@@ -325,7 +325,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                     if (!sessionUserIds.includes(identity.id)) return false;
                                 }
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
-                                if (!s.isGroup && s.isDefaultLine === false) return false;
+                                if (!s.isGroup && !isChatSessionShownOnHome(s)) return false;
                                 if (s.isHiddenFromList) return false;
                                 if (!hasSessionListContent(s.id)) return false;
                                 if (listTab === "private" && s.isGroup) return false;
