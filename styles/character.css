@@ -108,7 +108,16 @@
   transform-style: flat;
   position: absolute;
   width: 130px;
-  /* 固定尺寸，适合散落布局 */
+  box-sizing: border-box;
+}
+
+.char-polaroid-board-item .char-polaroid-img-wrapper {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  box-sizing: border-box;
 }
 
 /* 设置不同的拍立得长宽比例 */
