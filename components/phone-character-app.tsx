@@ -1363,7 +1363,13 @@ function CharListView({
                             0{idx + 1} ASSET
                           </div>
                         )}
-                        <div className="char-polaroid-img-wrapper" style={{ boxShadow: "inset 0 0 10px rgba(0,0,0,0.1)" }}>
+                        <div className="char-polaroid-img-wrapper" style={{
+                          width: "100%",
+                          aspectRatio: getPolaroidRatio(styleIdx),
+                          flex: "0 0 auto",
+                          minHeight: 0,
+                          boxShadow: "inset 0 0 10px rgba(0,0,0,0.1)",
+                        }}>
                           {char.avatar ? <img
                             src={char.avatar}
                             alt={char.name}
