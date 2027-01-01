@@ -1939,7 +1939,9 @@ export async function buildChatPromptMessages(
     const apiConfigs = loadApiConfigs();
     const baseConfig = apiConfigs.find(c => c.id === selectedChatApiConfigId);
     if (!baseConfig) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
-    const selectedChatModelId = isMainlineOffline ? activeSlot.offlineModelId : activeSlot.onlineModelId;
+    const selectedChatModelId = resolvedAppId === "chat"
+        ? (isMainlineOffline ? activeSlot.offlineModelId : activeSlot.onlineModelId)
+        : activeSlot.appModelId;
     // 当前用途绑定的模型是唯一模型来源；禁止回退到 API 接入配置里的历史 defaultModel。
     // 普通聊天必须使用显式绑定模型；非聊天内容 APP 的历史 apiConfigId 仍保留旧行为，避免破坏既有入口。
     const config = {
