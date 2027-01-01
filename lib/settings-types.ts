@@ -393,8 +393,10 @@ export const CONTENT_APP_LABELS: Record<ContentAppId, string> = {
 
 // Binding slot — config selections for a given scope
 export type BindingSlot = {
-    /** Legacy shared chat API binding; retained for backward compatibility. */
+    /** Legacy shared API connection; used by non-chat content apps. */
     apiConfigId?: string;
+    /** Concrete model paired with apiConfigId for this content app. */
+    appModelId?: string;
     /** Independent chat API connections for online and offline sessions. */
     onlineApiConfigId?: string;
     offlineApiConfigId?: string;
