@@ -92,3 +92,5 @@
 
 - 2027-01-01 三项回归修正续：撤销会重写卷宗角色卡坐标的自动碰撞迁移（该迁移未验证画布坐标与屏幕坐标换算，可能破坏用户布局）；气泡编辑器滑块新增独立命中区域样式，覆盖全局滑块负外边距造成的网格触摸区域冲突。涉及 `components/phone-character-app.tsx`、`styles/chat.css`。提交：`99fb50b6f5a07ca48277706d6188867be763000e`、`f623fcdbd9ef3db16a3269f81ac0118fc8df7d29`。当前仅完成代码层纠正，用户端滑块交互和卷宗卡片比例/坐标恢复仍待验收。
 - 2027-01-01 非聊天内容 APP API 分流续：普通聊天之外的内容 APP 不再把线上聊天 API 当作隐式兜底；仍按其自身 app/角色/全局绑定解析 `apiConfigId`。涉及 `lib/chat-engine.ts`。提交：`a3c9a2fb14b3118c43d242e391c9dc2b24b3af11`。尚未逐项验证各 APP 实际请求的 API URL、密钥和模型，保持待验收。
+
+- 2027-01-01 内容 APP API/模型独立配对补充（开发中，待验收）：为 `BindingSlot` 增加 `appModelId`，内容 APP 的 `apiConfigId` 与模型选择在应用绑定层成对保存；切换 APP API 时清除不匹配的模型覆盖，解析时按全局→角色→APP 继承，并在聊天引擎非 chat 路径使用该 APP 自己的模型，不再误用线上聊天模型。APP 绑定页增加内容 APP API 与内容 APP 模型选择入口，模型候选按 API+模型组合显示。旧版未设置 appModelId 的配置继续兼容 API 原有 defaultModel。涉及 `lib/settings-types.ts`、`lib/settings-storage.ts`、`components/settings/binding-manager.tsx`、`lib/chat-engine.ts`。另为卷宗照片墙卡片显式锁定图片容器比例，避免不同卡片比例被 grid 自动尺寸挤压成横条，涉及 `components/phone-character-app.tsx`、`styles/character.css`。相关提交：`dc250dde`、`192b1339`、`0d150491`、`bf1d8bea`；本轮新增提交待构建与预览验证。
