@@ -96,3 +96,5 @@
 - 2027-01-01 内容 APP API/模型独立配对补充（开发中，待验收）：为 `BindingSlot` 增加 `appModelId`，内容 APP 的 `apiConfigId` 与模型选择在应用绑定层成对保存；切换 APP API 时清除不匹配的模型覆盖，解析时按全局→角色→APP 继承，并在聊天引擎非 chat 路径使用该 APP 自己的模型，不再误用线上聊天模型。APP 绑定页增加内容 APP API 与内容 APP 模型选择入口，模型候选按 API+模型组合显示。旧版未设置 appModelId 的配置继续兼容 API 原有 defaultModel。涉及 `lib/settings-types.ts`、`lib/settings-storage.ts`、`components/settings/binding-manager.tsx`、`lib/chat-engine.ts`。另为卷宗照片墙卡片显式锁定图片容器比例，避免不同卡片比例被 grid 自动尺寸挤压成横条，涉及 `components/phone-character-app.tsx`、`styles/character.css`。相关提交：`dc250dde`、`192b1339`、`0d150491`、`bf1d8bea`；本轮新增提交待构建与预览验证。
 
 - 2027-01-01 气泡编辑器触摸输入继续修正（开发中，待真机验收）：九宫格滑块此前覆盖全局滑块的 `touch-action:none` 为 `pan-y`，在部分移动浏览器上可能将拖动手势交给页面滚动层；现恢复原生滑块的禁用手势接管行为，并显式保持 pointer events 可用。文字留白/偏移样式由九宫格图片启用后写入气泡外层及内部文字 span；仍需在真实设备确认滑块拖动、实时预览和保存重进。
+
+- 2027-01-01 内容 APP 模型绑定运行时校验：当内容 APP 已明确绑定 `appModelId` 时，请求前校验该模型仍存在于当前绑定 API 的 `selectedModels` 中；API 模型清单删除或变更后明确报错并要求重新选择，不会静默调用 API 默认模型。旧版未设置 appModelId 的历史配置仍保持兼容。提交 `568c7815d08f9a25170ec64165a3ad495738a6c5`，待 CI 与实际 API 请求验收。
