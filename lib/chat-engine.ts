@@ -1942,6 +1942,10 @@ export async function buildChatPromptMessages(
     const selectedChatModelId = resolvedAppId === "chat"
         ? (isMainlineOffline ? activeSlot.offlineModelId : activeSlot.onlineModelId)
         : activeSlot.appModelId;
+    if (resolvedAppId !== "chat" && selectedChatModelId
+        && !(baseConfig.selectedModels || []).includes(selectedChatModelId)) {
+        throw new ChatEngineError(`The model bound to this app is no longer available in API "${baseConfig.name || baseConfig.provider}". Please reselect the app API and model.`);
+    }
     // 当前用途绑定的模型是唯一模型来源；禁止回退到 API 接入配置里的历史 defaultModel。
     // 普通聊天必须使用显式绑定模型；非聊天内容 APP 的历史 apiConfigId 仍保留旧行为，避免破坏既有入口。
     const config = {
