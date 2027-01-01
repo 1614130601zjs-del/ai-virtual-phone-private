@@ -8985,7 +8985,8 @@
   min-height: 32px;
   margin: 2px 0 0;
   flex: none;
-  touch-action: pan-y;
+  touch-action: none;
+  pointer-events: auto;
 }
 .chat-decor-page .chat-decor-range::-webkit-slider-thumb {
   width: 20px;
