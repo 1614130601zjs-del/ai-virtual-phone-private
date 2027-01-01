@@ -349,6 +349,7 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
 
     const updateGlobalSlot = (field: keyof BindingSlot, value: string | string[] | undefined) => {
         const newGlobal = { ...config.globalDefaults, [field]: value || undefined };
+        if (field === "apiConfigId") delete newGlobal.appModelId;
         if (field === "onlineApiConfigId") delete newGlobal.onlineModelId;
         if (field === "offlineApiConfigId") delete newGlobal.offlineModelId;
         if (field === "mcpApiConfigId") delete newGlobal.mcpModelId;
