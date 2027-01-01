@@ -556,7 +556,7 @@ function BubbleEditor({ initial, isNew, previewSide, onClose, onSaved }: {
     const range = (label: string, key: NineSliceNumericKey, min: number, max: number, suffix = "") => (
         <label className="block text-xs">
             <span className="flex justify-between"><span>{label}</span><span>{String(nineSlice[key])}{suffix}</span></span>
-            <input type="range" min={min} max={max} step={1} value={Number(nineSlice[key])} onChange={event => patchNine({ [key]: Number(event.currentTarget.value) } as Partial<typeof defaults>)} onInput={event => patchNine({ [key]: Number(event.currentTarget.value) } as Partial<typeof defaults>)} className="ui-slider chat-decor-range" style={{ touchAction: "pan-y" }} aria-label={label} />
+            <input type="range" min={min} max={max} step={1} value={Number(nineSlice[key])} onChange={event => patchNine({ [key]: Number(event.currentTarget.value) } as Partial<typeof defaults>)} onInput={event => patchNine({ [key]: Number(event.currentTarget.value) } as Partial<typeof defaults>)} className="ui-slider chat-decor-range" style={{ touchAction: "none", pointerEvents: "auto" }} aria-label={label} />
         </label>
     );
 
