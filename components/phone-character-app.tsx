@@ -769,57 +769,6 @@ function CharListView({
     }
   }, [characters.length]);
 
-  // 旧版默认坐标按固定 200px 行距和随机百分比横坐标生成，窄屏/高卡片比例下会互相压住。
-  // 每个世界只迁移一次；只在检测到明显卡片重叠时重新排布，保留用户原有旋转、层级和背景纸张。
-  useEffect(() => {
-    if (typeof window === "undefined" || worldCharacters.length < 2) return;
-    const layoutKey = `float-character-card-layout-v2:${currentWorldId}`;
-    if (kvGet(layoutKey) === "done") return;
-    if (worldCharacters.some(char => char.canvasX === undefined || char.canvasY === undefined)) return;
-
-    const cards = worldCharacters.map((char, index) => {
-      const width = getPolaroidBoardWidth(char, index);
-      const styleIndex = char.polaroidStyle ?? ((char.id.charCodeAt(0) + index * 17) % POLAROID_RATIOS.length);
-      const height = (Math.max(1, width - 14) / getPolaroidRatio(styleIndex)) + 46;
-      return { char, x: char.canvasX ?? 0, y: char.canvasY ?? 0, width, height };
-    });
-    let hasCollision = false;
-    for (let i = 0; i < cards.length && !hasCollision; i++) {
-      for (let j = i + 1; j < cards.length; j++) {
-        const a = cards[i];
-        const b = cards[j];
-        const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-        const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-        const overlapArea = Math.max(0, overlapX) * Math.max(0, overlapY);
-        if (overlapArea > Math.min(a.width * a.height, b.width * b.height) * 0.12) {
-          hasCollision = true;
-          break;
-        }
-      }
-    }
-
-    if (hasCollision) {
-      const ordered = [...cards].sort((a, b) => a.y - b.y || a.x - b.x);
-      const maxWidth = Math.max(...ordered.map(card => card.width));
-      const columns = Math.max(1, Math.floor((Math.max(280, window.innerWidth) - 32) / (maxWidth + 24)));
-      const positions = new Map<string, { x: number; y: number }>();
-      let rowTop = 60;
-      for (let start = 0; start < ordered.length; start += columns) {
-        const row = ordered.slice(start, start + columns);
-        const rowHeight = Math.max(...row.map(card => card.height));
-        row.forEach((card, column) => {
-          positions.set(card.char.id, { x: 16 + column * (maxWidth + 24), y: rowTop });
-        });
-        rowTop += rowHeight + 36;
-      }
-      onUpdateChars(characters.map(char => {
-        const position = positions.get(char.id);
-        return position ? { ...char, canvasX: position.x, canvasY: position.y } : char;
-      }));
-    }
-    kvSet(layoutKey, "done");
-  }, [currentWorldId, worldCharacters, characters, onUpdateChars]);
-
   const [pan, setPan] = useState(() => loadWorldPan(currentWorldId));
 
   /** 切换世界：先保存当前画布视野，再切换并载入目标画布的视野 */
