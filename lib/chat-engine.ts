@@ -1931,7 +1931,7 @@ export async function buildChatPromptMessages(
         ? activeSlot.offlineApiConfigId
         : resolvedAppId === "chat"
             ? activeSlot.onlineApiConfigId
-            : (activeSlot.apiConfigId || activeSlot.onlineApiConfigId);
+            : activeSlot.apiConfigId;
     if (!selectedChatApiConfigId) {
         throw new ChatEngineError(`No ${isMainlineOffline ? "offline" : "online"} API Configuration bound for ${character.name}. Please configure it in Settings -> Model Services.`);
     }
