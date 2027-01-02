@@ -224,6 +224,32 @@ function makeCloneVoiceId(config: VoiceApiConfig): string {
     return `${seed}_${Date.now().toString(36)}`.slice(0, 64);
 }
 
+/**
+ * 拉取 OpenAI 兼容语音接口的模型列表（GET {baseUrl}/models，Bearer 鉴权，响应 {data:[{id}]}）。
+ * 和 api-config-editor.tsx 里聊天模型的拉取逻辑同思路——用户常用的是中转站，
+ * 一个 url/token 下挂了不止 tts-1/tts-1-hd 这两个官方模型，原来这里完全没有拉取入口。
+ */
+async function fetchTtsModelNames(config: VoiceApiConfig): Promise<string[]> {
+    const baseUrl = (config.baseUrl || "https://api.openai.com/v1").trim();
+    if (!baseUrl) throw new Error("缺少 Base URL");
+    if (!config.apiKey.trim()) throw new Error("缺少 API Key");
+    const modelsBase = baseUrl
+        .replace(/\/$/, "")
+        .replace(/\/(chat\/completions|completions|embeddings|messages|audio\/speech)$/i, "");
+    const modelsUrl = /\/models$/i.test(modelsBase) ? modelsBase : `${modelsBase}/models`;
+    const response = await fetch(modelsUrl, {
+        method: "GET",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey.trim()}` },
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error?.message || `HTTP error! status: ${response.status}`);
+    }
+    const data = await response.json();
+    if (Array.isArray(data?.data)) return data.data.map((m: { id: string }) => m.id);
+    throw new Error("返回数据格式不符合预期");
+}
+
 function providerSelectValue(config: VoiceApiConfig): string {
     if (config.provider === "OpenAI" || config.provider === "FishAudio" || config.provider === "ElevenLabs") return config.provider;
     return config.baseUrl === GLOBAL_MINIMAX_BASE_URL ? "MinimaxGlobal" : "MinimaxCN";
@@ -250,6 +276,11 @@ export function VoiceSettings() {
     const [isFetching, setIsFetching] = useState<Record<string, boolean>>({});
     const [fetchedVoices, setFetchedVoices] = useState<Record<string, VoiceOption[]>>({});
     const [fetchError, setFetchError] = useState<Record<string, string>>({});
+
+    // Fetching states for TTS Models (OpenAI 兼容接口，中转站常挂多个模型别名)
+    const [isFetchingModels, setIsFetchingModels] = useState<Record<string, boolean>>({});
+    const [fetchedModels, setFetchedModels] = useState<Record<string, string[]>>({});
+    const [fetchModelsError, setFetchModelsError] = useState<Record<string, string>>({});
 
     // Load from localStorage on mount
     useEffect(() => {
@@ -314,6 +345,8 @@ export function VoiceSettings() {
                 baseUrl: "https://api.openai.com/v1",
                 model: "tts-1",
                 defaultVoice: "alloy",
+                // 选了官方/兼容接口后 STT 沿用同一个地址，不用再填一遍
+                sttBaseUrl: current?.sttBaseUrl || "https://api.openai.com/v1",
             });
             setManualModelIds(prev => ({ ...prev, [id]: true }));
             setManualVoiceIds(prev => ({ ...prev, [id]: false }));
@@ -527,6 +560,20 @@ export function VoiceSettings() {
         }
     };
 
+    const fetchTtsModels = async (config: VoiceApiConfig) => {
+        setIsFetchingModels(prev => ({ ...prev, [config.id]: true }));
+        setFetchModelsError(prev => ({ ...prev, [config.id]: "" }));
+        try {
+            const names = await fetchTtsModelNames(config);
+            setFetchedModels(prev => ({ ...prev, [config.id]: names }));
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
+            setFetchModelsError(prev => ({ ...prev, [config.id]: msg }));
+        } finally {
+            setIsFetchingModels(prev => ({ ...prev, [config.id]: false }));
+        }
+    };
+
     const togglePreview = async (config: VoiceApiConfig) => {
         if (playingVoiceId === config.id) {
             if (audioRef.current) {
@@ -711,41 +758,67 @@ export function VoiceSettings() {
                                                 </div>
                                                 <div className="flex flex-col gap-1">
                                                     <label className="menu-desc ml-1">语音模型 (TTS Model)</label>
-                                                    {manualModelIds[config.id] ? (
-                                                        <div className="flex gap-2">
-                                                            <Input
-                                                                type="text"
-                                                                value={config.model || ""}
-                                                                onChange={(e) => updateConfig(config.id, { model: e.target.value })}
-                                                                placeholder="手动输入模型 ID"
-                                                                className="flex-1"
-                                                            />
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setManualModelIds(prev => ({ ...prev, [config.id]: false }))}
-                                                                className="ui-icon-btn"
-                                                                aria-label="返回模型下拉选择"
-                                                                title="返回模型下拉选择"
+                                                    {(() => {
+                                                        const fetched = fetchedModels[config.id] || [];
+                                                        const builtins = ["tts-1", "tts-1-hd"];
+                                                        const knownModels = uniqueOptions(
+                                                            [...builtins, ...fetched].map(id => ({ id, name: id }))
+                                                        );
+                                                        const isManual = manualModelIds[config.id] ?? !knownModels.some(m => m.id === config.model);
+                                                        return isManual ? (
+                                                            <div className="flex gap-2">
+                                                                <Input
+                                                                    type="text"
+                                                                    value={config.model || ""}
+                                                                    onChange={(e) => updateConfig(config.id, { model: e.target.value })}
+                                                                    placeholder="手动输入模型 ID"
+                                                                    className="flex-1"
+                                                                />
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setManualModelIds(prev => ({ ...prev, [config.id]: false }))}
+                                                                    className="ui-icon-btn"
+                                                                    aria-label="返回模型下拉选择"
+                                                                    title="返回模型下拉选择"
+                                                                >
+                                                                    <List size={20} />
+                                                                </button>
+                                                            </div>
+                                                        ) : (
+                                                            <select
+                                                                value={knownModels.some(m => m.id === config.model) ? config.model : "__manual__"}
+                                                                onChange={(e) => {
+                                                                    if (e.target.value === "__manual__") {
+                                                                        setManualModelIds(prev => ({ ...prev, [config.id]: true }));
+                                                                        return;
+                                                                    }
+                                                                    updateConfig(config.id, { model: e.target.value });
+                                                                }}
+                                                                className="ui-select"
                                                             >
-                                                                <List size={20} />
-                                                            </button>
-                                                        </div>
-                                                    ) : (
-                                                        <select
-                                                            value={config.model === "tts-1" || config.model === "tts-1-hd" ? config.model : "__manual__"}
-                                                            onChange={(e) => {
-                                                                if (e.target.value === "__manual__") {
-                                                                    setManualModelIds(prev => ({ ...prev, [config.id]: true }));
-                                                                    return;
-                                                                }
-                                                                updateConfig(config.id, { model: e.target.value });
-                                                            }}
-                                                            className="ui-select"
+                                                                {knownModels.map(m => (
+                                                                    <option key={m.id} value={m.id}>{m.name}</option>
+                                                                ))}
+                                                                <option value="__manual__">手动输入...</option>
+                                                            </select>
+                                                        );
+                                                    })()}
+                                                    <div className="flex gap-2 mt-0.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => fetchTtsModels(config)}
+                                                            disabled={isFetchingModels[config.id]}
+                                                            className="ui-btn ui-btn-soft-action w-full"
                                                         >
-                                                            <option value="tts-1">tts-1</option>
-                                                            <option value="tts-1-hd">tts-1-hd</option>
-                                                            <option value="__manual__">手动输入...</option>
-                                                        </select>
+                                                            <RefreshCw size={16} className={isFetchingModels[config.id] ? "animate-spin" : ""} />
+                                                            {isFetchingModels[config.id] ? "拉取中..." : "拉取模型列表"}
+                                                        </button>
+                                                    </div>
+                                                    {fetchModelsError[config.id] && (
+                                                        <Alert variant="danger">
+                                                            <AlertCircle size={14} />
+                                                            {fetchModelsError[config.id]}
+                                                        </Alert>
                                                     )}
                                                 </div>
                                             </>
@@ -870,7 +943,14 @@ export function VoiceSettings() {
                                             <label className="menu-desc ml-1">默认音色 (Default Voice) 或 自定义 Voice ID</label>
                                             <div className="flex flex-col gap-2">
                                                 <div className="flex gap-2">
-                                                    {manualVoiceIds[config.id] ? (
+                                                    {(() => {
+                                                        const options = voiceOptionsForConfig(config, fetchedVoices);
+                                                        // FishAudio/ElevenLabs 没有默认音色列表，刚切换到它们或第一次打开已保存的
+                                                        // 配置时 options 是空的：下拉框里只有"手动输入..."一项，且它已经是当前
+                                                        // 选中值，原生 <select> 不会为"选中同一项"触发 onChange，导致永远
+                                                        // 进不了手动输入框、填不了音色。options 为空时直接当作手动输入处理。
+                                                        return manualVoiceIds[config.id] ?? options.length === 0;
+                                                    })() ? (
                                                         <>
                                                             <Input
                                                                 type="text"
