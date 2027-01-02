@@ -11,7 +11,7 @@ import type { ApiConfig } from "@/lib/settings-types";
 import { loadApiConfigs, saveApiConfigs } from "@/lib/settings-storage";
 import { loadApiConfigFolders, type ApiConfigFolder } from "@/lib/api-config-folders";
 import { generateEmbedding, isEmbeddingModelName } from "@/lib/memory-embedding";
-import { determineBaseUrl, simpleLLMCall } from "@/lib/api-helpers";
+import { determineBaseUrl, isNativeAnthropicApi, simpleLLMCall } from "@/lib/api-helpers";
 import { Toggle, Input } from "@/components/ui/form";
 import { Alert } from "@/components/ui/feedback";
 import { SwipeActionRow, useSwipeActions } from "@/components/ui/swipe-actions";
@@ -53,8 +53,10 @@ async function fetchModelNames(config: ApiConfig): Promise<string[]> {
     if (!config.apiKey) throw new Error("缺少 API Key");
 
     // Gemini 原生协议（/v1beta）：URL 用 ?key= 鉴权，响应是 { models: [{ name }] }
+    // 原生 Anthropic（/v1）：x-api-key + anthropic-version 鉴权，响应和 OpenAI 一样是 { data: [{ id }] }
     // OpenAI 兼容（/v1）：Authorization: Bearer + 响应是 { data: [{ id }] }
     const isGoogleNative = config.provider === "Google";
+    const isAnthropicNative = isNativeAnthropicApi(config);
     // 用户常把完整端点填进 Base URL（如 .../v1/embeddings、.../v1/chat/completions），
     // 拼 /models 前剥掉这类端点后缀；已以 /models 结尾则原样使用。
     const modelsBase = baseUrl
@@ -65,7 +67,14 @@ async function fetchModelNames(config: ApiConfig): Promise<string[]> {
         ? `${modelsUrl}?key=${encodeURIComponent(config.apiKey)}`
         : modelsUrl;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (!isGoogleNative) headers["Authorization"] = `Bearer ${config.apiKey}`;
+    if (isAnthropicNative) {
+        // 原生 Anthropic 不认 Authorization: Bearer，要用 x-api-key + anthropic-version，
+        // 之前这里漏了这个分支，导致原生 Anthropic 配置"拉取模型列表"必定 401。
+        headers["x-api-key"] = config.apiKey;
+        headers["anthropic-version"] = "2023-06-01";
+    } else if (!isGoogleNative) {
+        headers["Authorization"] = `Bearer ${config.apiKey}`;
+    }
 
     const response = await fetch(url, { method: "GET", headers });
 
