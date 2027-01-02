@@ -103,8 +103,20 @@ const POLAROID_RATIOS = [
 
 const POLAROID_SIZE_WIDTHS = { small: 110, medium: 130, large: 150 } as const;
 
-function getPolaroidBoardWidth(char: Character, index: number): number {
-  const hash = char.id.charCodeAt(0) + index * 17;
+// 纯基于 char.id 的稳定哈希：不能掺入数组下标 idx。卡片的"随机"外观（宽度/比例/
+// 胶带样式）必须只取决于角色自身，不然每次增删其他角色导致 idx 整体偏移时，
+// 这些本该固定不变的卡片会跟着重新抽一次随机数，表现为"加第二张卡，之前的全
+// 部跟着变形拉伸"。
+function stableCharHash(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
+function getPolaroidBoardWidth(char: Character): number {
+  const hash = stableCharHash(char.id);
   const sizeMode = char.polaroidSize ?? "random";
   return sizeMode === "random" ? 110 + (hash % 5) * 10 : POLAROID_SIZE_WIDTHS[sizeMode];
 }
@@ -879,7 +891,7 @@ function CharListView({
       const canvasX = (e.clientX - rect.left - pan.x) / pan.zoom;
       const canvasY = (e.clientY - rect.top - pan.y) / pan.zoom;
       if (pendingPlacementChar) {
-        const placementWidth = getPolaroidBoardWidth(pendingPlacementChar, worldCharacters.length);
+        const placementWidth = getPolaroidBoardWidth(pendingPlacementChar);
         const previewRect = ghostCardRef.current?.getBoundingClientRect();
         const cardWidth = previewRect ? previewRect.width / pan.zoom : placementWidth;
         const cardHeight = previewRect
@@ -1317,10 +1329,10 @@ function CharListView({
 
             {worldCharacters.map((char, idx) => {
               if (char.canvasX === undefined) return null;
-              const hash = char.id.charCodeAt(0) + idx * 17;
+              const hash = stableCharHash(char.id);
               const styleIdx = char.polaroidStyle ?? (hash % 5);
 
-              const w = getPolaroidBoardWidth(char, idx);
+              const w = getPolaroidBoardWidth(char);
               const ratioClass = POLAROID_RATIOS[styleIdx % POLAROID_RATIOS.length].className;
 
               const tapeStyles = ["char-polaroid-tape-white", "char-polaroid-tape-red", "char-polaroid-tape-black"];
@@ -1486,8 +1498,7 @@ function CharListView({
             }}
           >
             {pendingPlacementChar ? (() => {
-              const previewIndex = worldCharacters.length;
-              const previewWidth = getPolaroidBoardWidth(pendingPlacementChar, previewIndex);
+              const previewWidth = getPolaroidBoardWidth(pendingPlacementChar);
               const previewRatioClass = POLAROID_RATIOS[(pendingPlacementChar.polaroidStyle ?? 0) % POLAROID_RATIOS.length].className;
               return (
                 <div ref={ghostCardRef} className={`char-polaroid ${previewRatioClass}`} style={{ width: previewWidth, minHeight: 216, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
