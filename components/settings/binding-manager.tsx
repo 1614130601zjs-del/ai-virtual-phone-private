@@ -842,7 +842,12 @@ export function BindingManager({ modelOnly = false }: { modelOnly?: boolean } = 
         onOpenField: (field: BindingField) => void,
         options?: { includeRegex?: boolean },
     ) => {
-        const primaryFields: BindingField[] = level === "app"
+        // "聊天"本身也在内容 APP 列表里，但聊天引擎对 appId="chat" 只认 online/offlineApiConfigId，
+        // 完全无视这里的旧版 apiConfigId/appModelId —— 这一层如果还按"内容 APP"那套通用字段走，
+        // 用户在"角色 → 应用 → 聊天"里设置的单独绑定会被写进聊天引擎永远不读的字段，实际请求仍会
+        // 回落到上一级（角色默认/全局）的线上线下绑定，和这里看到的"已绑定"完全对不上。
+        const isChatAppSlot = level === "app" && selectedAppId === "chat";
+        const primaryFields: BindingField[] = level === "app" && !isChatAppSlot
             ? ["apiConfigId", "appModelId", "imageApiConfigId", "imagePresetId", "voiceConfigId"]
             : modelOnly
                 ? ["onlineModelId", "offlineModelId", "mcpModelId", "memorySummaryModelId", "embeddingModelId", "imageApiConfigId", "imagePresetId"]
